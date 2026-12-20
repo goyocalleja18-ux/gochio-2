@@ -1,0 +1,40 @@
+---
+// Formulario B2B genérico. Envío simulado en la vista previa.
+interface Field { name: string; label: string; type?: string; required?: boolean; autocomplete?: string; options?: string[]; full?: boolean; hint?: string }
+interface Props { id: string; subject: string; fields: Field[]; submit: string; done: string; dark?: boolean }
+const { id, subject, fields, submit, done } = Astro.props;
+---
+<form class="bform" data-form data-done={done} action="#" method="post">
+  <input type="hidden" name="_subject" value={subject} />
+  <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true" />
+  <div class="bgrid">
+    {fields.map((f) => (
+      <div class:list={['field', { full: f.full || f.type === 'textarea' }]}>
+        <label for={`${id}-${f.name}`}>{f.label}{!f.required && <span class="muted"> (opcional)</span>}</label>
+        {f.type === 'textarea' ? (
+          <textarea id={`${id}-${f.name}`} class="textarea" name={f.name} required={f.required} />
+        ) : f.options ? (
+          <select id={`${id}-${f.name}`} class="select" name={f.name} required={f.required}>
+            <option value="">Elige una opción</option>
+            {f.options.map((o) => <option>{o}</option>)}
+          </select>
+        ) : (
+          <input id={`${id}-${f.name}`} class="input" type={f.type ?? 'text'} name={f.name} required={f.required} autocomplete={f.autocomplete} />
+        )}
+        {f.hint && <p class="muted hint">{f.hint}</p>}
+      </div>
+    ))}
+  </div>
+  <label class="check">
+    <input type="checkbox" name="privacidad" value="aceptada" required />
+    <span>He leído y acepto la <a href="/legal/privacidad">política de privacidad</a>.</span>
+  </label>
+  <div class="cluster"><button class="btn" type="submit">{submit}</button></div>
+  <p class="form-msg" data-msg role="status" aria-live="polite"></p>
+</form>
+<style>
+  .bform { display: grid; gap: 1.25rem; }
+  .bgrid { display: grid; gap: 1rem; }
+  @media (min-width: 640px) { .bgrid { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
+  .hint { font-size: var(--step--1); margin: 0; }
+</style>

@@ -1,0 +1,111 @@
+---
+import { Image } from 'astro:assets';
+import { products } from '../data/coleccion';
+import poster from '../assets/gafas/cumbre-ice.png';
+
+// Aspecto de cada referencia en 3D: color de montura, de lente y cuánto espejo tiene.
+const looks: Record<string, { frame: string; lens: string; lensMetal: number; lensOpacity: number }> = {
+  'air-black': { frame: '#1c1d20', lens: '#dfe6ec', lensMetal: 0.0, lensOpacity: 0.28 },
+  'air-white': { frame: '#ecedeb', lens: '#dfe6ec', lensMetal: 0.0, lensOpacity: 0.28 },
+  'cumbre-ice': { frame: '#1f2c57', lens: '#8fb4d6', lensMetal: 0.55, lensOpacity: 0.93 },
+  'cumbre-militar': { frame: '#4c5a39', lens: '#b4652e', lensMetal: 0.6, lensOpacity: 0.96 },
+  'marea-full-black': { frame: '#1c1d20', lens: '#24272b', lensMetal: 0.5, lensOpacity: 0.97 },
+  'marea-full-white': { frame: '#ecedeb', lens: '#c4ccd6', lensMetal: 0.95, lensOpacity: 0.96 },
+  'marea-ocean': { frame: '#1c1d20', lens: '#1595d4', lensMetal: 0.6, lensOpacity: 0.96 },
+  'marea-sunset': { frame: '#ecedeb', lens: '#c49ee6', lensMetal: 0.6, lensOpacity: 0.96 },
+};
+const first = 'cumbre-ice';
+---
+<section class="tt section" aria-labelledby="tt-h" data-turntable data-looks={JSON.stringify(looks)} data-first={first}>
+  <div class="wrap tt-head">
+    <div class="hourmark"><span class="t num">360°</span><span class="l">Una vuelta</span></div>
+    <h2 id="tt-h" class="display h2 lines"><span><span style="--i:0">Mírala</span></span><span><span style="--i:1">por todos</span></span><span><span style="--i:2">los lados.</span></span></h2>
+  </div>
+  <div class="tt-stage">
+    <Image class="tt-poster" src={poster} alt="Cumbre Ice de perfil: montura azul marino y lente azul hielo" widths={[480, 800, 1200]} sizes="(min-width: 900px) 60vw, 90vw" loading="lazy" />
+    <canvas class="tt-canvas" aria-hidden="true"></canvas>
+  </div>
+  <div class="wrap tt-foot">
+    <p class="tt-name" aria-live="polite"><span class="title" data-tt-name>Cumbre Ice</span></p>
+    <ul class="tt-swatches" aria-label="Cambiar de color">
+      {products.map((p) => (
+        <li>
+          <button type="button" class="sw" data-look={p.slug} data-name={p.name} aria-pressed={p.slug === first ? 'true' : 'false'} style={`--f:${p.swatchFrame};--l:${p.swatchLens}`}>
+            <span class="sr-only">{p.name}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+    <p class="tt-note muted">Modelo 3D orientativo, hecho a partir de los renders. Se cambiará por fotos o vídeo del producto real.</p>
+  </div>
+</section>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-turntable]');
+  if (root) {
+    const canvas = root.querySelector<HTMLCanvasElement>('.tt-canvas')!;
+    const looks = JSON.parse(root.dataset.looks || '{}');
+    const nameEl = root.querySelector<HTMLElement>('[data-tt-name]');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const gl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+    let api: { play: () => void; setLook: (l: any, spin?: boolean) => void; showEnd: () => void } | null = null;
+    let played = false;
+
+    async function load() {
+      if (api || !gl) return;
+      const { mountTurntable } = await import('../scripts/turntable');
+      api = mountTurntable(canvas, looks[root!.dataset.first!]);
+      root!.classList.add('ready');
+      if (reduce) api.showEnd();
+    }
+    function playOnce() {
+      if (!api || played) return;
+      played = true;
+      if (!reduce) api.play();
+    }
+
+    // Cargamos el 3D un poco antes de que llegue a pantalla; se reproduce al entrar.
+    const near = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '600px 0px' });
+    near.observe(root);
+    const stage = root.querySelector<HTMLElement>('.tt-stage')!;
+    const io = new IntersectionObserver(async (e) => {
+      if (!e.some((x) => x.isIntersecting)) return;
+      io.disconnect();
+      await load();
+      playOnce();
+    }, { threshold: 0.35 });
+    io.observe(stage);
+
+    root.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        root.querySelectorAll('[data-look]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        if (nameEl) nameEl.textContent = b.dataset.name || '';
+        await load();
+        played = true;
+        api?.setLook(looks[b.dataset.look!], !reduce);
+      }),
+    );
+  }
+</script>
+
+<style>
+  .tt { background: var(--paper-2); overflow: hidden; }
+  .tt-stage { position: relative; height: clamp(340px, 62vw, 680px); margin-top: clamp(-1rem, -3vw, -2rem); }
+  .tt-canvas, .tt-poster { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tt-poster { object-fit: contain; padding: 12% 10%; transition: opacity .6s var(--ease-out); }
+  .tt-canvas { opacity: 0; transition: opacity .6s var(--ease-out); }
+  .tt.ready .tt-canvas { opacity: 1; }
+  .tt.ready .tt-poster { opacity: 0; }
+  .tt-foot { display: grid; gap: 1.25rem; justify-items: center; text-align: center; }
+  .tt-name { margin: 0; min-height: 1.4em; }
+  .tt-swatches { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .sw {
+    width: 2.75rem; height: 2.75rem; border-radius: 50%; cursor: pointer; padding: 0;
+    border: 1px solid rgba(21,23,26,.22);
+    background: conic-gradient(from 200deg, var(--f) 0 50%, var(--l) 50% 100%);
+    transition: transform .25s var(--ease-out), box-shadow .25s var(--ease-out);
+  }
+  .sw:hover { transform: scale(1.06); }
+  .sw[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 4px var(--ink); }
+  .tt-note { font-size: var(--step--1); max-width: 46ch; margin: 0; }
+</style>

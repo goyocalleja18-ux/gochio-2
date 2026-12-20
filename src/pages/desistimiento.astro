@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+---
+<Base title="Desistir del contrato" description="Desiste de tu compra online en dos pasos.">
+  <PageHead mark="14 días" label="Desistimiento" title={['Desistir del', 'contrato.']} lead="Tienes 14 días naturales desde la entrega para desistir de una compra online, sin dar explicaciones. Solo necesitamos tres datos." />
+  <section class="section-tight" aria-label="Formulario de desistimiento">
+    <div class="wrap">
+      <form class="des" id="des" novalidate>
+        <fieldset class="step" data-step="1">
+          <legend class="title">1 · Tus datos</legend>
+          <div class="field"><label for="d-n">Nombre y apellidos</label><input id="d-n" class="input" name="nombre" required autocomplete="name" /></div>
+          <div class="field"><label for="d-p">Número de pedido</label><input id="d-p" class="input" name="pedido" required /></div>
+          <div class="field"><label for="d-e">Email de la compra</label><input id="d-e" class="input" type="email" name="email" required autocomplete="email" /></div>
+          <button class="btn" type="button" data-next>Continuar</button>
+          <p class="form-msg" data-err role="alert"></p>
+        </fieldset>
+        <fieldset class="step" data-step="2" hidden>
+          <legend class="title">2 · Confirma</legend>
+          <p>Vas a desistir del pedido <strong data-sum-p></strong> a nombre de <strong data-sum-n></strong>. Te enviaremos el acuse de recibo con fecha y hora a <strong data-sum-e></strong>.</p>
+          <div class="cluster">
+            <button class="btn" type="submit">Confirmar desistimiento</button>
+            <button class="btn btn-ghost" type="button" data-back>Corregir datos</button>
+          </div>
+        </fieldset>
+        <div class="step done" data-step="3" hidden tabindex="-1">
+          <p class="title">Desistimiento registrado</p>
+          <p>Fecha y hora: <strong class="num" data-when></strong>.</p>
+          <p class="muted">Vista previa: no se ha enviado nada. Con la tienda abierta, el acuse llegará automáticamente por email. <span class="pending">[envío automático del acuse por Shopify o formulario]</span></p>
+        </div>
+      </form>
+      <p class="muted info">¿Compraste en una tienda física? Los cambios siguen la política de esa tienda; la garantía legal se aplica igual. Más información en <a href="/legal/envios-y-devoluciones">Envíos y devoluciones</a>.</p>
+    </div>
+  </section>
+</Base>
+<script>
+  const f = document.getElementById('des') as HTMLFormElement | null;
+  if (f) {
+    const steps = f.querySelectorAll<HTMLElement>('[data-step]');
+    const show = (n: string) => steps.forEach((s) => (s.hidden = s.dataset.step !== n));
+    const err = f.querySelector<HTMLElement>('[data-err]')!;
+    f.querySelector('[data-next]')!.addEventListener('click', () => {
+      const inputs = [...f.querySelectorAll<HTMLInputElement>('[data-step="1"] input')];
+      const bad = inputs.find((i) => !i.checkValidity());
+      inputs.forEach((i) => i.setAttribute('aria-invalid', String(!i.checkValidity())));
+      if (bad) { err.dataset.state = 'error'; err.textContent = 'Revisa los datos marcados.'; bad.focus(); return; }
+      err.textContent = '';
+      const d = new FormData(f);
+      f.querySelector('[data-sum-p]')!.textContent = String(d.get('pedido'));
+      f.querySelector('[data-sum-n]')!.textContent = String(d.get('nombre'));
+      f.querySelector('[data-sum-e]')!.textContent = String(d.get('email'));
+      show('2');
+      f.querySelector<HTMLButtonElement>('[data-step="2"] button[type="submit"]')!.focus();
+    });
+    f.querySelector('[data-back]')!.addEventListener('click', () => { show('1'); f.querySelector<HTMLInputElement>('#d-n')!.focus(); });
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      f.querySelector('[data-when]')!.textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+      show('3');
+      f.querySelector<HTMLElement>('[data-step="3"]')!.focus();
+    });
+  }
+</script>
+<style>
+  .des { max-width: 36rem; }
+  .step { border: 0; padding: 0; margin: 0; display: grid; gap: 1rem; }
+  .step legend { margin-bottom: 1rem; }
+  .step .btn { justify-self: start; }
+  .done { padding: 1.5rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+  .info { margin-top: 3rem; max-width: 60ch; }
+</style>

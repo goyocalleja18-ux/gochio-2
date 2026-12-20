@@ -1,0 +1,41 @@
+---
+import { families, euro, type FamilyId } from '../data/coleccion';
+interface Props { current?: FamilyId }
+const { current } = Astro.props;
+---
+<section class="section cmp" aria-labelledby="cmp-h">
+  <div class="wrap">
+    <div class="hourmark"><span class="t num">06:30 · 11:00 · 15:00</span><span class="l">Las tres, frente a frente</span></div>
+    <h2 id="cmp-h" class="display h3 lines"><span><span>¿Cuál es la tuya?</span></span></h2>
+    <div class="cmp-scroll" data-reveal role="region" aria-labelledby="cmp-h" tabindex="0">
+      <table class="cmp-t">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Característica</span></th>
+            {families.map((f) => <th scope="col" class:list={{ cur: f.id === current }}><a href={`/${f.id}`}>{f.name}</a></th>)}
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Luz</th>{families.map((f) => <td class:list={{ cur: f.id === current }}>{f.light}</td>)}</tr>
+          <tr><th scope="row">Lente</th>{families.map((f) => <td class:list={{ cur: f.id === current }}>{f.lensShort}</td>)}</tr>
+          <tr><th scope="row">Categoría</th>{families.map((f) => <td class:list={['num', { cur: f.id === current }]}>{f.category}</td>)}</tr>
+          <tr><th scope="row">Para qué sí</th>{families.map((f) => <td class:list={{ cur: f.id === current }}>{f.yes.slice(0, 3).join(' · ')}</td>)}</tr>
+          <tr><th scope="row">Para qué no</th>{families.map((f) => <td class:list={{ cur: f.id === current }}>{f.careful[0]}</td>)}</tr>
+          <tr><th scope="row">Precio</th>{families.map((f) => <td class:list={['num', 'price', { cur: f.id === current }]}>{euro(f.price)}</td>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<style>
+  .cmp-scroll { margin-top: 2.5rem; overflow-x: auto; }
+  .cmp-t { width: 100%; min-width: 44rem; border-collapse: collapse; text-align: left; }
+  .cmp-t th, .cmp-t td { padding: 1rem 1.25rem 1rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .cmp-t thead th { border-top: 1px solid var(--ink); font-size: var(--step-2); font-weight: 800; font-stretch: 125%; text-transform: uppercase; }
+  .cmp-t thead a { text-decoration: none; }
+  .cmp-t thead a:hover { text-decoration: underline; }
+  .cmp-t tbody th { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); width: 9rem; }
+  .cmp-t .cur { background: linear-gradient(var(--paper-2), var(--paper-2)) padding-box; }
+  .cmp-t td.cur, .cmp-t th.cur { padding-left: .9rem; }
+  .cmp-t .price { font-weight: 700; font-stretch: 112%; }
+</style>

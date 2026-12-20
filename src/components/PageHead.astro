@@ -1,0 +1,17 @@
+---
+interface Props { mark: string; label: string; title: string[]; lead?: string; dark?: boolean }
+const { mark, label, title, lead, dark = false } = Astro.props;
+---
+<section class:list={['ph', { dusk: dark }]}>
+  <div class="wrap">
+    <div class="hourmark"><span class="t num">{mark}</span><span class="l">{label}</span></div>
+    <h1 class="display ph-h lines">{title.map((t, i) => <span><span style={`--i:${i}`}>{t}</span></span>)}</h1>
+    {lead && <p class="lead" data-reveal style={`--i:${title.length}`}>{lead}</p>}
+    <slot />
+  </div>
+</section>
+<style>
+  .ph { padding-block: clamp(2.5rem, 1.5rem + 4vw, 6rem) clamp(2.5rem, 1.5rem + 4vw, 5rem); }
+  .ph-h { font-size: clamp(2.8rem, 1.2rem + 7vw, 8rem); }
+  .ph .lead { max-width: 44ch; }
+</style>

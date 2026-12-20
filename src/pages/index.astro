@@ -1,0 +1,392 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import Waitlist from '../components/Waitlist.astro';
+import LensSim from '../components/LensSim.astro';
+import Turntable from '../components/Turntable.astro';
+import Chooser from '../components/Chooser.astro';
+import { families, products, activities, shops, promise, euro, familyById, productsOf } from '../data/coleccion';
+import { gafas, familyHero } from '../data/imagenes';
+import heroGlasses from '../assets/gafas/cumbre-ice.png';
+import cyclist from '../assets/fotos/ciclista-sonrisa.jpg';
+import box from '../assets/fotos/caja-funda.jpg';
+import dash from '../assets/fotos/salpicadero.jpg';
+
+const shop = shops[0];
+const hours = [6, 9, 12, 15, 18, 21];
+// Posición de cada familia en la regla horaria (06:00 → 21:00)
+const pos = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return ((h + m / 60 - 6) / 15) * 100;
+};
+const scenes = {
+  air: { ground: 'dusk' },
+  cumbre: { ground: 'white' },
+  marea: { ground: 'ice' },
+} as const;
+// Posición del sol sobre el arco del día (amanece 06:30, se pone 21:00)
+const sun = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  const a = Math.PI * (1 - (h + m / 60 - 6.5) / 14.5);
+  return { x: 50 + 48 * Math.cos(a), y: 54 - 48 * Math.sin(a) };
+};
+---
+<Base title="GOCHIO">
+  <!-- 1 · La idea y la acción, a la vez -->
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap hero-grid">
+      <h1 id="hero-h" class="display hero-h lines">
+        <span><span style="--i:0">Una lente</span></span>
+        <span><span style="--i:1">para cada</span></span>
+        <span><span style="--i:2">luz.</span></span>
+      </h1>
+      <div class="hero-glasses" data-reveal="right" style="--i:3">
+        <Image src={heroGlasses} alt="Gafas GOCHIO Cumbre Ice: montura azul marino y lente azul hielo con espejo" widths={[520, 900, 1400]} sizes="(min-width: 900px) 58vw, 100vw" loading="eager" fetchpriority="high" />
+      </div>
+      <div class="hero-side" data-reveal style="--i:4">
+        <p class="lead">Gafas deportivas diseñadas en España. Tres lentes, cada una para lo suyo: elige por la luz en la que sales, no por el color.</p>
+        <div class="cluster">
+          <a class="btn" href="/elige">Elige tu lente <Icon name="arrow" /></a>
+          <a class="btn btn-ghost" href="#avisame">Avísame en abril</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="ruler" data-reveal="fade" style="--i:5" aria-label="La luz del día y su lente">
+        <div class="ruler-line" aria-hidden="true">
+          {hours.map((h) => <span class="tick num" style={`left:${((h - 6) / 15) * 100}%`}>{String(h).padStart(2, '0')}:00</span>)}
+        </div>
+        <ul class="ruler-marks">
+          {families.map((f) => (
+            <li style={`left:${pos(f.hour)}%`}>
+              <a href={`/${f.id}`}>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="rm-t num">{f.hour}</span>
+                <span class="rm-n">{f.name}</span>
+                <span class="rm-l">{f.light}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · Un día, tres luces, tres problemas -->
+  <div id="tres-luces">
+    {families.map((f, i) => {
+      const s = scenes[f.id];
+      const hero = familyHero[f.id];
+      return (
+        <section class:list={['hour', `hour-${s.ground}`, { dusk: s.ground === 'dusk' }]} aria-labelledby={`h-${f.id}`}>
+          <div class="wrap hour-grid">
+            <div class="hour-text">
+              <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">{f.hourLabel}</span></div>
+              <h2 id={`h-${f.id}`} class="display h2 lines"><span><span>{f.problem}</span></span></h2>
+              <p class="lead hour-lead" data-reveal style="--i:1">{f.explanation}</p>
+              <div class="hour-answer" data-reveal style="--i:2">
+                <p class="hour-fam"><span class="display">{f.name}</span><span class="meta">{f.lensShort} · {f.category} · {euro(f.price)}</span></p>
+                <a class="link arrow" href={`/${f.id}`}>Ver {f.name}</a>
+              </div>
+            </div>
+            <div class="hour-art" data-play>
+              <svg class="sun" viewBox="0 0 100 56" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+                <path class="arc" d="M2 54 A48 48 0 0 1 98 54" pathLength="1" />
+                <line x1="0" y1="54" x2="100" y2="54" class="horizon" />
+                <circle class="sun-dot" r="3.2" cx={sun(f.hour).x.toFixed(2)} cy={sun(f.hour).y.toFixed(2)} />
+              </svg>
+              <div class="hour-glasses">
+                <Image src={gafas[hero]} alt={`${products.find((p) => p.slug === hero)?.name} de perfil`} widths={[480, 800, 1100]} sizes="(min-width: 900px) 45vw, 90vw" loading="lazy" />
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    })}
+  </div>
+
+  <!-- 3 · Ver la diferencia -->
+  <LensSim />
+
+  <!-- 4 · La gafa, una vuelta -->
+  <Turntable />
+
+  <!-- 5 · La colección -->
+  <section class="section col" aria-labelledby="col-h">
+    <div class="wrap">
+      <div class="hourmark"><span class="t num">3 · 8</span><span class="l">Colección 2027</span></div>
+      <div class="col-head">
+        <h2 id="col-h" class="display h2 lines"><span><span style="--i:0">Elige la lente.</span></span><span><span style="--i:1">Después,</span></span><span><span style="--i:2">el color.</span></span></h2>
+        <p class="lead" data-reveal style="--i:2">Tres familias y ocho referencias. Mismo precio online y en tienda, con IVA incluido.</p>
+      </div>
+      <ul class="fams">
+        {families.map((f, i) => (
+          <li class="fam" data-reveal style={`--i:${i}`}>
+            <a class="fam-link" href={`/${f.id}`}>
+              <div class="fam-top">
+                <h3 class="display h3">{f.name}</h3>
+                <p class="fam-price num">{euro(f.price)}</p>
+              </div>
+              <p class="fam-meta meta">{f.lensShort} · {f.category} · {f.light}</p>
+              <p class="fam-line">{f.line}</p>
+              <ul class="fam-row" aria-label={`Colores de ${f.name}`}>
+                {productsOf(f.id).map((p) => (
+                  <li>
+                    <Image src={gafas[p.slug]} alt={p.name} widths={[320, 560]} sizes="(min-width: 900px) 22vw, 60vw" loading="lazy" />
+                    <span class="fam-c">{p.color}</span>
+                  </li>
+                ))}
+              </ul>
+              <span class="fam-go link arrow">Ver {f.name}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- 6 · ¿Qué vas a hacer? (respuesta inmediata) -->
+  <Chooser />
+
+  <!-- 7 · Pruébalas en tienda -->
+  <section class="section shops" aria-labelledby="shops-h">
+    <div class="wrap shops-grid">
+      <div class="shops-photo" data-reveal="scale">
+        <Image src={cyclist} alt="Ciclista sonriendo con unas GOCHIO Marea Full Black y casco blanco" widths={[480, 800, 1200]} sizes="(min-width: 900px) 42vw, 100vw" loading="lazy" />
+      </div>
+      <div class="shops-text">
+        <div class="hourmark"><span class="t num">41,60° N · 2,02° E</span><span class="l">Dónde probarlas</span></div>
+        <h2 id="shops-h" class="display h2 lines"><span><span style="--i:0">Pruébalas</span></span><span><span style="--i:1">antes de</span></span><span><span style="--i:2">salir.</span></span></h2>
+        <p class="lead" data-reveal style="--i:1">Ponte las gafas, mira por la ventana y decide. Sobre todo con Marea: a algunas personas la polarización les marea al principio.</p>
+        <article class="shop" data-reveal style="--i:2">
+          <p class="meta muted">{shop.kind} · Primera tienda GOCHIO</p>
+          <h3 class="title">{shop.name}</h3>
+          <p class="shop-addr"><Icon name="pin" /> <span>{shop.street}<br />{shop.city}</span></p>
+          <p class="shop-addr"><Icon name="clock" /> <span>L–V 10:00–13:00 y 17:00–20:30 · S 10:00–13:30</span></p>
+          <div class="cluster">
+            <a class="btn" href={shop.maps} target="_blank" rel="noopener">Cómo llegar <Icon name="arrow" /></a>
+            <a class="btn btn-ghost" href={shop.whatsappHref} target="_blank" rel="noopener"><Icon name="chat" /> WhatsApp</a>
+            <a class="btn btn-ghost" href={shop.phoneHref}><Icon name="phone" /> Llamar</a>
+          </div>
+        </article>
+        <p class="shops-more" data-reveal style="--i:3"><a class="link arrow" href="/tiendas">Ver tiendas</a> <span class="muted">·</span> <a class="link arrow" href="/distribuidores">¿Tienes una tienda? Vende GOCHIO</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 · Tus gafas traen app -->
+  <section class="section dusk app" aria-labelledby="app-h">
+    <div class="wrap app-grid">
+      <div>
+        <div class="hourmark"><span class="t num">GCH-XXXX-XXXX</span><span class="l">GOCHIO App</span></div>
+        <h2 id="app-h" class="display h2 lines"><span><span style="--i:0">Tus gafas</span></span><span><span style="--i:1">traen app.</span></span></h2>
+        <p class="lead" data-reveal style="--i:1">Solo para quien lleva unas GOCHIO. Cada par trae un código único dentro de la funda.</p>
+        <dl class="app-list" data-reveal style="--i:2">
+          <div><dt>Un código, un dueño.</dt><dd>Quien lo activa se lo queda, como la matrícula de sus gafas.</dd></div>
+          <div><dt>Qué lente llevar, ahora.</dt><dd>Según el sol, las nubes, la hora y el terreno de donde estás.</dd></div>
+          <div><dt>Retos.</dt><dd>Empiezan cuando seamos 100.</dd></div>
+        </dl>
+        <p class="muted app-when" data-reveal style="--i:3">Llega en abril de 2027 a App Store y Google Play. Lo básico es gratis con tus gafas.</p>
+        <a class="link arrow" href="/app" data-reveal style="--i:4">Conoce la app</a>
+      </div>
+      <div class="app-photo" data-reveal="scale" style="--i:1">
+        <Image src={box} alt="Caja, funda y tarjeta de GOCHIO sobre fondo claro" widths={[600, 1000, 1400]} sizes="(min-width: 900px) 50vw, 100vw" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 · Lo que va con cada par -->
+  <section class="section-tight promise" aria-label="Lo que va con cada par">
+    <ul class="wrap promise-list">
+      {promise.map((p, i) => (
+        <li data-reveal style={`--i:${i}`}>
+          <p class="title">{p.title}</p>
+          <p class="muted">{p.detail}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <!-- 10 · Trabaja con GOCHIO -->
+  <section class="section b2b" aria-labelledby="b2b-h">
+    <div class="wrap">
+      <div class="hourmark"><span class="t num">B2B</span><span class="l">Trabaja con GOCHIO</span></div>
+      <h2 id="b2b-h" class="display h2 lines b2b-h"><span><span style="--i:0">Lleva GOCHIO</span></span><span><span style="--i:1">a tu equipo.</span></span></h2>
+      <div class="b2b-grid">
+        <a class="b2b-card" href="/distribuidores" data-reveal style="--i:1">
+          <div class="b2b-fan" aria-hidden="true">
+            {['air-white', 'cumbre-militar', 'marea-sunset'].map((g, i) => <Image src={gafas[g]} alt="" widths={[360, 600]} sizes="30vw" loading="lazy" style={`--k:${i}`} />)}
+          </div>
+          <p class="meta muted">Ópticas y tiendas deportivas</p>
+          <h3 class="title">Hazte distribuidor</h3>
+          <p>Te damos el producto, la formación y las herramientas para venderlo bien. Y te enviamos clientes: tu tienda aparece en nuestra web, con mapa y «Cómo llegar».</p>
+          <span class="link arrow">Solicitarlo</span>
+        </a>
+        <a class="b2b-card b2b-dark" href="/empresas" data-reveal style="--i:2">
+          <Image class="b2b-bg" src={dash} alt="" widths={[600, 1000]} sizes="(min-width: 900px) 50vw, 100vw" loading="lazy" />
+          <div class="b2b-in">
+            <p class="meta">Empresas, clubes y eventos</p>
+            <h3 class="title">Gafas para tu equipo</h3>
+            <p>Para tu club ciclista, tu carrera o tu empresa. Cuéntanos qué necesitas y te respondemos.</p>
+            <span class="link arrow">Contactar</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 · Cierre: lista de espera -->
+  <section id="avisame" class="section close" aria-labelledby="close-h">
+    <div class="wrap close-grid">
+      <div>
+        <div class="hourmark"><span class="t num">04 · 2027</span><span class="l">Lanzamiento</span></div>
+        <h2 id="close-h" class="display h2 lines"><span><span style="--i:0">Llegan</span></span><span><span style="--i:1">en abril.</span></span></h2>
+        <p class="lead" data-reveal style="--i:1">Hasta entonces no se pueden comprar. Apúntate y te avisamos antes que a nadie. Sin compromiso.</p>
+      </div>
+      <div data-reveal style="--i:2">
+        <Waitlist id="close" />
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  /* 1 · Hero */
+  .hero { padding-top: clamp(1.5rem, 1rem + 3vw, 4rem); padding-bottom: clamp(3rem, 2rem + 4vw, 5.5rem); overflow: hidden; }
+  .hero-grid { display: grid; grid-template-columns: 1fr; position: relative; }
+  .hero-h { font-size: clamp(3.1rem, 1.2rem + 9.2vw, 10.4rem); line-height: .86; letter-spacing: -0.02em; position: relative; z-index: 1; }
+  .hero-glasses { margin: 1.25rem -14% 0 4%; position: relative; z-index: 2; pointer-events: none; }
+  .hero-glasses img { width: 100%; }
+  .hero-side { display: grid; gap: 1.4rem; margin-top: 1rem; position: relative; z-index: 3; }
+  @media (min-width: 900px) {
+    .hero-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }
+    .hero-h { grid-column: 1 / -1; grid-row: 1; }
+    .hero-glasses { grid-column: 2 / -1; grid-row: 1 / span 2; margin: 34% -9% 0 -6%; align-self: start; }
+    .hero-side { grid-column: 1; grid-row: 2; margin-top: 2.5rem; max-width: 30rem; }
+  }
+
+  .ruler { position: relative; margin-top: clamp(3rem, 2rem + 4vw, 5rem); padding-top: 2.2rem; }
+  .ruler-line { position: relative; height: 1px; background: var(--ink); }
+  .tick { position: absolute; top: -1.8rem; transform: translateX(-50%); font-size: .72rem; font-weight: 600; color: var(--ink-3); }
+  .tick::after { content: ''; position: absolute; left: 50%; top: 1.5rem; width: 1px; height: .55rem; background: var(--ink); }
+  .tick:first-child { transform: none; } .tick:first-child::after { left: 0; }
+  .tick:last-child { transform: translateX(-100%); } .tick:last-child::after { left: auto; right: 0; }
+  .ruler-marks { list-style: none; position: relative; height: 6.2rem; }
+  .ruler-marks li { position: absolute; top: 0; transform: translateX(-.4rem); }
+  .ruler-marks a { display: grid; gap: .1rem; padding-top: .9rem; text-decoration: none; position: relative; }
+  .ruler-marks .dot { position: absolute; top: -.42rem; left: 0; width: .8rem; height: .8rem; border-radius: 50%; background: var(--ink); transition: transform .3s var(--ease-out); }
+  .ruler-marks a:hover .dot { transform: scale(1.35); }
+  .rm-t { font-size: .78rem; font-weight: 700; }
+  .rm-n { font-weight: 800; font-stretch: 125%; text-transform: uppercase; font-size: 1.05rem; line-height: 1; }
+  .rm-l { font-size: .8rem; color: var(--ink-2); }
+  .ruler-marks a:hover .rm-n { text-decoration: underline; text-underline-offset: .25em; }
+  @media (max-width: 560px) {
+    .tick:nth-child(even) { display: none; }
+    .ruler-marks { display: grid; grid-template-columns: repeat(3, 1fr); height: auto; gap: .5rem; margin-top: 1.1rem; }
+    .ruler-marks li { position: static; transform: none; }
+    .ruler-marks a { padding-top: 0; padding-left: 1.1rem; }
+    .ruler-marks .dot { top: .2rem; width: .65rem; height: .65rem; }
+  }
+
+  /* 2 · Las tres horas */
+  .hour { padding-block: clamp(5rem, 3rem + 8vw, 10rem); overflow: hidden; }
+  .hour-white { background: var(--white); }
+  .hour-ice { background: #cfdeea; }
+  .hour-grid { display: grid; gap: 2.5rem; align-items: center; }
+  @media (min-width: 900px) { .hour-grid { grid-template-columns: 1fr 1.1fr; } }
+  .hour h2 { font-size: clamp(2.5rem, 1.5rem + 4.6vw, 5.6rem); }
+  .hour-lead { margin-top: 1.5rem; }
+  .hour-answer { margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid currentColor; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: baseline; justify-content: space-between; }
+  .hour-fam { display: grid; gap: .2rem; margin: 0; }
+  .hour-fam .display { font-size: var(--step-3); }
+  .hour-fam .meta { opacity: .8; }
+  .hour-art { position: relative; }
+  .sun { width: 100%; overflow: visible; }
+  .arc { fill: none; stroke: currentColor; stroke-width: .25; stroke-dasharray: .006 .012; opacity: .55; }
+  .horizon { stroke: currentColor; stroke-width: .25; opacity: .5; }
+  .sun-dot { fill: currentColor; }
+  .hour-ice .sun-dot { fill: #f2f5f8; stroke: var(--ink); stroke-width: .3; }
+  .hour-glasses { margin-top: -18%; position: relative; }
+  .hour-glasses img { width: 100%; }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .hour-art .sun-dot { transition: transform 2s var(--ease-out), opacity 1s; transform: translate(-30px, 22px); opacity: 0; transform-box: view-box; }
+    :global(.js) .hour-art.in .sun-dot { transform: none; opacity: 1; }
+    :global(.js) .hour-art .hour-glasses { transition: transform 1.6s var(--ease-out) .25s, opacity 1.2s var(--ease-out) .25s; transform: translate3d(8%, 4%, 0) rotate(-4deg); opacity: 0; }
+    :global(.js) .hour-art.in .hour-glasses { transform: none; opacity: 1; }
+  }
+
+  /* 5 · Colección */
+  .col-head { display: grid; gap: 1.5rem; align-items: end; margin-bottom: clamp(2.5rem, 2rem + 3vw, 4.5rem); }
+  @media (min-width: 900px) { .col-head { grid-template-columns: 1.3fr 1fr; } }
+  .fams { list-style: none; border-top: 1px solid var(--ink); }
+  .fam { border-bottom: 1px solid var(--line); }
+  .fam-link { display: grid; gap: .5rem; padding-block: clamp(2rem, 1.5rem + 2vw, 3.25rem); text-decoration: none; }
+  .fam-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .fam-price { font-size: var(--step-2); font-weight: 700; font-stretch: 112%; margin: 0; }
+  .fam-meta { color: var(--ink-2); margin: 0; }
+  .fam-line { margin: 0; font-size: var(--step-1); }
+  .fam-row { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 1rem; margin-top: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; scrollbar-width: thin; }
+  .fam-row li { scroll-snap-align: start; background: var(--paper-2); border-radius: var(--radius-lg); padding: 1.5rem 1.25rem 1rem; display: grid; gap: .75rem; transition: background-color .3s var(--ease-out); }
+  .fam-row img { width: 100%; aspect-ratio: 3 / 1.15; object-fit: contain; transition: transform .6s var(--ease-out); }
+  .fam-link:hover .fam-row li { background: var(--paper-3); }
+  .fam-link:hover .fam-row img { transform: translateX(3%) rotate(-1.5deg); }
+  .fam-c { font-size: .85rem; font-weight: 700; font-stretch: 112%; text-transform: uppercase; letter-spacing: .03em; }
+  .fam-go { justify-self: start; margin-top: .75rem; }
+
+  /* 7 · Tiendas */
+  .shops-grid { display: grid; gap: 3rem; align-items: center; }
+  @media (min-width: 900px) { .shops-grid { grid-template-columns: 1fr 1.05fr; } }
+  .shops-photo { border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 4 / 5; }
+  .shops-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+  .shop { margin-top: 2rem; padding: 1.6rem; background: var(--white); border-radius: var(--radius-lg); border: 1px solid var(--line); display: grid; gap: .5rem; }
+  .shop .title { margin-bottom: .25rem; }
+  .shop-addr { display: flex; gap: .65rem; align-items: flex-start; margin: 0; }
+  .shop-addr :global(svg) { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex: none; }
+  .shop .cluster { margin-top: 1rem; }
+  .shops-more { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .75rem; }
+
+  /* 8 · App */
+  .app-grid { display: grid; gap: 3rem; align-items: center; }
+  @media (min-width: 900px) { .app-grid { grid-template-columns: 1fr 1.1fr; } }
+  .app-list { margin: 2rem 0 1.5rem; display: grid; gap: 1.1rem; }
+  .app-list div { padding-top: 1rem; border-top: 1px solid var(--line-dusk); }
+  .app-list dt { font-weight: 700; font-stretch: 112%; font-size: var(--step-1); }
+  .app-list dd { margin: .2rem 0 0; color: var(--on-dusk-2); }
+  .app-photo { border-radius: var(--radius-lg); overflow: hidden; }
+  .app-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .app-when { font-size: var(--step--1); }
+  .hourmark .t { overflow-wrap: anywhere; }
+
+  /* 9 · Promesa */
+  .promise { background: var(--white); border-block: 1px solid var(--line); }
+  .promise-list { list-style: none; display: grid; gap: 1.75rem; }
+  @media (min-width: 760px) { .promise-list { grid-template-columns: repeat(3, 1fr); } .promise-list li + li { border-left: 1px solid var(--line); padding-left: 2rem; } }
+  .promise-list p { margin: 0; }
+  .promise-list .title { margin-bottom: .35rem; }
+
+  /* 10 · B2B */
+  .b2b-h { margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .b2b-grid { display: grid; gap: 1rem; }
+  @media (min-width: 900px) { .b2b-grid { grid-template-columns: 1fr 1fr; } }
+  .b2b-card { position: relative; display: grid; align-content: end; gap: .6rem; min-height: 26rem; padding: clamp(1.5rem, 1rem + 2vw, 2.5rem); border-radius: var(--radius-lg); background: var(--white); border: 1px solid var(--line); text-decoration: none; overflow: hidden; transition: border-color .3s; }
+  .b2b-card:hover { border-color: var(--ink); }
+  .b2b-card p { margin: 0; max-width: 46ch; }
+  .b2b-fan { position: relative; width: min(100%, 26rem); aspect-ratio: 2 / 1; margin: 0 0 1rem auto; }
+  @media (min-width: 900px) { .b2b-fan { position: absolute; inset: 1.5rem 1.5rem auto auto; width: min(70%, 26rem); margin: 0; } }
+  .b2b-fan img { position: absolute; right: calc(var(--k) * 9%); top: calc(var(--k) * 24%); width: 78%; transform: rotate(calc(-6deg + var(--k) * 4deg)); transition: transform .8s var(--ease-out); }
+  .b2b-card:hover .b2b-fan img { transform: rotate(calc(-9deg + var(--k) * 6deg)) translateX(calc(var(--k) * -4%)); }
+  .b2b-card .link { justify-self: start; margin-top: .75rem; }
+  .b2b-dark { background: var(--dusk); color: var(--on-dusk); border-color: var(--dusk); }
+  .b2b-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; transition: transform 1.2s var(--ease-out); }
+  .b2b-dark::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgba(35,38,43,.96) 30%, rgba(35,38,43,.25)); }
+  .b2b-in { position: relative; z-index: 2; display: grid; gap: .6rem; }
+  .b2b-dark:hover .b2b-bg { transform: scale(1.04); }
+  .b2b-dark .meta { color: var(--on-dusk-2); }
+
+  /* 11 · Cierre */
+  .close { background: var(--white); }
+  .close-grid { display: grid; gap: 2.5rem; align-items: end; }
+  @media (min-width: 960px) { .close-grid { grid-template-columns: 1fr 1.1fr; } }
+</style>

@@ -1,0 +1,129 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import Waitlist from '../components/Waitlist.astro';
+import Compare from '../components/Compare.astro';
+import ShopStrip from '../components/ShopStrip.astro';
+import { families, productsOf, euro, LAUNCH, type Family } from '../data/coleccion';
+import { gafas, familyHero } from '../data/imagenes';
+
+export function getStaticPaths() {
+  return families.map((f) => ({ params: { familia: f.id }, props: { f } }));
+}
+const { f } = Astro.props as { f: Family };
+const items = productsOf(f.id);
+const dark = f.id === 'air';
+---
+<Base title={`${f.name} · ${f.lensShort}`} description={`${f.name}: lente ${f.lensShort.toLowerCase()}, ${f.category}. ${f.line} ${euro(f.price)} con IVA, envío gratis.`} darkTop={dark}>
+  <section class:list={['fhero', `fhero-${f.id}`, { dusk: dark }]} aria-labelledby="fh">
+    <div class="wrap">
+      <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">{f.hourLabel} · {f.light}</span></div>
+      <h1 id="fh" class="display fhero-h lines"><span><span>{f.name}</span></span></h1>
+      <div class="fhero-grid">
+        <div class="fhero-text" data-reveal style="--i:1">
+          <p class="fhero-line">{f.line}</p>
+          <dl class="specs">
+            <div><dt>Lente</dt><dd>{f.lensShort}</dd></div>
+            <div><dt>Categoría</dt><dd class="num">{f.category}</dd></div>
+            <div><dt>Precio</dt><dd class="num">{euro(f.price)} <span class="muted">IVA incl.</span></dd></div>
+          </dl>
+          <div class="cluster">
+            <a class="btn" href="#colores">Ver colores</a>
+            <a class="btn btn-ghost" href="/tiendas">Pruébalas en tienda</a>
+          </div>
+        </div>
+        <div class="fhero-img" data-reveal="right" style="--i:2">
+          <Image src={gafas[familyHero[f.id]]} alt={`${f.name} de perfil`} widths={[520, 900, 1300]} sizes="(min-width: 900px) 60vw, 100vw" loading="eager" fetchpriority="high" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section honest" aria-labelledby="hon-h">
+    <div class="wrap">
+      <h2 id="hon-h" class="display h3 lines"><span><span>{f.problem}</span></span></h2>
+      <p class="lead" data-reveal>{f.explanation}</p>
+      <div class="honest-grid">
+        <div data-reveal style="--i:1">
+          <h3 class="title">Para qué sí</h3>
+          <ul class="ticks">{f.yes.map((y) => <li><Icon name="check" /> {y}</li>)}</ul>
+        </div>
+        <div data-reveal style="--i:2">
+          <h3 class="title">Ten en cuenta</h3>
+          <ul class="notes">{f.careful.map((c) => <li>{c}</li>)}</ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="colores" class="section white" aria-labelledby="col-h">
+    <div class="wrap">
+      <div class="hourmark"><span class="t num">{items.length}</span><span class="l">{items.length === 1 ? 'Color' : 'Colores'}</span></div>
+      <h2 id="col-h" class="display h3 lines"><span><span>Elige el color.</span></span></h2>
+      <ul class="colors">
+        {items.map((p, i) => (
+          <li data-reveal style={`--i:${i}`}>
+            <a href={`/gafas/${p.slug}`} class="color">
+              <div class="color-img"><Image src={gafas[p.slug]} alt={`${p.name}: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`} widths={[400, 700, 1000]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" /></div>
+              <div class="color-txt">
+                <h3 class="title">{p.name}</h3>
+                <p class="num color-price">{euro(f.price)}</p>
+              </div>
+              <p class="muted">{p.story}</p>
+              <span class="link arrow">Ver {p.name}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <Compare current={f.id} />
+
+  <ShopStrip />
+
+  <section class="section" aria-labelledby="wl-h">
+    <div class="wrap grid-2">
+      <div>
+        <h2 id="wl-h" class="display h3 lines"><span><span>Llegan en abril.</span></span></h2>
+        <p class="lead" data-reveal>Hasta {LAUNCH} no se pueden comprar. Déjanos tu email y te avisamos antes que a nadie.</p>
+      </div>
+      <div data-reveal style="--i:1"><Waitlist id={`wl-${f.id}`} model={items[0].slug} /></div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .fhero { padding-block: clamp(2rem, 1rem + 4vw, 5rem) clamp(3rem, 2rem + 5vw, 7rem); overflow: hidden; }
+  .fhero-cumbre { background: var(--white); }
+  .fhero-marea { background: #cfdeea; }
+  .fhero-h { font-size: clamp(4rem, 1rem + 15vw, 15rem); line-height: .82; letter-spacing: -0.03em; }
+  .fhero-grid { display: grid; gap: 2rem; margin-top: 1.5rem; align-items: center; }
+  @media (min-width: 900px) { .fhero-grid { grid-template-columns: 1fr 1.5fr; margin-top: -2rem; } }
+  .fhero-line { font-size: var(--step-2); font-weight: 600; font-stretch: 108%; line-height: 1.2; max-width: 22ch; }
+  .specs { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 1.75rem; margin: 1.75rem 0 2rem; }
+  .specs dt { font-size: var(--step--1); opacity: .7; }
+  .specs dd { margin: 0; font-weight: 700; font-stretch: 112%; }
+  .fhero-img img { width: 100%; }
+  .honest .lead { margin-bottom: 3rem; }
+  .honest-grid { display: grid; gap: 2.5rem; }
+  @media (min-width: 900px) { .honest-grid { grid-template-columns: 1fr 1fr; } }
+  .honest-grid .title { padding-bottom: 1rem; border-bottom: 1px solid var(--ink); margin-bottom: 1rem; }
+  .ticks, .notes { list-style: none; display: grid; gap: .8rem; }
+  .ticks li { display: flex; gap: .65rem; align-items: flex-start; }
+  .ticks :global(svg) { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex: none; }
+  .notes li { padding-left: 1.4rem; position: relative; }
+  .notes li::before { content: ''; position: absolute; left: 0; top: .65em; width: .7rem; height: 1px; background: currentColor; }
+  .colors { list-style: none; display: grid; gap: 1rem; margin-top: 2.5rem; }
+  @media (min-width: 760px) { .colors { grid-template-columns: repeat(2, 1fr); } }
+  .color { display: grid; gap: .6rem; padding: clamp(1.25rem, 1rem + 1.5vw, 2rem); background: var(--paper); border-radius: var(--radius-lg); text-decoration: none; height: 100%; border: 1px solid transparent; transition: border-color .3s; }
+  .color:hover { border-color: var(--ink); }
+  .color-img { aspect-ratio: 16 / 7; display: grid; place-items: center; margin-bottom: .5rem; }
+  .color-img img { width: 100%; height: 100%; object-fit: contain; transition: transform .7s var(--ease-out); }
+  .color:hover .color-img img { transform: translateX(2%) rotate(-1.5deg); }
+  .color-txt { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .color-price { margin: 0; font-weight: 700; }
+  .color p.muted { margin: 0 0 .5rem; }
+  .color .link { justify-self: start; }
+</style>

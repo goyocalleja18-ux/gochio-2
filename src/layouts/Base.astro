@@ -1,0 +1,212 @@
+---
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+import Icon from '../components/Icon.astro';
+import { families, euro } from '../data/coleccion';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Cabecera sobre fondo oscuro al principio de la página */
+  darkTop?: boolean;
+}
+const { title, description = 'Gafas de sol deportivas diseñadas en España. Una lente para cada luz. Online y en tiendas seleccionadas.', darkTop = false } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const nav = [
+  { href: '/elige', label: 'Elige la tuya' },
+  { href: '/tiendas', label: 'Tiendas' },
+  { href: '/app', label: 'App' },
+  { href: '/distribuidores', label: 'Distribuidores' },
+];
+const isActive = (href: string) => path === href || path.startsWith(href + '/');
+const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${title} · GOCHIO`;
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <!-- Hasta tener los datos legales, la web no se indexa. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f3f4f5" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Saltar al contenido</a>
+    <header class:list={['hdr', { 'hdr-dark': darkTop }]} data-header>
+      <div class="hdr-in wrap">
+        <a class="hdr-logo" href="/" aria-label="GOCHIO, inicio"><Logo label={false} /></a>
+        <nav class="hdr-nav" aria-label="Principal">
+          <ul>
+            {families.map((f) => (
+              <li><a href={`/${f.id}`} aria-current={isActive(`/${f.id}`) ? 'page' : undefined}>{f.name}</a></li>
+            ))}
+            <li class="sep" aria-hidden="true"></li>
+            {nav.map((n) => (
+              <li><a href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>{n.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <a class="btn hdr-cta" href="/#avisame">Avísame</a>
+        <button class="hdr-menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-btn>
+          <span class="sr-only">Menú</span>
+          <Icon name="menu" class="i-open" />
+          <Icon name="close" class="i-close" />
+        </button>
+      </div>
+      <div id="menu" class="menu">
+        <div class="wrap menu-in">
+          <ul class="menu-fam">
+            {families.map((f) => (
+              <li>
+                <a href={`/${f.id}`}>
+                  <span class="display">{f.name}</span>
+                  <span class="meta">{f.lensShort} · {f.category} · {euro(f.price)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <ul class="menu-links">
+            {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+            <li><a href="/empresas">Empresas y clubes</a></li>
+            <li><a href="/ayuda">Ayuda</a></li>
+          </ul>
+          <a class="btn" href="/#avisame">Avísame en abril</a>
+          <a class="menu-legal" href="/desistimiento">Desistir del contrato aquí</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="ftr dusk">
+      <div class="wrap">
+        <div class="ftr-top">
+          <div class="ftr-brand">
+            <Logo class="ftr-logo" />
+            <p class="ftr-lema">Eyes on your vibes</p>
+            <p class="muted">Gafas de sol deportivas diseñadas en España. Online y en tiendas seleccionadas.</p>
+          </div>
+          <nav class="ftr-cols" aria-label="Pie de página">
+            <div>
+              <p class="meta">Colección</p>
+              <ul>
+                {families.map((f) => <li><a href={`/${f.id}`}>{f.name} · {f.lensShort}</a></li>)}
+                <li><a href="/elige">Elige la tuya</a></li>
+              </ul>
+            </div>
+            <div>
+              <p class="meta">GOCHIO</p>
+              <ul>
+                <li><a href="/tiendas">Tiendas</a></li>
+                <li><a href="/app">GOCHIO App</a></li>
+                <li><a href="/distribuidores">Hazte distribuidor</a></li>
+                <li><a href="/empresas">Empresas y clubes</a></li>
+              </ul>
+            </div>
+            <div>
+              <p class="meta">Ayuda</p>
+              <ul>
+                <li><a href="/ayuda">Preguntas y contacto</a></li>
+                <li><a href="/legal/envios-y-devoluciones">Envíos y devoluciones</a></li>
+                <li><a href="/legal/garantia">Garantía</a></li>
+              </ul>
+            </div>
+          </nav>
+        </div>
+        <ul class="ftr-promise" aria-label="Lo que va con cada par">
+          <li><Icon name="truck" /> Envío gratis siempre</li>
+          <li><Icon name="return" /> 14 días para devolverlas</li>
+          <li><Icon name="shield" /> 3 años de garantía legal</li>
+        </ul>
+        <div class="ftr-bottom">
+          <a class="btn btn-ghost ftr-desist" href="/desistimiento">Desistir del contrato aquí</a>
+          <ul class="ftr-legal">
+            <li><a href="/legal/aviso-legal">Aviso legal</a></li>
+            <li><a href="/legal/condiciones">Condiciones de venta</a></li>
+            <li><a href="/legal/privacidad">Privacidad</a></li>
+            <li><a href="/legal/cookies">Cookies</a></li>
+          </ul>
+          <p class="ftr-copy muted">© 2026 GOCHIO · Redes: <span class="pending">[Instagram, TikTok, YouTube, Strava]</span></p>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      import '../scripts/site.ts';
+    </script>
+  </body>
+</html>
+
+<style>
+  .hdr {
+    position: sticky; top: 0; z-index: 50;
+    color: var(--ink);
+    transition: background-color .35s var(--ease-out), color .35s var(--ease-out), box-shadow .35s var(--ease-out);
+  }
+  .hdr[data-scrolled] { background: rgba(243, 244, 245, .86); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); box-shadow: 0 1px 0 rgba(21,23,26,.08); }
+  .hdr-dark:not([data-scrolled]) { color: var(--on-dusk); background: var(--dusk); }
+  .hdr-dark:not([data-scrolled]) .hdr-cta { --b-bg: var(--on-dusk); --b-fg: var(--dusk); --b-bd: var(--on-dusk); }
+  :global(html[data-menu]) .hdr { background: var(--paper); color: var(--ink); }
+  :global(html[data-menu]) .hdr .hdr-cta { --b-bg: var(--ink); --b-fg: var(--paper); --b-bd: var(--ink); }
+  .hdr-in { display: flex; align-items: center; gap: 1.5rem; height: 4rem; }
+  .hdr-logo { font-size: 1.55rem; text-decoration: none; margin-right: auto; display: inline-flex; }
+  .hdr-nav { display: none; }
+  .hdr-nav ul { list-style: none; display: flex; align-items: center; gap: 1.6rem; }
+  .hdr-nav a { text-decoration: none; font-size: .86rem; font-weight: 600; font-stretch: 108%; letter-spacing: .01em; opacity: .82; transition: opacity .2s; padding-block: .5rem; }
+  .hdr-nav a:hover, .hdr-nav a[aria-current] { opacity: 1; }
+  .hdr-nav a[aria-current] { text-decoration: underline; text-underline-offset: .45em; }
+  .hdr-nav .sep { width: 1px; height: 1rem; background: currentColor; opacity: .25; }
+  .hdr-cta { min-height: 2.4rem; padding: 0 1rem; font-size: .8rem; }
+  .hdr-menu { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.5rem; background: none; border: 0; cursor: pointer; }
+  .hdr-menu :global(.i-close) { display: none; }
+  .hdr-menu[aria-expanded='true'] :global(.i-open) { display: none; }
+  .hdr-menu[aria-expanded='true'] :global(.i-close) { display: block; }
+  @media (max-width: 420px) { .hdr-cta { display: none; } }
+  @media (min-width: 960px) {
+    .hdr-nav { display: block; }
+    .hdr-menu { display: none; }
+    .menu { display: none !important; }
+  }
+
+  .menu {
+    display: none; position: fixed; inset: 4rem 0 0; background: var(--paper); overflow-y: auto; overscroll-behavior: contain;
+  }
+  :global(html[data-menu]) .menu { display: block; }
+  :global(html[data-menu]) { overflow: hidden; }
+  .menu-in { padding-block: 1.5rem 3rem; display: grid; gap: 2rem; }
+  .menu-fam { list-style: none; border-top: 1px solid var(--line); }
+  .menu-fam a { display: flex; flex-direction: column; gap: .25rem; padding: 1.1rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+  .menu-fam .display { font-size: 2.4rem; }
+  .menu-fam .meta { color: var(--ink-2); }
+  .menu-links { list-style: none; display: grid; gap: .25rem; }
+  .menu-links a { display: block; padding: .55rem 0; font-size: 1.2rem; font-weight: 600; text-decoration: none; }
+  .menu-legal { font-size: .9rem; color: var(--ink-2); }
+
+  .ftr { padding-block: clamp(4rem, 3rem + 4vw, 6.5rem) 2.5rem; }
+  .ftr-top { display: grid; gap: 3rem; }
+  .ftr-logo { font-size: 2rem; }
+  .ftr-lema { margin: 1.1rem 0 .4rem; font-weight: 700; font-stretch: 120%; text-transform: uppercase; letter-spacing: .04em; }
+  .ftr-brand p.muted { max-width: 32ch; }
+  .ftr-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 2rem; }
+  .ftr-cols .meta { color: var(--on-dusk-2); margin-bottom: .9rem; }
+  .ftr-cols ul { list-style: none; display: grid; gap: .55rem; }
+  .ftr-cols a { text-decoration: none; opacity: .92; }
+  .ftr-cols a:hover { text-decoration: underline; opacity: 1; }
+  @media (min-width: 900px) { .ftr-top { grid-template-columns: 1fr 1.6fr; } }
+  .ftr-promise { list-style: none; display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin-top: 3.5rem; padding-block: 1.4rem; border-block: 1px solid var(--line-dusk); font-weight: 600; font-stretch: 108%; }
+  .ftr-promise li { display: flex; align-items: center; gap: .6rem; }
+  .ftr-promise :global(svg) { width: 1.3rem; height: 1.3rem; color: var(--ice); }
+  .ftr-bottom { display: grid; gap: 1.5rem; margin-top: 2rem; align-items: center; }
+  .ftr-legal { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-size: var(--step--1); }
+  .ftr-legal a { color: var(--on-dusk-2); }
+  .ftr-copy { font-size: var(--step--1); margin: 0; }
+  .ftr-desist { justify-self: start; }
+  @media (min-width: 900px) { .ftr-bottom { grid-template-columns: auto 1fr auto; } .ftr-legal { justify-content: center; } }
+</style>

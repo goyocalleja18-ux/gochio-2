@@ -1,0 +1,63 @@
+---
+import { Image } from 'astro:assets';
+import { activities, familyById, productsOf, euro } from '../data/coleccion';
+import { gafas } from '../data/imagenes';
+interface Props { level?: 'h1' | 'h2' }
+const { level = 'h2' } = Astro.props;
+const H = level;
+---
+  <section class="section dusk pick" aria-labelledby="pick-h" data-chooser>
+    <div class="wrap">
+      <div class="hourmark"><span class="t num">8</span><span class="l">Actividades</span></div>
+      <div class="pick-grid">
+        <div>
+          <H id="pick-h" class="display h2 lines"><span><span style="--i:0">¿Qué vas</span></span><span><span style="--i:1">a hacer?</span></span></H>
+          <p class="lead" data-reveal style="--i:1">Dinos dónde sales y te decimos qué lente llevar. Y lo que debes tener en cuenta.</p>
+          <div class="pick-acts" role="group" aria-label="Actividades" data-reveal style="--i:2">
+            {activities.map((a, i) => (
+              <button type="button" class="chip" data-act={a.id} aria-pressed={i === 4 ? 'true' : 'false'}>{a.label}</button>
+            ))}
+          </div>
+        </div>
+        <div class="pick-out">
+          <p class="sr-only" data-live aria-live="polite"></p>
+          {activities.map((a, i) => {
+            const f = familyById(a.family);
+            const p = productsOf(a.family)[a.family === 'marea' ? 2 : 0];
+            return (
+              <div class="answer" data-answer={a.id} hidden={i !== 4} data-reveal="fade">
+                <Image class="answer-img" src={gafas[p.slug]} alt="" widths={[480, 800]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" />
+                <p class="meta muted">Tu lente</p>
+                <p class="answer-name"><span class="display" data-family-name>{f.name}</span> <span class="meta">{f.lensShort} · {f.category}</span></p>
+                <p>{a.why}</p>
+                <p class="answer-care"><strong>Ten en cuenta.</strong> {a.careful}</p>
+                <a class="btn" href={`/${f.id}`}>Ver {f.name} · {euro(f.price)}</a>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+<style>
+  .pick-grid { display: grid; gap: 3rem; }
+  @media (min-width: 960px) { .pick-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+  .pick-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; }
+  .chip {
+    min-height: 2.75rem; padding: 0 1rem; border-radius: var(--radius); cursor: pointer;
+    background: transparent; color: var(--on-dusk); border: 1px solid var(--line-dusk);
+    font-weight: 600; font-size: .95rem; transition: background-color .2s, color .2s, border-color .2s;
+  }
+  .chip:hover { border-color: var(--on-dusk-2); }
+  .chip[aria-pressed='true'] { background: var(--on-dusk); color: var(--dusk); border-color: var(--on-dusk); }
+  .pick-out { background: var(--dusk-2); border-radius: var(--radius-lg); padding: clamp(1.5rem, 1rem + 2vw, 2.5rem); min-height: 100%; }
+  .answer-img { width: 100%; max-width: 30rem; margin: -.5rem auto 1rem; }
+  .answer-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin: .2rem 0 1rem; }
+  .answer-name .display { font-size: var(--step-3); }
+  .answer-name .meta { color: var(--on-dusk-2); }
+  .answer-care { color: var(--on-dusk-2); margin-bottom: 1.5rem; }
+  .answer-care strong { color: var(--on-dusk); }
+
+</style>

@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Form from '../components/Form.astro';
+const offer = [
+  { t: 'PVP recomendado y margen claro', d: 'Mismo precio online que en tienda: nada de descuentos online que te quiten ventas.' },
+  { t: 'Reposición cada 15 días', d: 'Pides lo que se vende y te llega en el siguiente envío.' },
+  { t: 'Clientes desde nuestra web', d: 'Tu tienda aparece en el buscador de tiendas, con horario, teléfono y «Cómo llegar». Cada ficha de producto lleva a las tiendas que la tienen.' },
+  { t: 'Material y formación', d: 'Material para el punto de venta y formación para explicar las tres lentes y vender bien.' },
+];
+---
+<Base title="Hazte distribuidor" description="Lleva GOCHIO a tu óptica o tienda deportiva: margen claro, reposición quincenal y clientes desde nuestra web.">
+  <PageHead mark="B2B" label="Ópticas y tiendas deportivas" title={['Lleva GOCHIO', 'a tu tienda.']} lead="Además de nuestra tienda online, trabajamos con ópticas y tiendas deportivas. Te damos el producto, la formación y las herramientas para venderlo bien." />
+  <section class="section-tight" aria-labelledby="of-h">
+    <div class="wrap">
+      <h2 id="of-h" class="sr-only">Qué te ofrecemos</h2>
+      <ol class="offer">
+        {offer.map((o, i) => <li data-reveal style={`--i:${i}`}><h3 class="title">{o.t}</h3><p class="muted">{o.d}</p></li>)}
+      </ol>
+    </div>
+  </section>
+  <section class="section white" aria-labelledby="f-h">
+    <div class="wrap grid-2">
+      <div>
+        <h2 id="f-h" class="display h3 lines"><span><span>Solicítalo.</span></span></h2>
+        <p class="lead" data-reveal>Te respondemos en 24–48 h laborables.</p>
+        <p class="muted" data-reveal style="--i:1">¿Ya eres distribuidor? La zona privada (stock, pedidos de reposición y facturas) se abre con el lanzamiento.</p>
+      </div>
+      <div data-reveal style="--i:1">
+        <Form id="dist" subject="Solicitud de distribuidor GOCHIO" submit="Enviar solicitud" done="Solicitud recibida. Te respondemos en 24–48 h laborables."
+          fields={[
+            { name: 'tienda', label: 'Nombre de la tienda', required: true, autocomplete: 'organization' },
+            { name: 'contacto', label: 'Persona de contacto', required: true, autocomplete: 'name' },
+            { name: 'telefono', label: 'Teléfono', type: 'tel', required: true, autocomplete: 'tel' },
+            { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email' },
+            { name: 'marcas', label: 'Marcas con las que ya trabajas', full: true },
+          ]} />
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .offer { list-style: none; display: grid; gap: 0; counter-reset: o; }
+  @media (min-width: 900px) { .offer { grid-template-columns: repeat(4, 1fr); } }
+  .offer li { padding: 1.5rem 1.5rem 1.5rem 0; border-top: 1px solid var(--ink); }
+  @media (min-width: 900px) { .offer li + li { padding-left: 1.5rem; border-left: 1px solid var(--line); } }
+  .offer p { margin: .6rem 0 0; }
+</style>

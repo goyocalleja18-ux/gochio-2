@@ -1,0 +1,91 @@
+---
+import Base from '../../layouts/Base.astro';
+
+// Borradores de textos legales a partir del briefing. Lo pendiente va entre corchetes.
+// Todos deben revisarse con la gestoría antes de publicar: esto no es asesoramiento legal.
+const T = '[Nombre y apellidos del titular]';
+const docs: Record<string, { title: string; sections: { h: string; p: string[] }[] }> = {
+  'aviso-legal': {
+    title: 'Aviso legal',
+    sections: [
+      { h: 'Titular', p: [`${T}, autónomo, que opera con la marca GOCHIO. NIF: [NIF]. Dirección: [dirección de actividad]. Email: [email del dominio]. Teléfono: [teléfono].`, 'Este aviso cumple el artículo 10 de la Ley 34/2002 (LSSI-CE).'] },
+      { h: 'Propiedad intelectual', p: ['La marca GOCHIO, la corona, los nombres de los modelos (Air, Cumbre, Marea y sus colores), los diseños, las fotos y los textos de esta web pertenecen a su titular. No se pueden copiar ni usar sin permiso.'] },
+      { h: 'Precios', p: ['Los precios de la web incluyen IVA. En las tiendas físicas son un precio de venta recomendado: el precio final lo fija cada tienda.'] },
+      { h: 'Zona de distribuidores', p: ['El acceso es personal. Precios, stock y facturas son información confidencial. [Condiciones de uso de la zona de distribuidores]'] },
+    ],
+  },
+  condiciones: {
+    title: 'Condiciones de venta',
+    sections: [
+      { h: 'Vendedor y ámbito', p: [`Vende ${T}, autónomo, con la marca GOCHIO. NIF [NIF]. Ventas a consumidores en [España peninsular y Baleares].`] },
+      { h: 'Precios y pago', p: ['Precios en euros, IVA (21 %) incluido. Envío gratis en todos los pedidos. Medios de pago: [por decidir]. El contrato se perfecciona con el email de confirmación del pedido.'] },
+      { h: 'Envío', p: ['Preparación en [24–48 h laborables] y entrega en [2–4 días laborables]. Recibirás el número de seguimiento por email.'] },
+      { h: 'Desistimiento', p: ['Tienes 14 días naturales desde la entrega para desistir sin dar explicaciones (arts. 102 y siguientes del TRLGDCU). Puedes hacerlo con el botón «Desistir del contrato aquí» o con el modelo de formulario. Te devolvemos el dinero por el mismo medio de pago en 14 días como máximo, incluido el envío estándar. Coste de la devolución: [el cliente / GOCHIO].', 'Puedes probarte las gafas como en una tienda. Si se usan más de lo necesario, se puede descontar la pérdida de valor.'] },
+      { h: 'Modelo de formulario de desistimiento', p: [`A la atención de ${T} (GOCHIO), [dirección], [email]: por la presente le comunico que desisto de mi contrato de venta del siguiente bien: [modelo], pedido el [fecha] / recibido el [fecha]. Nombre, dirección, firma (solo en papel) y fecha.`] },
+      { h: 'Garantía', p: ['3 años de garantía legal de conformidad. No cubre desgaste, golpes ni mal uso.'] },
+      { h: 'Seguridad del producto', p: ['Las gafas de sol son EPI de categoría I (Reglamento UE 2016/425), conformes con EN ISO 12312-1. Fabricante: [nombre, dirección postal y email].'] },
+      { h: 'Reclamaciones y ley aplicable', p: ['Puedes reclamar por correo postal, teléfono o email; respondemos en 15 días como máximo. Hay hojas de reclamaciones a tu disposición. Entidad de resolución alternativa de conflictos: [pendiente]. Se aplica la ley española; son competentes los juzgados del domicilio del consumidor.'] },
+    ],
+  },
+  'envios-y-devoluciones': {
+    title: 'Envíos y devoluciones',
+    sections: [
+      { h: 'Envíos', p: ['Envío gratis siempre, sin importe mínimo. Zona: [España peninsular y Baleares]. Preparación en [24–48 h laborables] y entrega en [2–4 días laborables], con número de seguimiento por email.'] },
+      { h: 'Devoluciones', p: ['14 días naturales desde la entrega, sin dar explicaciones. Devuélvelas con su funda y su caja. Puedes probarlas como en una tienda; si se usan más de lo necesario, se puede descontar la pérdida de valor. Reembolso por el mismo medio en 14 días como máximo. Coste de la devolución: [el cliente / GOCHIO].'] },
+      { h: 'Compras en tienda física', p: ['Los cambios por desistimiento siguen la política de cada tienda. La garantía legal se aplica igual.'] },
+    ],
+  },
+  garantia: {
+    title: 'Garantía',
+    sections: [
+      { h: '3 años de garantía legal', p: ['Todas las GOCHIO tienen la garantía legal de conformidad de 3 años contra defectos de fabricación. No cubre desgaste, golpes ni mal uso.'] },
+      { h: 'Cómo usarla', p: ['Compra online: escríbenos a [garantias@] con tu número de pedido y una foto. Compra en tienda: ve con el ticket y la tienda lo tramita con GOCHIO.'] },
+    ],
+  },
+  privacidad: {
+    title: 'Privacidad',
+    sections: [
+      { h: 'Responsable', p: [`${T} (GOCHIO), NIF [NIF], [dirección], [privacidad@].`] },
+      { h: 'Qué datos tratamos y para qué', p: ['Compras (gestionar el pedido; contrato). Lista de espera (avisarte del lanzamiento; tu consentimiento, que puedes retirar en cada email). Reservas en tienda (gestionar la reserva; solo se comparten con la tienda tu nombre, teléfono y gafas reservadas). Solicitudes de distribuidores y de empresas (responderte; medidas precontractuales). Consultas y garantías (atenderte). Navegación (ver Cookies).'] },
+      { h: 'Plazos y derechos', p: ['Plazo de borrado de los datos de reserva: [pendiente]. Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad en [privacidad@], y reclamar ante la AEPD.'] },
+      { h: 'Formularios', p: ['Los formularios se envían a través de Formspree. [Revisar transferencia internacional y encargado del tratamiento.]'] },
+    ],
+  },
+  cookies: {
+    title: 'Cookies',
+    sections: [
+      { h: 'Qué usamos ahora', p: ['Esta versión de la web no usa cookies de analítica ni de publicidad, ni mapas incrustados. Los botones «Cómo llegar» abren Google Maps en otra pestaña.'] },
+      { h: 'Si cambia', p: ['Si se añaden analítica, píxeles o mapas, se pedirá tu permiso antes, con «Aceptar» y «Rechazar» al mismo nivel, y habrá un enlace permanente «Configurar cookies». La elección se renovará cada 12 meses. [Tabla real de cookies cuando existan]'] },
+    ],
+  },
+};
+
+export function getStaticPaths() {
+  return ['aviso-legal', 'condiciones', 'envios-y-devoluciones', 'garantia', 'privacidad', 'cookies'].map((doc) => ({ params: { doc } }));
+}
+const d = docs[Astro.params.doc as string];
+const mark = (s: string) => s.replace(/\[([^\]]+)\]/g, '<span class="pending">[$1]</span>');
+---
+<Base title={d.title}>
+  <article class="section-tight legal">
+    <div class="wrap">
+      <p class="meta muted">Legal</p>
+      <h1 class="display h2">{d.title}</h1>
+      <p class="draft">Borrador pendiente de revisión por la gestoría. Los datos entre corchetes faltan por completar.</p>
+      {d.sections.map((s) => (
+        <section>
+          <h2 class="title">{s.h}</h2>
+          {s.p.map((t) => <p set:html={mark(t)} />)}
+        </section>
+      ))}
+    </div>
+  </article>
+</Base>
+<style>
+  .legal .wrap { max-width: 50rem; }
+  .legal h1 { margin: .5rem 0 1.5rem; font-size: clamp(2rem, 1rem + 5vw, 4.4rem); }
+  .draft { padding: .9rem 1rem; border: 1px dashed var(--ink-3); border-radius: var(--radius); color: var(--ink-2); font-size: var(--step--1); }
+  .legal section { padding-top: 2rem; margin-top: 2rem; border-top: 1px solid var(--line); }
+  .legal section h2 { margin-bottom: 1rem; }
+  .legal section p { color: var(--ink-2); max-width: 68ch; }
+</style>

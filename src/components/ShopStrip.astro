@@ -1,0 +1,26 @@
+---
+import Icon from './Icon.astro';
+import { shops } from '../data/coleccion';
+interface Props { model?: string }
+const { model } = Astro.props;
+const shop = shops[0];
+const msg = encodeURIComponent(model ? `Hola, ¿tenéis las GOCHIO ${model} para probarlas?` : 'Hola, ¿tenéis gafas GOCHIO para probarlas?');
+---
+<section class="section-tight dusk strip" aria-labelledby="strip-h">
+  <div class="wrap strip-grid">
+    <div>
+      <p class="meta muted">Pruébalas en una tienda</p>
+      <h2 id="strip-h" class="title">{shop.name} · Matadepera</h2>
+      <p class="muted">{shop.street}, {shop.city}. L–V 10:00–13:00 y 17:00–20:30 · S 10:00–13:30.</p>
+    </div>
+    <div class="cluster">
+      <a class="btn" href={`${shop.whatsappHref}?text=${msg}`} target="_blank" rel="noopener"><Icon name="chat" /> Consultar disponibilidad</a>
+      <a class="btn btn-ghost" href={shop.maps} target="_blank" rel="noopener">Cómo llegar <Icon name="arrow" /></a>
+    </div>
+  </div>
+</section>
+<style>
+  .strip-grid { display: grid; gap: 1.5rem; align-items: center; }
+  @media (min-width: 900px) { .strip-grid { grid-template-columns: 1fr auto; } }
+  .strip p { margin: .35rem 0 0; }
+</style>

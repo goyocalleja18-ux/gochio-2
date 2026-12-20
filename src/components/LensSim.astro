@@ -1,0 +1,111 @@
+---
+import { getImage } from 'astro:assets';
+import { families } from '../data/coleccion';
+import agua from '../assets/paisajes/agua.jpg';
+import monte from '../assets/paisajes/monte.jpg';
+import carretera from '../assets/paisajes/carretera.jpg';
+import nieve from '../assets/paisajes/nieve.jpg';
+
+interface Props { heading?: boolean }
+const { heading = true } = Astro.props;
+
+const sceneDefs = [
+  { id: 'mar', label: 'Mar', img: agua, alt: 'Mar abierto con el horizonte y cielo azul', lens: 'marea' },
+  { id: 'monte', label: 'Montaña', img: monte, alt: 'Sendero por una cresta de montaña con luz de tarde', lens: 'cumbre' },
+  { id: 'carretera', label: 'Carretera', img: carretera, alt: 'Carretera recta hacia montañas nevadas', lens: 'marea' },
+  { id: 'nieve', label: 'Nieve', img: nieve, alt: 'Montañas nevadas bajo un cielo despejado', lens: 'marea' },
+];
+const scenes = await Promise.all(
+  sceneDefs.map(async (s) => ({ ...s, src: (await getImage({ src: s.img, width: 900, format: 'webp' })).src })),
+);
+const first = scenes[0];
+const start = families.find((f) => f.id === first.lens)!;
+---
+<section class="ls section" aria-labelledby="ls-h" data-lens-sim data-play data-active={start.id} style={`--lens-filter:${start.filter}`}>
+  <div class="wrap ls-grid">
+    <div class="ls-text">
+      <div class="hourmark"><span class="t num">Cat. 0–3</span><span class="l">Mira a través</span></div>
+      {heading ? (
+        <h2 id="ls-h" class="display h2 lines"><span><span style="--i:0">El mismo</span></span><span><span style="--i:1">paisaje.</span></span><span><span style="--i:2">Otra luz.</span></span></h2>
+      ) : (
+        <h2 id="ls-h" class="title">Mira a través de cada lente</h2>
+      )}
+      <p class="lead" data-reveal style="--i:2">Cada lente cambia cómo ves el mismo sitio. Por eso se elige por la luz, no por el color.</p>
+
+      <div class="ls-controls" data-reveal style="--i:3">
+        <p class="label" id="ls-scene-l">Paisaje</p>
+        <div class="seg" role="group" aria-labelledby="ls-scene-l">
+          {scenes.map((s, i) => (
+            <button type="button" data-scene={s.id} data-src={s.src} data-alt={s.alt} aria-pressed={i === 0 ? 'true' : 'false'}>{s.label}</button>
+          ))}
+        </div>
+        <p class="label" id="ls-lens-l">Lente</p>
+        <div class="seg" role="group" aria-labelledby="ls-lens-l">
+          <button type="button" data-lens="none" data-filter="none" data-caption="Sin gafas: la luz tal cual te llega a los ojos." aria-pressed="false">Sin gafas</button>
+          {families.map((f) => (
+            <button type="button" data-lens={f.id} data-filter={f.filter} data-caption={`${f.name} · ${f.lensShort}. ${f.sim}`} aria-pressed={f.id === start.id ? 'true' : 'false'}>{f.name}</button>
+          ))}
+        </div>
+        <p class="ls-caption" data-lens-caption aria-live="polite">{start.name} · {start.lensShort}. {start.sim}</p>
+      </div>
+    </div>
+
+    <div class="ls-frame" data-reveal="scale" style="--i:1">
+      <img class="ls-img" data-scene-img src={first.src} alt={first.alt} width="900" height="1125" loading="lazy" decoding="async" />
+      <div class="ls-lens" aria-hidden="true">
+        <img class="ls-img" data-scene-img src={first.src} alt="" width="900" height="1125" loading="lazy" decoding="async" />
+      </div>
+      <svg class="ls-rim" viewBox="-7.5 -3.1 15 6.1" aria-hidden="true"><g transform="scale(1,-1)"><path d="M-7.05 1.95Q0 2.9 7.05 1.95C7.35 1.2 7.3-.6 6.7-1.6C6-2.6 4.4-2.85 3-2.6C2-2.4 1.55-1.9 1.25-1.25C.95-.55.55-.3 0-.3C-.55-.3-.95-.55-1.25-1.25C-1.55-1.9-2-2.4-3-2.6C-4.4-2.85-6-2.6-6.7-1.6C-7.3-.6-7.35 1.2-7.05 1.95Z"/></g></svg>
+      <p class="ls-tag">Simulación orientativa</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-lens-sim]').forEach((root) => {
+    const imgs = root.querySelectorAll<HTMLImageElement>('[data-scene-img]');
+    const btns = root.querySelectorAll<HTMLButtonElement>('[data-scene]');
+    btns.forEach((b) =>
+      b.addEventListener('click', () => {
+        btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        imgs.forEach((im, i) => {
+          im.src = b.dataset.src!;
+          if (i === 0) im.alt = b.dataset.alt || '';
+        });
+      }),
+    );
+  });
+</script>
+
+<style>
+  .ls-grid { display: grid; gap: clamp(2rem, 1rem + 4vw, 5rem); align-items: center; }
+  @media (min-width: 900px) { .ls-grid { grid-template-columns: 1fr minmax(0, 34rem); } }
+  .ls-controls { display: grid; gap: .6rem; margin-top: 2rem; }
+  .ls-controls .label { margin: .5rem 0 0; color: var(--ink-2); }
+  .seg { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .seg button {
+    min-height: 2.75rem; padding: 0 1rem; border-radius: var(--radius); cursor: pointer;
+    background: transparent; border: 1px solid var(--line); font-weight: 700; font-stretch: 112%; font-size: .86rem; text-transform: uppercase; letter-spacing: .03em;
+    transition: background-color .2s, color .2s, border-color .2s;
+  }
+  .seg button:hover { border-color: var(--ink); }
+  .seg button[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .ls-caption { margin: .75rem 0 0; min-height: 3em; color: var(--ink-2); max-width: 42ch; }
+
+  .ls-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius-lg); background: var(--paper-3); }
+  .ls-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ls-lens {
+    position: absolute; inset: 0;
+    -webkit-mask: url('/lens-mask.svg') no-repeat 50% 50% / 94% auto;
+            mask: url('/lens-mask.svg') no-repeat 50% 50% / 94% auto;
+    transition: -webkit-mask-position 1700ms var(--ease-out), mask-position 1700ms var(--ease-out), opacity .4s;
+  }
+  .ls-lens .ls-img { filter: var(--lens-filter); transition: filter .7s var(--ease-out); }
+  .ls-rim { position: absolute; left: 50%; top: 50%; width: 94%; transform: translate(-50%, -50%); fill: none; stroke: rgba(255,255,255,.9); stroke-width: .05; overflow: visible; transition: opacity .4s, transform 1700ms var(--ease-out); }
+  [data-active='none'] .ls-lens, [data-active='none'] .ls-rim { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .ls:not(.in) .ls-lens { -webkit-mask-position: -260% 50%; mask-position: -260% 50%; }
+    :global(.js) .ls:not(.in) .ls-rim { transform: translate(-160%, -50%); }
+  }
+  .ls-tag { position: absolute; left: .9rem; bottom: .9rem; margin: 0; padding: .35rem .6rem; background: rgba(21,23,26,.72); color: #fff; border-radius: 3px; font-size: .72rem; font-weight: 700; font-stretch: 112%; letter-spacing: .04em; text-transform: uppercase; }
+</style>

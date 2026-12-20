@@ -1,0 +1,75 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Icon from '../components/Icon.astro';
+import { shops, products } from '../data/coleccion';
+import photo from '../assets/fotos/ciclista-bici.jpg';
+---
+<Base title="Tiendas" description="Prueba tus GOCHIO antes de comprarlas. Tiendas con gafas GOCHIO, horarios y cómo llegar.">
+  <PageHead mark="41,60° N · 2,02° E" label="Tiendas" title={['Pruébalas', 'en tienda.']} lead="Ponte las gafas, sal a la puerta y mira. Sobre todo con Marea: a algunas personas la polarización les marea al principio. El precio de cada tienda lo fija la tienda." />
+
+  <section class="section-tight" aria-label="Tiendas con GOCHIO">
+    <div class="wrap shop-list">
+      {shops.map((s) => (
+        <article class="shop" data-reveal>
+          <div class="shop-photo"><Image src={photo} alt="Ciclista con unas GOCHIO junto a su bici en un camino de montaña" widths={[480, 800]} sizes="(min-width: 900px) 40vw, 100vw" loading="lazy" /></div>
+          <div class="shop-body">
+            <p class="meta muted">{s.kind}</p>
+            <h2 class="display h3">{s.name}</h2>
+            <p class="addr"><Icon name="pin" /> <span>{s.street}<br />{s.city}</span></p>
+            <table class="hours">
+              <caption class="sr-only">Horario</caption>
+              <tbody>{s.hours.map(([d, h]) => <tr><th scope="row">{d}</th><td class="num">{h}</td></tr>)}</tbody>
+            </table>
+            <form class="ask" action={s.whatsappHref} method="get" target="_blank">
+              <label class="label" for="ask-model">¿Qué gafa quieres probar?</label>
+              <div class="ask-row">
+                <select id="ask-model" class="select" name="text">
+                  {products.map((p) => <option value={`Hola, ¿tenéis las GOCHIO ${p.name} para probarlas?`}>{p.name}</option>)}
+                </select>
+                <button class="btn" type="submit"><Icon name="chat" /> Consultar disponibilidad</button>
+              </div>
+              <p class="muted small">Se abre WhatsApp con el mensaje escrito. La tienda te responde directamente.</p>
+            </form>
+            <div class="cluster">
+              <a class="btn btn-ghost" href={s.maps} target="_blank" rel="noopener">Cómo llegar <Icon name="arrow" /></a>
+              <a class="btn btn-ghost" href={s.phoneHref}><Icon name="phone" /> {s.phone}</a>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section dusk" aria-labelledby="more-h">
+    <div class="wrap grid-2">
+      <div>
+        <h2 id="more-h" class="display h3 lines"><span><span>Pronto, más tiendas.</span></span></h2>
+        <p class="lead" data-reveal>Estamos abriendo GOCHIO a ópticas y tiendas deportivas. Cada tienda nueva aparecerá aquí, con su horario y «Cómo llegar».</p>
+      </div>
+      <div data-reveal style="--i:1">
+        <p>¿Tienes una tienda y quieres vender GOCHIO? Te mandamos clientes desde esta página.</p>
+        <a class="btn" href="/distribuidores">Hazte distribuidor</a>
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .shop { display: grid; gap: 2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1rem, .5rem + 1.5vw, 1.5rem); }
+  @media (min-width: 900px) { .shop { grid-template-columns: .9fr 1.1fr; } }
+  .shop-photo { border-radius: calc(var(--radius-lg) - 4px); overflow: hidden; aspect-ratio: 4 / 3; }
+  @media (min-width: 900px) { .shop-photo { aspect-ratio: auto; } }
+  .shop-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .shop-body { display: grid; gap: 1rem; align-content: start; padding: clamp(.5rem, .25rem + 1vw, 1.25rem); }
+  .shop-body .meta { margin: 0; }
+  .addr { display: flex; gap: .65rem; margin: 0; }
+  .addr :global(svg) { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex: none; }
+  .hours { border-collapse: collapse; width: 100%; max-width: 28rem; }
+  .hours th, .hours td { text-align: left; padding: .5rem 0; border-top: 1px solid var(--line); font-weight: 400; }
+  .hours th { color: var(--ink-2); padding-right: 1rem; }
+  .ask { display: grid; gap: .5rem; margin-top: .5rem; }
+  .ask-row { display: grid; gap: .5rem; }
+  @media (min-width: 560px) { .ask-row { grid-template-columns: 1fr auto; } }
+  .small { font-size: var(--step--1); margin: 0; }
+</style>

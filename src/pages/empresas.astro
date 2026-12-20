@@ -1,0 +1,37 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Form from '../components/Form.astro';
+import photo from '../assets/fotos/salpicadero.jpg';
+---
+<Base title="Empresas y clubes" description="GOCHIO para tu club deportivo, tu empresa o tu evento. Cuéntanos qué necesitas." darkTop>
+  <PageHead dark mark="B2B" label="Empresas, clubes y eventos" title={['Gafas para', 'tu equipo.']} lead="Para tu club ciclista, tu carrera, tu empresa o tu evento. Cuéntanos cuántas necesitas, para qué y para cuándo, y te preparamos una propuesta." />
+  <section class="dusk emp-photo-wrap"><div class="wrap"><div class="emp-photo" data-reveal="scale"><Image src={photo} alt="Unas GOCHIO negras con lente de espejo sobre un salpicadero" widths={[800, 1400]} sizes="100vw" loading="eager" /></div></div></section>
+  <section class="section" aria-labelledby="ef-h">
+    <div class="wrap grid-2">
+      <div>
+        <h2 id="ef-h" class="display h3 lines"><span><span>Cuéntanos.</span></span></h2>
+        <p class="lead" data-reveal>Te respondemos por email. Si buscas algo personalizado, pregúntanos: te diremos qué se puede hacer y con qué plazos.</p>
+      </div>
+      <div data-reveal style="--i:1">
+        <Form id="emp" subject="Empresas y clubes GOCHIO" submit="Enviar" done="Recibido. Te escribimos con una propuesta."
+          fields={[
+            { name: 'nombre', label: 'Tu nombre', required: true, autocomplete: 'name' },
+            { name: 'entidad', label: 'Empresa, club o evento', required: true, autocomplete: 'organization' },
+            { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email' },
+            { name: 'telefono', label: 'Teléfono', type: 'tel', autocomplete: 'tel' },
+            { name: 'tipo', label: 'Es para', required: true, options: ['Club deportivo', 'Empresa', 'Carrera o evento', 'Otro'] },
+            { name: 'unidades', label: 'Unidades aproximadas', type: 'number' },
+            { name: 'mensaje', label: 'Qué necesitas y para cuándo', type: 'textarea', required: true },
+          ]} />
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .emp-photo-wrap { padding-bottom: clamp(3rem, 2rem + 4vw, 6rem); }
+  .emp-photo { border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 21 / 9; }
+  .emp-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+  @media (max-width: 700px) { .emp-photo { aspect-ratio: 4 / 3; } }
+</style>
