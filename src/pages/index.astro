@@ -6,11 +6,11 @@ import Waitlist from '../components/Waitlist.astro';
 import LensSim from '../components/LensSim.astro';
 import Turntable from '../components/Turntable.astro';
 import Chooser from '../components/Chooser.astro';
+import AppPhone from '../components/AppPhone.astro';
 import { families, products, activities, shops, promise, euro, familyById, productsOf } from '../data/coleccion';
-import { gafas, familyHero } from '../data/imagenes';
+import { gafas, familyHero, midStage } from '../data/imagenes';
 import heroGlasses from '../assets/gafas/cumbre-ice.png';
 import cyclist from '../assets/fotos/ciclista-sonrisa.jpg';
-import box from '../assets/fotos/caja-funda.jpg';
 import dash from '../assets/fotos/salpicadero.jpg';
 
 const shop = shops[0];
@@ -21,7 +21,7 @@ const pos = (hhmm: string) => {
   return ((h + m / 60 - 6) / 15) * 100;
 };
 const scenes = {
-  air: { ground: 'dusk' },
+  air: { ground: 'dawn' },
   cumbre: { ground: 'white' },
   marea: { ground: 'ice' },
 } as const;
@@ -48,7 +48,7 @@ const sun = (hhmm: string) => {
         <p class="lead">Gafas deportivas diseñadas en España. Tres lentes, cada una para lo suyo: elige por la luz en la que sales, no por el color.</p>
         <div class="cluster">
           <a class="btn" href="/elige">Elige tu lente <Icon name="arrow" /></a>
-          <a class="btn btn-ghost" href="#avisame">Avísame en abril</a>
+          <a class="btn btn-ghost" href="#coleccion">Ver la colección</a>
         </div>
       </div>
     </div>
@@ -114,9 +114,9 @@ const sun = (hhmm: string) => {
   <Turntable />
 
   <!-- 5 · La colección -->
-  <section class="section col" aria-labelledby="col-h">
+  <section id="coleccion" class="section col" aria-labelledby="col-h">
     <div class="wrap">
-      <div class="hourmark"><span class="t num">3 · 8</span><span class="l">Colección 2027</span></div>
+      <div class="hourmark"><span class="t num">3 · 8</span><span class="l">Colección</span></div>
       <div class="col-head">
         <h2 id="col-h" class="display h2 lines"><span><span style="--i:0">Elige la lente.</span></span><span><span style="--i:1">Después,</span></span><span><span style="--i:2">el color.</span></span></h2>
         <p class="lead" data-reveal style="--i:2">Tres familias y ocho referencias. Mismo precio online y en tienda, con IVA incluido.</p>
@@ -133,7 +133,7 @@ const sun = (hhmm: string) => {
               <p class="fam-line">{f.line}</p>
               <ul class="fam-row" aria-label={`Colores de ${f.name}`}>
                 {productsOf(f.id).map((p) => (
-                  <li>
+                  <li class:list={{ mid: midStage.has(p.slug) }}>
                     <Image src={gafas[p.slug]} alt={p.name} widths={[320, 560]} sizes="(min-width: 900px) 22vw, 60vw" loading="lazy" />
                     <span class="fam-c">{p.color}</span>
                   </li>
@@ -178,22 +178,18 @@ const sun = (hhmm: string) => {
 
   <!-- 8 · Tus gafas traen app -->
   <section class="section dusk app" aria-labelledby="app-h">
-    <div class="wrap app-grid">
-      <div>
-        <div class="hourmark"><span class="t num">GCH-XXXX-XXXX</span><span class="l">GOCHIO App</span></div>
-        <h2 id="app-h" class="display h2 lines"><span><span style="--i:0">Tus gafas</span></span><span><span style="--i:1">traen app.</span></span></h2>
-        <p class="lead" data-reveal style="--i:1">Solo para quien lleva unas GOCHIO. Cada par trae un código único dentro de la funda.</p>
-        <dl class="app-list" data-reveal style="--i:2">
-          <div><dt>Un código, un dueño.</dt><dd>Quien lo activa se lo queda, como la matrícula de sus gafas.</dd></div>
-          <div><dt>Qué lente llevar, ahora.</dt><dd>Según el sol, las nubes, la hora y el terreno de donde estás.</dd></div>
-          <div><dt>Retos.</dt><dd>Empiezan cuando seamos 100.</dd></div>
-        </dl>
-        <p class="muted app-when" data-reveal style="--i:3">Llega en abril de 2027 a App Store y Google Play. Lo básico es gratis con tus gafas.</p>
-        <a class="link arrow" href="/app" data-reveal style="--i:4">Conoce la app</a>
+    <div class="wrap">
+      <div class="app-head">
+        <div>
+          <div class="hourmark"><span class="t num">GCH-XXXX-XXXX</span><span class="l">GOCHIO App</span></div>
+          <h2 id="app-h" class="display h2 lines"><span><span style="--i:0">Tus gafas</span></span><span><span style="--i:1">traen app.</span></span></h2>
+        </div>
+        <div data-reveal style="--i:1">
+          <p class="lead">Solo para quien lleva unas GOCHIO. Cada par trae un código único dentro de la funda. Lo básico es gratis con tus gafas.</p>
+          <a class="link arrow" href="/app">Conoce la app</a>
+        </div>
       </div>
-      <div class="app-photo" data-reveal="scale" style="--i:1">
-        <Image src={box} alt="Caja, funda y tarjeta de GOCHIO sobre fondo claro" widths={[600, 1000, 1400]} sizes="(min-width: 900px) 50vw, 100vw" loading="lazy" />
-      </div>
+      <AppPhone />
     </div>
   </section>
 
@@ -224,6 +220,17 @@ const sun = (hhmm: string) => {
           <p>Te damos el producto, la formación y las herramientas para venderlo bien. Y te enviamos clientes: tu tienda aparece en nuestra web, con mapa y «Cómo llegar».</p>
           <span class="link arrow">Solicitarlo</span>
         </a>
+        <a class="b2b-card b2b-pro" href="/profesionales" data-reveal style="--i:3">
+          <div class="b2b-pro-ui" aria-hidden="true">
+            <span class="pu-row"><b>Albarán</b><i>ALB-0012</i><em>Entregado</em></span>
+            <span class="pu-row"><b>Factura</b><i>F-0009</i><em>Pagada</em></span>
+            <span class="pu-row"><b>Pedido</b><i>12 gafas</i><em>En camino</em></span>
+          </div>
+          <p class="meta muted">Ya vendes GOCHIO</p>
+          <h3 class="title">Acceso para tiendas</h3>
+          <p>Haz pedidos sin escribirnos, mira tu stock y descarga albaranes y facturas cuando quieras.</p>
+          <span class="link arrow">Entrar</span>
+        </a>
         <a class="b2b-card b2b-dark" href="/empresas" data-reveal style="--i:2">
           <Image class="b2b-bg" src={dash} alt="" widths={[600, 1000]} sizes="(min-width: 900px) 50vw, 100vw" loading="lazy" />
           <div class="b2b-in">
@@ -237,15 +244,18 @@ const sun = (hhmm: string) => {
     </div>
   </section>
 
-  <!-- 11 · Cierre: lista de espera -->
-  <section id="avisame" class="section close" aria-labelledby="close-h">
+  <!-- 11 · Cierre -->
+  <section id="novedades" class="section close" aria-labelledby="close-h">
     <div class="wrap close-grid">
       <div>
-        <div class="hourmark"><span class="t num">04 · 2027</span><span class="l">Lanzamiento</span></div>
-        <h2 id="close-h" class="display h2 lines"><span><span style="--i:0">Llegan</span></span><span><span style="--i:1">en abril.</span></span></h2>
-        <p class="lead" data-reveal style="--i:1">Hasta entonces no se pueden comprar. Apúntate y te avisamos antes que a nadie. Sin compromiso.</p>
+        <div class="hourmark"><span class="t num">06:30 → 21:00</span><span class="l">Eyes on your vibes</span></div>
+        <h2 id="close-h" class="display h2 lines"><span><span style="--i:0">Sal con</span></span><span><span style="--i:1">la luz.</span></span></h2>
+        <p class="lead" data-reveal style="--i:1">Elige por la luz en la que sales. Si no aciertas, tienes 14 días para devolverlas.</p>
+        <div class="cluster" data-reveal style="--i:2"><a class="btn" href="/elige">Elige tu lente <Icon name="arrow" /></a></div>
       </div>
       <div data-reveal style="--i:2">
+        <h3 class="title close-t">Novedades, sin ruido</h3>
+        <p class="muted">Colores nuevos, tiendas nuevas y rutas. Una vez al mes como mucho.</p>
         <Waitlist id="close" />
       </div>
     </div>
@@ -292,6 +302,7 @@ const sun = (hhmm: string) => {
 
   /* 2 · Las tres horas */
   .hour { padding-block: clamp(5rem, 3rem + 8vw, 10rem); overflow: hidden; }
+  .hour-dawn { background: linear-gradient(180deg, #e4e9ee 0%, #eef1f3 55%, #f6f4f1 100%); }
   .hour-white { background: var(--white); }
   .hour-ice { background: #cfdeea; }
   .hour-grid { display: grid; gap: 2.5rem; align-items: center; }
@@ -328,8 +339,9 @@ const sun = (hhmm: string) => {
   .fam-meta { color: var(--ink-2); margin: 0; }
   .fam-line { margin: 0; font-size: var(--step-1); }
   .fam-row { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 1rem; margin-top: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; scrollbar-width: thin; }
-  .fam-row li { scroll-snap-align: start; background: var(--paper-2); border-radius: var(--radius-lg); padding: 1.5rem 1.25rem 1rem; display: grid; gap: .75rem; transition: background-color .3s var(--ease-out); }
+  .fam-row li { scroll-snap-align: start; background: radial-gradient(120% 100% at 50% 35%, #eef0f2, #dfe3e7); border-radius: var(--radius-lg); padding: 1.5rem 1.25rem 1rem; display: grid; gap: .75rem; transition: background-color .3s var(--ease-out); }
   .fam-row img { width: 100%; aspect-ratio: 3 / 1.15; object-fit: contain; transition: transform .6s var(--ease-out); }
+  .fam-row li.mid { background: radial-gradient(120% 100% at 50% 35%, #d6dbe0, #c2c8cf); }
   .fam-link:hover .fam-row li { background: var(--paper-3); }
   .fam-link:hover .fam-row img { transform: translateX(3%) rotate(-1.5deg); }
   .fam-c { font-size: .85rem; font-weight: 700; font-stretch: 112%; text-transform: uppercase; letter-spacing: .03em; }
@@ -348,15 +360,9 @@ const sun = (hhmm: string) => {
   .shops-more { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .75rem; }
 
   /* 8 · App */
-  .app-grid { display: grid; gap: 3rem; align-items: center; }
-  @media (min-width: 900px) { .app-grid { grid-template-columns: 1fr 1.1fr; } }
-  .app-list { margin: 2rem 0 1.5rem; display: grid; gap: 1.1rem; }
-  .app-list div { padding-top: 1rem; border-top: 1px solid var(--line-dusk); }
-  .app-list dt { font-weight: 700; font-stretch: 112%; font-size: var(--step-1); }
-  .app-list dd { margin: .2rem 0 0; color: var(--on-dusk-2); }
-  .app-photo { border-radius: var(--radius-lg); overflow: hidden; }
-  .app-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-  .app-when { font-size: var(--step--1); }
+  .app-head { display: grid; gap: 1.5rem; align-items: end; margin-bottom: clamp(2.5rem, 2rem + 3vw, 4.5rem); }
+  @media (min-width: 900px) { .app-head { grid-template-columns: 1.2fr 1fr; } }
+  .app-head .lead { margin-bottom: 1rem; }
   .hourmark .t { overflow-wrap: anywhere; }
 
   /* 9 · Promesa */
@@ -369,7 +375,13 @@ const sun = (hhmm: string) => {
   /* 10 · B2B */
   .b2b-h { margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
   .b2b-grid { display: grid; gap: 1rem; }
-  @media (min-width: 900px) { .b2b-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 900px) { .b2b-grid { grid-template-columns: 1fr 1fr; } .b2b-grid > :first-child { grid-column: 1 / -1; } }
+  .b2b-pro-ui { display: grid; gap: .4rem; margin-bottom: 1rem; }
+  .pu-row { display: grid; grid-template-columns: 5rem 1fr auto; gap: .8rem; align-items: center; padding: .7rem .9rem; border-radius: var(--radius); background: var(--paper); font-size: .85rem; transition: transform .6s var(--ease-out); }
+  .pu-row i { font-style: normal; color: var(--ink-2); }
+  .pu-row em { font-style: normal; font-size: .75rem; font-weight: 700; padding: .15rem .5rem; border-radius: 99px; background: var(--paper-3); }
+  .b2b-pro:hover .pu-row:nth-child(2) { transform: translateX(-4%); }
+  .b2b-pro:hover .pu-row:nth-child(3) { transform: translateX(-8%); }
   .b2b-card { position: relative; display: grid; align-content: end; gap: .6rem; min-height: 26rem; padding: clamp(1.5rem, 1rem + 2vw, 2.5rem); border-radius: var(--radius-lg); background: var(--white); border: 1px solid var(--line); text-decoration: none; overflow: hidden; transition: border-color .3s; }
   .b2b-card:hover { border-color: var(--ink); }
   .b2b-card p { margin: 0; max-width: 46ch; }
@@ -388,5 +400,7 @@ const sun = (hhmm: string) => {
   /* 11 · Cierre */
   .close { background: var(--white); }
   .close-grid { display: grid; gap: 2.5rem; align-items: end; }
+  .close-t { margin-bottom: .3rem; }
+  .close .lead { margin-bottom: 1.5rem; }
   @media (min-width: 960px) { .close-grid { grid-template-columns: 1fr 1.1fr; } }
 </style>

@@ -146,7 +146,25 @@ export const activities: Activity[] = [
   { id: 'niebla', label: 'Niebla, lluvia e invierno', family: 'air', why: 'En días grises cualquier tinte sobra. Air no quita luz y te protege del agua, el frío y el viento en los ojos.', careful: 'No te protege del deslumbramiento del sol.' },
 ];
 
-export const shops = [
+export interface Shop {
+  id: string;
+  name: string;
+  kind: string;
+  street: string;
+  city: string;
+  phone?: string;
+  phoneHref?: string;
+  whatsapp?: string;
+  whatsappHref?: string;
+  hours: string[][];
+  maps: string;
+  lat: number;
+  lon: number;
+  /** true = tienda de ejemplo para la vista previa. Quitar antes de publicar. */
+  demo?: boolean;
+}
+
+export const shops: Shop[] = [
   {
     id: 'mt-bikes',
     name: 'MT Bikes',
@@ -163,7 +181,23 @@ export const shops = [
       ['Domingo', 'Cerrado'],
     ],
     maps: 'https://www.google.com/maps/search/?api=1&query=MT+Bikes+Carrer+de+Sant+Joan+79+Matadepera',
+    lat: 41.6036,
+    lon: 2.0247,
   },
+];
+
+// TIENDAS DE EJEMPLO (solo vista previa). El titular pidió verlas en el mapa mientras llegan
+// las tiendas reales. Se muestran marcadas como «Ejemplo». Borrar este bloque antes de publicar.
+const demoHours = [['Horario', 'Ejemplo']];
+export const demoShops: Shop[] = [
+  { id: 'demo-tgn', name: 'Tienda de ejemplo', kind: 'Óptica', street: 'Dirección de ejemplo', city: 'Tarragona', hours: demoHours, maps: '#', lat: 41.1189, lon: 1.2445, demo: true },
+  { id: 'demo-gir', name: 'Tienda de ejemplo', kind: 'Tienda de bicis', street: 'Dirección de ejemplo', city: 'Girona', hours: demoHours, maps: '#', lat: 41.9794, lon: 2.8214, demo: true },
+  { id: 'demo-mad', name: 'Tienda de ejemplo', kind: 'Tienda de running', street: 'Dirección de ejemplo', city: 'Madrid', hours: demoHours, maps: '#', lat: 40.4168, lon: -3.7038, demo: true },
+  { id: 'demo-vlc', name: 'Tienda de ejemplo', kind: 'Tienda de deportes de agua', street: 'Dirección de ejemplo', city: 'Valencia', hours: demoHours, maps: '#', lat: 39.4699, lon: -0.3763, demo: true },
+  { id: 'demo-gra', name: 'Tienda de ejemplo', kind: 'Tienda de montaña', street: 'Dirección de ejemplo', city: 'Granada', hours: demoHours, maps: '#', lat: 37.1773, lon: -3.5986, demo: true },
+  { id: 'demo-ss', name: 'Tienda de ejemplo', kind: 'Surf shop', street: 'Dirección de ejemplo', city: 'San Sebastián', hours: demoHours, maps: '#', lat: 43.3183, lon: -1.9812, demo: true },
+  { id: 'demo-pmi', name: 'Tienda de ejemplo', kind: 'Tienda de bicis', street: 'Dirección de ejemplo', city: 'Palma', hours: demoHours, maps: '#', lat: 39.5696, lon: 2.6502, demo: true },
+  { id: 'demo-jaca', name: 'Tienda de ejemplo', kind: 'Tienda de montaña', street: 'Dirección de ejemplo', city: 'Jaca (Huesca)', hours: demoHours, maps: '#', lat: 42.5704, lon: -0.5494, demo: true },
 ];
 
 export const promise = [
@@ -172,7 +206,7 @@ export const promise = [
   { title: '3 años de garantía legal', detail: 'Contra defectos de fabricación.' },
 ];
 
-export const LAUNCH = 'abril de 2027';
+export const LAUNCH = 'abril de 2027'; // ya no se muestra: la web se publica cuando las gafas estén a la venta
 
 export const familyById = (id: FamilyId) => families.find((f) => f.id === id)!;
 export const productsOf = (id: FamilyId) => products.filter((p) => p.family === id);

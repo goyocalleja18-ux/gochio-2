@@ -1,0 +1,151 @@
+---
+// Mapa 3D de tiendas: la península inclinada con relieve, y una chincheta por tienda.
+// Sin servicios externos: el contorno sale de Natural Earth (dominio público) y se dibuja en SVG.
+import { MAP, project, land } from '../data/mapa';
+import type { Shop } from '../data/coleccion';
+import Icon from './Icon.astro';
+
+interface Props { shops: Shop[] }
+const { shops } = Astro.props;
+const pins = shops.map((s) => {
+  const { x, y } = project(s.lon, s.lat);
+  return { ...s, px: (x / MAP.W) * 100, py: (y / MAP.H) * 100 };
+});
+const layers = [6, 5, 4, 3, 2, 1];
+---
+<div class="sm" data-shop-map data-play>
+  <div class="sm-view">
+    <div class="sm-plane" data-plane style={`--ar:${MAP.W}/${MAP.H}`}>
+      {layers.map((l) => (
+        <svg class="sm-layer" viewBox={`0 0 ${MAP.W} ${MAP.H}`} style={`--l:${l}`} aria-hidden="true"><path d={land.es} /><path d={land.pt} /></svg>
+      ))}
+      <svg class="sm-top" viewBox={`0 0 ${MAP.W} ${MAP.H}`} aria-hidden="true">
+        <defs>
+          <pattern id="sm-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="currentColor" stroke-width=".6" /></pattern>
+        </defs>
+        <rect class="sm-sea" width={MAP.W} height={MAP.H} fill="url(#sm-grid)" />
+        <path class="sm-other" d={land.fr} /><path class="sm-other" d={land.ma} /><path class="sm-other" d={land.dz} /><path class="sm-other" d={land.ad} />
+        <path class="sm-pt" d={land.pt} />
+        <path class="sm-es" d={land.es} />
+      </svg>
+      {pins.map((p, i) => (
+        <button type="button" class:list={['pin', { 'pin-demo': p.demo }]} style={`left:${p.px}%;top:${p.py}%;--i:${i}`} data-pin={p.id} aria-label={`${p.name}${p.demo ? ' (ejemplo)' : ''}, ${p.city}`}>
+          <span class="pin-up">
+            <span class="pin-head"><Icon name="pin" /></span>
+            <span class="pin-stem" aria-hidden="true"></span>
+            <span class="pin-label"><strong>{p.demo ? p.city : p.name}</strong><small>{p.demo ? 'Ejemplo' : p.city.replace(/^\d+\s/, '')}</small></span>
+          </span>
+          <span class="pin-shadow" aria-hidden="true"></span>
+        </button>
+      ))}
+    </div>
+  </div>
+  <div class="sm-ui">
+    <button type="button" class="sm-reset" data-reset hidden><Icon name="minus" /> Ver todas</button>
+    <p class="sm-legend"><span class="lg lg-real"></span> Tienda GOCHIO <span class="lg lg-demo"></span> Ejemplo (vista previa)</p>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-shop-map]').forEach((root) => {
+    const plane = root.querySelector<HTMLElement>('[data-plane]')!;
+    const reset = root.querySelector<HTMLButtonElement>('[data-reset]')!;
+    const pins = root.querySelectorAll<HTMLButtonElement>('[data-pin]');
+    const focus = (id: string | null, scroll = false) => {
+      pins.forEach((p) => p.toggleAttribute('data-on', p.dataset.pin === id));
+      const pin = id ? root.querySelector<HTMLElement>(`[data-pin="${id}"]`) : null;
+      if (pin) {
+        const x = parseFloat(pin.style.left);
+        const y = parseFloat(pin.style.top);
+        plane.style.setProperty('--fx', `${50 - x}%`);
+        plane.style.setProperty('--fy', `${50 - y}%`);
+        plane.style.setProperty('--z', '1.9');
+        root.setAttribute('data-focus', '');
+      } else {
+        plane.style.setProperty('--fx', '0%');
+        plane.style.setProperty('--fy', '0%');
+        plane.style.setProperty('--z', '1');
+        root.removeAttribute('data-focus');
+      }
+      reset.hidden = !pin;
+      document.querySelectorAll<HTMLElement>('[data-shop-card]').forEach((c) => c.toggleAttribute('data-on', c.dataset.shopCard === id));
+      if (scroll && id) document.querySelector(`[data-shop-card="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    pins.forEach((p) => p.addEventListener('click', () => focus(p.dataset.pin!, true)));
+    reset.addEventListener('click', () => focus(null));
+    document.querySelectorAll<HTMLElement>('[data-shop-go]').forEach((b) =>
+      b.addEventListener('click', () => {
+        focus(b.dataset.shopGo!);
+        root.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }),
+    );
+    // Un poco de paralaje con el ratón: el mapa se inclina hacia donde miras.
+    const view = root.querySelector<HTMLElement>('.sm-view')!;
+    if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+      view.addEventListener('pointermove', (e) => {
+        const r = view.getBoundingClientRect();
+        plane.style.setProperty('--px', String(((e.clientX - r.left) / r.width - 0.5) * 2));
+        plane.style.setProperty('--py', String(((e.clientY - r.top) / r.height - 0.5) * 2));
+      });
+      view.addEventListener('pointerleave', () => {
+        plane.style.setProperty('--px', '0');
+        plane.style.setProperty('--py', '0');
+      });
+    }
+  });
+</script>
+
+<style>
+  .sm { position: relative; }
+  .sm-view { position: relative; perspective: 1600px; perspective-origin: 50% 20%; overflow: hidden; border-radius: var(--radius-lg); background: radial-gradient(90% 80% at 50% 35%, #e9eef2 0%, #dde4ea 60%, #d3dbe2 100%); aspect-ratio: 4 / 3; }
+  @media (min-width: 900px) { .sm-view { aspect-ratio: 16 / 9; } }
+  .sm-plane {
+    --px: 0; --py: 0; --fx: 0%; --fy: 0%; --z: 1;
+    position: absolute; left: 50%; top: 50%; width: min(86%, 980px); aspect-ratio: var(--ar);
+    transform-style: preserve-3d;
+    transform: translate(-50%, -50%) rotateX(calc(44deg + var(--py) * -3deg)) rotateZ(calc(-6deg + var(--px) * 2deg)) scale(var(--z)) translate(var(--fx), var(--fy));
+    transition: transform 1.4s var(--ease-out);
+  }
+  @media (max-width: 700px) { .sm-plane { width: 125%; } }
+  .sm-layer, .sm-top { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .sm-layer { transform: translateZ(calc(var(--l) * -3px)); }
+  .sm-layer path { fill: color-mix(in srgb, var(--ink) calc(12% + var(--l) * 4%), #b9c2ca); }
+  .sm-top { color: rgba(21, 23, 26, .07); }
+  .sm-sea { opacity: 1; }
+  .sm-other { fill: #cfd6dc; }
+  .sm-pt { fill: #e9edf0; stroke: #c3ccd3; stroke-width: 1; }
+  .sm-es { fill: var(--white); stroke: #aeb8c1; stroke-width: 1.2; }
+
+  .pin { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; color: var(--ink); }
+  .pin-up { position: absolute; left: 0; bottom: 0; display: grid; justify-items: center; transform-origin: 50% 100%; transform: translateX(-50%) rotateX(-44deg) scale(calc(1 / var(--z, 1))); transition: transform .9s var(--ease-out); }
+  .pin-head { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: var(--ink); color: var(--paper); box-shadow: 0 8px 18px -6px rgba(21,23,26,.55); transition: transform .4s var(--ease-out), background-color .3s; }
+  .pin-head :global(svg) { width: 1.15rem; height: 1.15rem; }
+  .pin-stem { width: 2px; height: 2.4rem; background: linear-gradient(var(--ink), rgba(21,23,26,.2)); }
+  .pin-label { position: absolute; left: calc(50% + 1.5rem); top: .1rem; white-space: nowrap; display: grid; justify-items: start; transform: translateZ(2px); padding: .35rem .65rem; border-radius: var(--radius); background: var(--white); box-shadow: 0 8px 20px -8px rgba(21,23,26,.35); font-size: .78rem; line-height: 1.2; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .pin:not(.pin-demo) .pin-label { left: auto; right: calc(50% + 1.5rem); justify-items: end; }
+  .pin-label small { color: var(--ink-2); font-size: .7rem; }
+  .pin:not(.pin-demo) .pin-label, .pin:hover .pin-label, .pin:focus-visible .pin-label, .pin[data-on] .pin-label { opacity: 1; transform: none; }
+  .pin-shadow { position: absolute; left: 0; top: 0; width: 1.6rem; height: .8rem; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(rgba(21,23,26,.35), transparent 70%); }
+  .pin-demo .pin-head { background: var(--white); color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--ink-3), 0 6px 14px -6px rgba(21,23,26,.4); }
+  .pin-demo .pin-stem { background: linear-gradient(var(--ink-3), rgba(21,23,26,.1)); }
+  .pin:hover .pin-head, .pin[data-on] .pin-head { transform: scale(1.15); }
+  .pin[data-on] .pin-head { background: var(--ink); color: var(--paper); }
+  .pin:focus-visible { outline: none; }
+  .pin:focus-visible .pin-head { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  .sm-ui { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .9rem; }
+  .sm-reset[hidden] { display: none; }
+  .sm-reset { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .9rem; border-radius: var(--radius); border: 1px solid var(--ink); background: none; font: inherit; font-weight: 600; cursor: pointer; }
+  .sm-reset :global(svg) { width: 1rem; height: 1rem; }
+  .sm-legend { display: flex; align-items: center; gap: .45rem; margin: 0 0 0 auto; font-size: .82rem; color: var(--ink-2); }
+  .lg { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
+  .lg-real { background: var(--ink); }
+  .lg-demo { background: var(--white); box-shadow: inset 0 0 0 1.5px var(--ink-3); margin-left: .6rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .sm:not(.in) .sm-plane { transform: translate(-50%, -50%) rotateX(0deg) rotateZ(0deg) scale(.92); }
+    :global(.js) .sm:not(.in) .pin-up { transform: translateX(-50%) translateY(-3rem) rotateX(-44deg); opacity: 0; }
+    :global(.js) .sm.in .pin-up { transition: transform .9s var(--ease-out) calc(.9s + var(--i) * 90ms), opacity .5s calc(.9s + var(--i) * 90ms); }
+    .sm-plane { transition: transform 1.6s var(--ease-out); }
+  }
+</style>

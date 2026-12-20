@@ -2,18 +2,17 @@
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import Waitlist from '../components/Waitlist.astro';
 import Compare from '../components/Compare.astro';
 import ShopStrip from '../components/ShopStrip.astro';
-import { families, productsOf, euro, LAUNCH, type Family } from '../data/coleccion';
-import { gafas, familyHero } from '../data/imagenes';
+import { families, productsOf, euro, type Family } from '../data/coleccion';
+import { gafas, familyHero, midStage } from '../data/imagenes';
 
 export function getStaticPaths() {
   return families.map((f) => ({ params: { familia: f.id }, props: { f } }));
 }
 const { f } = Astro.props as { f: Family };
 const items = productsOf(f.id);
-const dark = f.id === 'air';
+const dark = false;
 ---
 <Base title={`${f.name} · ${f.lensShort}`} description={`${f.name}: lente ${f.lensShort.toLowerCase()}, ${f.category}. ${f.line} ${euro(f.price)} con IVA, envío gratis.`} darkTop={dark}>
   <section class:list={['fhero', `fhero-${f.id}`, { dusk: dark }]} aria-labelledby="fh">
@@ -65,7 +64,7 @@ const dark = f.id === 'air';
         {items.map((p, i) => (
           <li data-reveal style={`--i:${i}`}>
             <a href={`/gafas/${p.slug}`} class="color">
-              <div class="color-img"><Image src={gafas[p.slug]} alt={`${p.name}: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`} widths={[400, 700, 1000]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" /></div>
+              <div class:list={['color-img', { mid: midStage.has(p.slug) }]}><Image src={gafas[p.slug]} alt={`${p.name}: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`} widths={[400, 700, 1000]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" /></div>
               <div class="color-txt">
                 <h3 class="title">{p.name}</h3>
                 <p class="num color-price">{euro(f.price)}</p>
@@ -73,6 +72,7 @@ const dark = f.id === 'air';
               <p class="muted">{p.story}</p>
               <span class="link arrow">Ver {p.name}</span>
             </a>
+            <button class="btn btn-ghost color-add" type="button" data-add={p.slug}><Icon name="bag" /> Añadir a la cesta</button>
           </li>
         ))}
       </ul>
@@ -83,15 +83,6 @@ const dark = f.id === 'air';
 
   <ShopStrip />
 
-  <section class="section" aria-labelledby="wl-h">
-    <div class="wrap grid-2">
-      <div>
-        <h2 id="wl-h" class="display h3 lines"><span><span>Llegan en abril.</span></span></h2>
-        <p class="lead" data-reveal>Hasta {LAUNCH} no se pueden comprar. Déjanos tu email y te avisamos antes que a nadie.</p>
-      </div>
-      <div data-reveal style="--i:1"><Waitlist id={`wl-${f.id}`} model={items[0].slug} /></div>
-    </div>
-  </section>
 </Base>
 
 <style>
@@ -116,10 +107,14 @@ const dark = f.id === 'air';
   .notes li { padding-left: 1.4rem; position: relative; }
   .notes li::before { content: ''; position: absolute; left: 0; top: .65em; width: .7rem; height: 1px; background: currentColor; }
   .colors { list-style: none; display: grid; gap: 1rem; margin-top: 2.5rem; }
+  .colors > li { position: relative; display: grid; grid-template-rows: 1fr auto; background: var(--paper); border-radius: var(--radius-lg); }
+  .color-add { margin: 0 clamp(1.25rem, 1rem + 1.5vw, 2rem) clamp(1.25rem, 1rem + 1.5vw, 2rem); justify-self: start; }
+  .color-add :global(svg) { width: 1.1rem; height: 1.1rem; }
   @media (min-width: 760px) { .colors { grid-template-columns: repeat(2, 1fr); } }
-  .color { display: grid; gap: .6rem; padding: clamp(1.25rem, 1rem + 1.5vw, 2rem); background: var(--paper); border-radius: var(--radius-lg); text-decoration: none; height: 100%; border: 1px solid transparent; transition: border-color .3s; }
+  .color { display: grid; gap: .6rem; padding: clamp(1.25rem, 1rem + 1.5vw, 2rem); background: none; border-radius: var(--radius-lg); text-decoration: none; height: 100%; border: 1px solid transparent; transition: border-color .3s; }
   .color:hover { border-color: var(--ink); }
   .color-img { aspect-ratio: 16 / 7; display: grid; place-items: center; margin-bottom: .5rem; }
+  .color-img.mid { background: radial-gradient(120% 100% at 50% 40%, #d6dbe0, #c2c8cf); border-radius: var(--radius); }
   .color-img img { width: 100%; height: 100%; object-fit: contain; transition: transform .7s var(--ease-out); }
   .color:hover .color-img img { transform: translateX(2%) rotate(-1.5deg); }
   .color-txt { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }

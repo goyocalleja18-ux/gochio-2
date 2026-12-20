@@ -1,0 +1,75 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+---
+<Base title="Acceso para tiendas" description="Zona privada para tiendas GOCHIO: pedidos, stock, albaranes y facturas.">
+  <section class="section-tight login-sec">
+    <div class="wrap login-grid">
+      <div>
+        <div class="hourmark"><span class="t num">B2B</span><span class="l">Tiendas GOCHIO</span></div>
+        <h1 class="display login-h lines"><span><span style="--i:0">Tu tienda,</span></span><span><span style="--i:1">sin llamadas.</span></span></h1>
+        <p class="lead" data-reveal style="--i:1">Cada tienda tiene su cuenta. Desde aquí haces los pedidos, ves las gafas que tienes y descargas albaranes y facturas cuando quieras.</p>
+        <ul class="login-feats" data-reveal style="--i:2">
+          <li><Icon name="bag" /> <span><strong>Pide en dos toques.</strong> Elige modelos y cantidades y confirma. Sin escribirnos.</span></li>
+          <li><Icon name="box" /> <span><strong>Tu stock, al día.</strong> Lo que te hemos enviado y lo que has vendido.</span></li>
+          <li><Icon name="doc" /> <span><strong>Albaranes y facturas.</strong> Todos tus documentos, listos para descargar.</span></li>
+        </ul>
+      </div>
+
+      <div class="login-card" data-reveal="scale" style="--i:1">
+        <h2 class="title">Entrar</h2>
+        <form class="login-form" action="/profesionales/panel" data-login novalidate>
+          <div class="field">
+            <label for="l-email">Email de la tienda</label>
+            <input class="input" id="l-email" type="email" autocomplete="username" required value="tienda@ejemplo.com" />
+          </div>
+          <div class="field">
+            <label for="l-pass">Contraseña</label>
+            <input class="input" id="l-pass" type="password" autocomplete="current-password" required value="vista-previa" />
+          </div>
+          <button class="btn" type="submit"><Icon name="lock" /> Entrar</button>
+          <p class="form-msg" role="status" data-login-msg></p>
+        </form>
+        <div class="demo-note">
+          <p><strong>Vista previa.</strong> Entras en una tienda de ejemplo con datos inventados para que veas cómo funciona. Todo se guarda solo en este navegador: no se envía nada.</p>
+        </div>
+        <p class="login-alt muted">¿Aún no vendes GOCHIO? <a href="/distribuidores">Hazte distribuidor</a></p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-login]');
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const bad = [...form.querySelectorAll('input')].find((i) => !i.checkValidity());
+    const msg = form.querySelector<HTMLElement>('[data-login-msg]')!;
+    if (bad) {
+      bad.setAttribute('aria-invalid', 'true');
+      msg.dataset.state = 'error';
+      msg.textContent = 'Revisa el email y la contraseña.';
+      bad.focus();
+      return;
+    }
+    try { sessionStorage.setItem('gochio-b2b', '1'); } catch { /* sin almacenamiento */ }
+    location.href = form.action;
+  });
+</script>
+
+<style>
+  .login-sec { padding-block: clamp(2rem, 1rem + 4vw, 5rem) var(--section); }
+  .login-grid { display: grid; gap: 3rem; align-items: center; }
+  .login-grid > * { min-width: 0; }
+  @media (min-width: 960px) { .login-grid { grid-template-columns: 1.1fr 1fr; } }
+  .login-h { font-size: var(--step-5); margin-bottom: 1.5rem; }
+  .login-feats { list-style: none; display: grid; gap: 1rem; margin-top: 2rem; }
+  .login-feats li { display: flex; gap: .8rem; align-items: flex-start; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .login-feats :global(svg) { width: 1.3rem; height: 1.3rem; flex: none; margin-top: .15rem; }
+  .login-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1.5rem, 1rem + 2vw, 2.5rem); box-shadow: 0 30px 60px -30px rgba(21,23,26,.25); }
+  .login-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  .login-form .btn :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .demo-note { margin-top: 1rem; padding: 1rem; border-radius: var(--radius); background: var(--paper-2); font-size: .9rem; }
+  .demo-note p { margin: 0; }
+  .login-alt { margin: 1.25rem 0 0; font-size: .9rem; }
+</style>

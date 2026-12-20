@@ -1,15 +1,16 @@
 ---
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
-import Waitlist from '../../components/Waitlist.astro';
+import Compare from '../../components/Compare.astro';
 import ShopStrip from '../../components/ShopStrip.astro';
-import { products, familyById, productsOf, euro, LAUNCH, type Product } from '../../data/coleccion';
-import { gafas } from '../../data/imagenes';
+import { products, families, familyById, productsOf, euro, shops, type Product } from '../../data/coleccion';
+import { gafas, midStage } from '../../data/imagenes';
 import ciclistaAjuste from '../../assets/fotos/ciclista-ajuste.jpg';
 import ciclistaApoyado from '../../assets/fotos/ciclista-apoyado.jpg';
 import nieve from '../../assets/fotos/nieve-capucha.jpg';
+import caja from '../../assets/fotos/caja-funda.jpg';
 
 export function getStaticPaths() {
   return products.map((p) => ({ params: { slug: p.slug }, props: { p } }));
@@ -17,49 +18,82 @@ export function getStaticPaths() {
 const { p } = Astro.props as { p: Product };
 const f = familyById(p.family);
 const siblings = productsOf(p.family);
+const others = families.filter((x) => x.id !== f.id);
+const shop = shops[0];
 
-// Fotos con la gafa puesta: solo donde existen de verdad.
+// Vistas de la galería. Fotos con la gafa puesta: solo donde existen de verdad.
+type View = { kind: 'studio' | 'detail' | 'photo'; src: ImageMetadata; alt: string; label: string };
 const worn: Record<string, { src: ImageMetadata; alt: string }[]> = {
   'marea-full-black': [
     { src: ciclistaAjuste, alt: 'Ciclista poniéndose unas Marea Full Black' },
-    { src: nieve, alt: 'Persona con capucha blanca y unas Marea Full Black' },
     { src: ciclistaApoyado, alt: 'Ciclista con Marea Full Black apoyado en el manillar' },
+    { src: nieve, alt: 'Persona con capucha blanca y unas Marea Full Black' },
   ],
 };
-const photos = worn[p.slug] ?? [];
+const views: View[] = [
+  { kind: 'studio', src: gafas[p.slug], alt: `${p.name} de perfil: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`, label: 'Perfil' },
+  { kind: 'detail', src: gafas[p.slug], alt: `Detalle de la lente y la corona de las ${p.name}`, label: 'Detalle de la lente' },
+  ...(worn[p.slug] ?? []).map((w) => ({ kind: 'photo' as const, src: w.src, alt: w.alt, label: 'Puestas' })),
+  { kind: 'photo', src: caja, alt: 'Caja y funda de GOCHIO', label: 'Caja y funda' },
+];
+const thumbs = await Promise.all(views.map((v) => getImage({ src: v.src, width: 220, format: 'webp' })));
+
+// Categorías de filtro (EN ISO 12312-1): luz que deja pasar cada una.
+const cats = [
+  { n: 0, t: '80–100 %', l: 'Sin sol' },
+  { n: 1, t: '43–80 %', l: 'Poca luz' },
+  { n: 2, t: '18–43 %', l: 'Sol medio' },
+  { n: 3, t: '8–18 %', l: 'Sol fuerte' },
+  { n: 4, t: '3–8 %', l: 'Sol extremo' },
+];
+const range = f.id === 'air' ? [0, 0] : f.id === 'cumbre' ? [1, 3] : [3, 3];
+const lensText: Record<string, string> = {
+  air: 'Lente transparente, sin tinte ni espejo. No quita luz: está para proteger los ojos del viento, el polvo, la lluvia y los insectos cuando todavía no hay sol o el día está gris.',
+  cumbre: 'Lente fotocromática: se oscurece con la luz ultravioleta del sol y se aclara en la sombra. Pasa de categoría 1 a categoría 3 sin que tengas que cambiar de gafa.',
+  marea: 'Lente polarizada de categoría 3: además de oscurecer, corta el reflejo que rebota en el agua, el asfalto o la nieve. Ves con más contraste y entornas menos los ojos.',
+};
 ---
 <Base title={p.name} description={`${p.name}. ${p.story} ${f.lensShort}, ${f.category}. ${euro(f.price)} con IVA, envío gratis.`}>
   <article class="pdp">
     <div class="wrap pdp-grid">
-      <div class="gallery">
-        <div class="g-main" data-reveal="scale">
-          <Image src={gafas[p.slug]} alt={`${p.name} de perfil: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`} widths={[520, 900, 1300]} sizes="(min-width: 1000px) 58vw, 100vw" loading="eager" fetchpriority="high" />
-        </div>
-        <div class="g-more">
-          {photos.map((ph, i) => (
-            <div class="g-photo" data-reveal style={`--i:${i}`}><Image src={ph.src} alt={ph.alt} widths={[400, 700]} sizes="(min-width: 1000px) 28vw, 50vw" loading="lazy" /></div>
+      <!-- Galería -->
+      <div class="gallery" data-gallery>
+        <div class:list={['g-stage', { mid: midStage.has(p.slug) }]} data-reveal="scale">
+          {views.map((v, i) => (
+            <figure class:list={['g-view', `g-${v.kind}`]} data-view={i} hidden={i !== 0}>
+              {v.kind === 'photo' ? (
+                <Image src={v.src} alt={v.alt} widths={[600, 1000, 1500]} sizes="(min-width: 1000px) 58vw, 100vw" loading={i === 0 ? 'eager' : 'lazy'} />
+              ) : (
+                <Image src={v.src} alt={v.alt} widths={[600, 1000, 1500, 2000]} sizes={v.kind === 'detail' ? '(min-width: 1000px) 110vw, 200vw' : '(min-width: 1000px) 58vw, 100vw'} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} />
+              )}
+            </figure>
           ))}
-          {photos.length === 0 && (
-            <div class="g-pending">
-              <p class="meta">Pendiente</p>
-              <p>Fotos con la gafa puesta, de perfil y medidas (frontal, puente y varilla). Llegan con el producto real.</p>
-            </div>
-          )}
+          <p class="g-count num" aria-hidden="true"><span data-g-n>1</span> / {views.length}</p>
         </div>
+        <div class="g-thumbs" role="tablist" aria-label="Fotos de las gafas">
+          {views.map((v, i) => (
+            <button class:list={['g-thumb', `g-t-${v.kind}`]} type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-goto={i} aria-label={v.label}>
+              <img src={thumbs[i].src} alt="" width="110" height="80" loading="lazy" />
+            </button>
+          ))}
+        </div>
+        <p class="g-note muted">Imágenes de producto del fabricante. Fotos de estudio propias <span class="pending">[pendiente]</span>.</p>
       </div>
 
-      <div class="buy">
-        <nav class="crumbs" aria-label="Estás en"><a href={`/${f.id}`}>{f.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">{p.color}</span></nav>
+      <!-- Compra -->
+      <div class="buy" data-buy>
+        <nav class="crumbs" aria-label="Estás en"><a href="/elige">Colección</a> <span aria-hidden="true">/</span> <a href={`/${f.id}`}>{f.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">{p.color}</span></nav>
         <h1 class="display buy-h">{p.name}</h1>
         <p class="buy-meta meta">{f.lensShort} · {f.category} · {f.light}</p>
+        <p class="price num">{euro(f.price)} <span class="price-note">IVA incluido · Envío gratis</span></p>
         <p class="buy-story">{p.story}</p>
 
         <div class="swatches" role="group" aria-label="Colores">
-          <p class="label">Color: <strong>{p.color}</strong></p>
+          <p class="label">Color: <strong>{p.color}</strong> <span class="muted">· montura {p.frame.toLowerCase()}, lente {p.lensColor.toLowerCase()}</span></p>
           <ul>
             {siblings.map((s) => (
               <li>
-                <a class="sw" href={`/gafas/${s.slug}`} aria-current={s.slug === p.slug ? 'true' : undefined} style={`--f:${s.swatchFrame};--l:${s.swatchLens}`}>
+                <a class="sw" href={`/gafas/${s.slug}`} aria-current={s.slug === p.slug ? 'true' : undefined} style={`--f:${s.swatchFrame};--l:${s.swatchLens}`} title={s.color}>
                   <span class="sr-only">{s.name}</span>
                 </a>
               </li>
@@ -67,29 +101,78 @@ const photos = worn[p.slug] ?? [];
           </ul>
         </div>
 
-        <div class="price-row">
-          <p class="price num">{euro(f.price)}</p>
-          <p class="muted">IVA incluido · Envío gratis</p>
+        <div class="lens-pick" role="group" aria-label="Otras lentes con la misma idea">
+          <p class="label">Lente</p>
+          <ul>
+            {families.map((x) => (
+              <li><a class="lp" href={x.id === f.id ? undefined : `/${x.id}`} aria-current={x.id === f.id ? 'true' : undefined}><strong>{x.name}</strong><span>{x.lensShort}</span><span class="num">{euro(x.price)}</span></a></li>
+            ))}
+          </ul>
         </div>
 
-        <div class="buy-box">
-          <p class="buy-when"><strong>Disponible en {LAUNCH}.</strong> Apúntate y te avisamos el primer día.</p>
-          <Waitlist id={`wl-${p.slug}`} compact model={p.slug} />
+        <div class="buy-actions">
+          <div class="qty" data-qty role="group" aria-label="Cantidad">
+            <button class="qty-b" type="button" data-step="-1" aria-label="Una menos">−</button>
+            <input data-qty-input type="number" inputmode="numeric" min="1" max="10" value="1" aria-label="Cantidad" />
+            <button class="qty-b" type="button" data-step="1" aria-label="Una más">+</button>
+          </div>
+          <button class="btn add" type="button" data-add={p.slug}><Icon name="bag" /> <span>Añadir a la cesta</span></button>
         </div>
+        <a class="btn btn-ghost buy-now" href="/carrito" data-buynow={p.slug}>Comprar ahora</a>
 
         <ul class="perks">
-          <li><Icon name="truck" /> <span><strong>Envío gratis</strong>, siempre. Entrega <span class="pending">[2–4 días laborables]</span></span></li>
+          <li><Icon name="truck" /> <span><strong>Envío gratis</strong>, siempre, sin importe mínimo. Entrega en <span class="pending">[2–4 días laborables]</span></span></li>
           <li><Icon name="return" /> <span><strong>14 días</strong> para devolverlas, sin dar explicaciones</span></li>
-          <li><Icon name="shield" /> <span><strong>3 años de garantía legal</strong></span></li>
-          <li><Icon name="check" /> <span>Medios de pago: <span class="pending">[por decidir]</span></span></li>
+          <li><Icon name="shield" /> <span><strong>3 años de garantía legal</strong> contra defectos de fabricación</span></li>
+          <li><Icon name="card" /> <span>Pago seguro: <span class="pending">[tarjeta, Bizum, Apple Pay… por decidir]</span></span></li>
         </ul>
 
-        <a class="btn btn-ghost try" href="/tiendas"><Icon name="pin" /> Pruébalas en una tienda cerca</a>
+        <div class="instore">
+          <Icon name="store" />
+          <div>
+            <p><strong>¿Prefieres probártelas?</strong> Pregunta en {shop.name}, en Matadepera, si las tienen.</p>
+            <a class="link arrow" href="/tiendas">Ver tiendas</a>
+          </div>
+        </div>
       </div>
     </div>
   </article>
 
-  <section class="section white" aria-labelledby="use-h">
+  <!-- Barra fija en móvil -->
+  <div class="sticky-buy" data-sticky-buy aria-hidden="true">
+    <div class="wrap sticky-in">
+      <div><p class="sb-n">{p.name}</p><p class="sb-p num">{euro(f.price)}</p></div>
+      <button class="btn" type="button" data-add={p.slug} tabindex="-1"><Icon name="bag" /> Añadir</button>
+    </div>
+  </div>
+
+  <!-- La lente -->
+  <section class="section white lens-sec" aria-labelledby="lens-h">
+    <div class="wrap lens-grid">
+      <div>
+        <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">La lente</span></div>
+        <h2 id="lens-h" class="display h3 lines"><span><span>{f.lensShort}.</span></span></h2>
+        <p class="lead" data-reveal>{lensText[f.id]}</p>
+      </div>
+      <div class="meter" data-reveal style="--i:1" data-play>
+        <p class="meta">Cuánta luz deja pasar · categorías de filtro</p>
+        <ol class="cats">
+          {cats.map((c) => (
+            <li class:list={{ on: c.n >= range[0] && c.n <= range[1] }} style={`--d:${c.n}`}>
+              <span class="c-bar" aria-hidden="true"></span>
+              <span class="c-n num">Cat. {c.n}</span>
+              <span class="c-t num">{c.t}</span>
+              <span class="c-l">{c.l}</span>
+            </li>
+          ))}
+        </ol>
+        <p class="muted small">{f.name}: {f.category}. {f.id === 'cumbre' ? 'Se mueve entre las tres según la luz.' : f.sim}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Para qué -->
+  <section class="section" aria-labelledby="use-h">
     <div class="wrap">
       <h2 id="use-h" class="display h3 lines"><span><span>{f.problem}</span></span></h2>
       <p class="lead" data-reveal>{f.explanation}</p>
@@ -106,73 +189,241 @@ const photos = worn[p.slug] ?? [];
     </div>
   </section>
 
-  <section class="section" aria-labelledby="spec-h">
-    <div class="wrap spec-grid">
+  <!-- Detalles -->
+  <section class="section white" aria-labelledby="det-h">
+    <div class="wrap det-grid">
       <div>
-        <h2 id="spec-h" class="title">Ficha técnica</h2>
-        <p class="muted measure">Los datos marcados están pendientes de confirmar con el fabricante. No los damos por ciertos hasta tenerlos.</p>
+        <h2 id="det-h" class="display h3 lines"><span><span>Todo lo que</span></span><span><span>tienes que saber.</span></span></h2>
+        <p class="muted measure" data-reveal>Lo marcado está pendiente de confirmar con el fabricante. No lo damos por cierto hasta tenerlo.</p>
       </div>
-      <dl class="spec">
-        <div><dt>Familia</dt><dd>{f.name}</dd></div>
-        <div><dt>Lente</dt><dd>{f.lens}</dd></div>
-        <div><dt>Categoría del filtro</dt><dd class="num">{f.category}</dd></div>
-        <div><dt>Montura</dt><dd>{p.frame}</dd></div>
-        <div><dt>Color de lente</dt><dd>{p.lensColor}</dd></div>
-        <div><dt>Referencia</dt><dd class="num">{p.sku}</dd></div>
-        {p.family === 'air' && <div><dt>Graduadas</dt><dd>Admite clip para lentes graduadas</dd></div>}
-        <div><dt>Aptitud para conducir</dt><dd><span class="pending">[según informe EN ISO 12312-1]</span></dd></div>
-        <div><dt>Peso</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
-        <div><dt>Material de la montura</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
-        <div><dt>Protección UV</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
-        <div><dt>Marcado CE</dt><dd>EPI de categoría I (Reglamento UE 2016/425) · <span class="pending">[declaración de conformidad]</span></dd></div>
-        <div><dt>Fabricante</dt><dd><span class="pending">[nombre, dirección postal y email del fabricante]</span></dd></div>
-        <div><dt>Advertencias</dt><dd><span class="pending">[advertencias del fabricante, en castellano]</span></dd></div>
-      </dl>
+      <div class="acc" data-reveal style="--i:1">
+        <details open>
+          <summary>Ficha técnica</summary>
+          <dl class="spec">
+            <div><dt>Familia</dt><dd>{f.name}</dd></div>
+            <div><dt>Lente</dt><dd>{f.lens}</dd></div>
+            <div><dt>Categoría del filtro</dt><dd class="num">{f.category}</dd></div>
+            <div><dt>Montura</dt><dd>{p.frame}</dd></div>
+            <div><dt>Color de lente</dt><dd>{p.lensColor}</dd></div>
+            <div><dt>Referencia</dt><dd class="num">{p.sku}</dd></div>
+            {p.family === 'air' && <div><dt>Graduadas</dt><dd>Admite clip para lentes graduadas</dd></div>}
+            <div><dt>Peso</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
+            <div><dt>Material de la montura</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
+            <div><dt>Protección UV</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
+            <div><dt>Aptitud para conducir</dt><dd><span class="pending">[según informe EN ISO 12312-1]</span></dd></div>
+            <div><dt>Marcado CE</dt><dd>EPI de categoría I (Reglamento UE 2016/425) · <span class="pending">[declaración de conformidad]</span></dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Medidas y talla</summary>
+          <dl class="spec">
+            <div><dt>Ancho frontal</dt><dd><span class="pending">[mm]</span></dd></div>
+            <div><dt>Alto de lente</dt><dd><span class="pending">[mm]</span></dd></div>
+            <div><dt>Puente</dt><dd><span class="pending">[mm]</span></dd></div>
+            <div><dt>Varilla</dt><dd><span class="pending">[mm]</span></dd></div>
+          </dl>
+          <p class="muted">¿Dudas con la talla? Pruébatelas en tienda o devuélvelas en 14 días.</p>
+        </details>
+        <details>
+          <summary>Qué viene en la caja</summary>
+          <p>Las gafas, en su caja GOCHIO. Contenido exacto: <span class="pending">[funda, bolsa de microfibra… pendiente de confirmar]</span></p>
+        </details>
+        <details>
+          <summary>Envíos y devoluciones</summary>
+          <p>Envío gratis siempre, sin importe mínimo. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones. Plazo de entrega: <span class="pending">[2–4 días laborables]</span>.</p>
+          <a class="link arrow" href="/legal/envios-y-devoluciones">Envíos y devoluciones</a>
+        </details>
+        <details>
+          <summary>Garantía</summary>
+          <p>Tienes los 3 años de garantía legal que marca la ley contra defectos de fabricación.</p>
+          <a class="link arrow" href="/legal/garantia">Cómo funciona la garantía</a>
+        </details>
+        <details>
+          <summary>Cuidados</summary>
+          <p>Lávalas con agua y jabón neutro y sécalas con un paño de microfibra. Evita el alcohol y los productos abrasivos sobre la lente. Instrucciones del fabricante: <span class="pending">[pendiente]</span></p>
+        </details>
+        <details>
+          <summary>Fabricante y advertencias</summary>
+          <p><span class="pending">[nombre, dirección postal y email del fabricante]</span></p>
+          <p><span class="pending">[advertencias del fabricante, en castellano]</span></p>
+        </details>
+      </div>
     </div>
   </section>
 
-  <section class="section-tight white" aria-labelledby="rev-h">
+  <Compare current={f.id} />
+
+  <!-- Otras lentes -->
+  <section class="section white" aria-labelledby="oth-h">
     <div class="wrap">
+      <h2 id="oth-h" class="display h3 lines"><span><span>Otra luz,</span></span><span><span>otra lente.</span></span></h2>
+      <ul class="oth">
+        {others.map((x, i) => {
+          const hero = productsOf(x.id)[0];
+          return (
+            <li data-reveal style={`--i:${i}`}>
+              <a class="oth-card" href={`/${x.id}`}>
+                <div class="oth-img"><Image src={gafas[hero.slug]} alt="" widths={[400, 700]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" /></div>
+                <div class="oth-t">
+                  <p class="hourmark"><span class="t num">{x.hour}</span><span class="l">{x.light}</span></p>
+                  <h3 class="display h3">{x.name}</h3>
+                  <p class="muted">{x.line}</p>
+                  <p class="num"><strong>{euro(x.price)}</strong> · {productsOf(x.id).length} colores</p>
+                </div>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section-tight" aria-labelledby="rev-h">
+    <div class="wrap rev">
       <h2 id="rev-h" class="title">Opiniones</h2>
-      <p class="muted measure">Aún no hay opiniones: las gafas salen en {LAUNCH}. Aquí solo aparecerán opiniones de compradores reales.</p>
+      <p class="muted measure">Todavía no hay opiniones de {p.name}. Solo publicaremos las de personas que las hayan comprado.</p>
     </div>
   </section>
 
   <ShopStrip model={p.name} />
 </Base>
 
+<script>
+  // Galería: cambia de vista sin recargar.
+  document.querySelectorAll<HTMLElement>('[data-gallery]').forEach((g) => {
+    const views = g.querySelectorAll<HTMLElement>('[data-view]');
+    const tabs = g.querySelectorAll<HTMLButtonElement>('[data-goto]');
+    const n = g.querySelector<HTMLElement>('[data-g-n]');
+    let cur = 0;
+    const go = (i: number) => {
+      cur = (i + views.length) % views.length;
+      views.forEach((v, k) => (v.hidden = k !== cur));
+      tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === cur)));
+      if (n) n.textContent = String(cur + 1);
+    };
+    tabs.forEach((t) => t.addEventListener('click', () => go(Number(t.dataset.goto))));
+    g.querySelector('.g-thumbs')?.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k === 'ArrowRight' || k === 'ArrowLeft') {
+        go(cur + (k === 'ArrowRight' ? 1 : -1));
+        tabs[cur].focus();
+      }
+    });
+    // Deslizar en móvil
+    const stage = g.querySelector<HTMLElement>('.g-stage');
+    let x0 = 0;
+    stage?.addEventListener('touchstart', (e) => (x0 = e.touches[0].clientX), { passive: true });
+    stage?.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1));
+    });
+  });
+
+  // «Comprar ahora»: añade y va al pedido.
+  document.querySelectorAll<HTMLAnchorElement>('[data-buynow]').forEach((a) =>
+    a.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const { add } = await import('../../scripts/cart');
+      const q = Number(document.querySelector<HTMLInputElement>('[data-qty-input]')?.value) || 1;
+      add(a.dataset.buynow!, q);
+      location.href = a.href;
+    }),
+  );
+
+  // Barra fija de compra cuando el botón principal sale de la pantalla (móvil).
+  const main = document.querySelector('.buy-actions');
+  const bar = document.querySelector<HTMLElement>('[data-sticky-buy]');
+  if (main && bar && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => {
+      const show = !e.isIntersecting && e.boundingClientRect.bottom < 0;
+      bar.toggleAttribute('data-show', show);
+      bar.setAttribute('aria-hidden', String(!show));
+      bar.querySelector('button')?.setAttribute('tabindex', show ? '0' : '-1');
+    }).observe(main);
+  }
+</script>
+
 <style>
-  .pdp { padding-block: clamp(1.5rem, 1rem + 2vw, 3rem) var(--section); }
+  .pdp { padding-block: clamp(1rem, .5rem + 2vw, 2.5rem) var(--section); }
   .pdp-grid > * { min-width: 0; }
   .pdp-grid { display: grid; gap: clamp(2rem, 1rem + 3vw, 4rem); }
-  @media (min-width: 1000px) { .pdp-grid { grid-template-columns: 1.45fr 1fr; align-items: start; } .buy { position: sticky; top: 5.5rem; } }
-  .g-main { background: var(--paper-2); border-radius: var(--radius-lg); aspect-ratio: 16 / 10; display: grid; place-items: center; padding: 6%; }
-  .g-main img { width: 100%; height: 100%; object-fit: contain; }
-  .g-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin-top: .75rem; }
-  .g-photo { border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 4 / 5; }
-  .g-photo img { width: 100%; height: 100%; object-fit: cover; }
-  .g-pending { border: 1px dashed var(--ink-3); border-radius: var(--radius-lg); padding: 1.5rem; color: var(--ink-2); grid-column: 1 / -1; }
-  .g-pending p { margin: 0; max-width: 50ch; }
-  .g-pending .meta { margin-bottom: .4rem; }
-  .crumbs { font-size: var(--step--1); color: var(--ink-2); display: flex; gap: .5rem; }
+  @media (min-width: 1000px) { .pdp-grid { grid-template-columns: 1.4fr 1fr; align-items: start; } .gallery { position: sticky; top: 5rem; } }
+
+  .g-stage { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-lg); overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, #f7f8f9 0%, var(--paper-2) 70%, #dfe2e5 100%); }
+  @media (min-width: 700px) { .g-stage { aspect-ratio: 16 / 11; } }
+  .g-stage.mid { background: radial-gradient(120% 90% at 50% 40%, #d9dde2 0%, #c4cad1 70%, #b9c0c8 100%); }
+  .g-view { margin: 0; position: absolute; inset: 0; display: grid; place-items: center; animation: g-in .6s var(--ease-out); }
+  .g-view[hidden] { display: none; }
+  @keyframes g-in { from { opacity: 0; transform: scale(.985); } }
+  .g-studio img { width: 88%; height: auto; filter: drop-shadow(0 28px 26px rgba(21,23,26,.16)); }
+  .g-detail { overflow: hidden; }
+  .g-detail img { width: 230%; max-width: none; height: auto; transform: translate(26%, 6%); }
+  .g-photo { background: var(--ink); }
+  .g-photo img { width: 100%; height: 100%; object-fit: contain; }
+  .g-count { position: absolute; right: 1rem; bottom: .8rem; margin: 0; font-size: .8rem; color: var(--ink-2); background: rgba(251,251,252,.8); padding: .2rem .55rem; border-radius: 99px; }
+  .g-thumbs { display: flex; gap: .6rem; margin-top: .75rem; overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin; }
+  .g-thumb { flex: none; width: 5.6rem; height: 4.2rem; padding: 0; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper-2); overflow: hidden; cursor: pointer; opacity: .75; transition: opacity .2s, box-shadow .2s; }
+  .g-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .g-t-studio img, .g-t-detail img { object-fit: contain; padding: .3rem; }
+  .g-t-detail img { transform: scale(2.2) translate(10%, 4%); }
+  .g-thumb:hover { opacity: 1; }
+  .g-thumb[aria-selected='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+  .g-note { font-size: .8rem; margin: .6rem 0 0; }
+
+  .crumbs { font-size: var(--step--1); color: var(--ink-2); display: flex; gap: .5rem; flex-wrap: wrap; }
   .crumbs a { color: inherit; }
-  .buy-h { font-size: clamp(2.4rem, 1.6rem + 3.2vw, 4.2rem); margin-top: .9rem; }
+  .buy-h { font-size: clamp(2.3rem, 1.6rem + 2.8vw, 3.9rem); margin-top: .9rem; }
   .buy-meta { margin: .8rem 0 0; color: var(--ink-2); }
-  .buy-story { margin: 1.2rem 0 1.6rem; font-size: var(--step-1); line-height: 1.4; }
-  .swatches .label { margin: 0 0 .7rem; }
-  .swatches ul { list-style: none; display: flex; gap: .6rem; flex-wrap: wrap; }
+  .price { font-size: var(--step-3); font-weight: 800; font-stretch: 115%; margin: 1.1rem 0 0; display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap; }
+  .price-note { font-size: .9rem; font-weight: 400; font-stretch: 100%; color: var(--ink-2); }
+  .buy-story { margin: 1rem 0 1.6rem; font-size: var(--step-1); line-height: 1.4; }
+  .label { margin: 0 0 .7rem; font-size: .95rem; }
+  .swatches ul, .lens-pick ul { list-style: none; display: flex; gap: .6rem; flex-wrap: wrap; }
   .sw { display: block; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid rgba(21,23,26,.22); background: conic-gradient(from 200deg, var(--f) 0 50%, var(--l) 50% 100%); transition: transform .25s var(--ease-out); }
   .sw:hover { transform: scale(1.06); }
   .sw[aria-current] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
-  .price-row { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-top: 1.8rem; padding-top: 1.3rem; border-top: 1px solid var(--line); }
-  .price { font-size: var(--step-3); font-weight: 800; font-stretch: 115%; margin: 0; }
-  .price-row .muted { margin: 0; }
-  .buy-box { margin-top: 1.2rem; padding: 1.3rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-  .buy-when { margin: 0 0 1rem; }
-  .perks { list-style: none; display: grid; gap: .7rem; margin-top: 1.4rem; font-size: .95rem; }
+  .lens-pick { margin-top: 1.5rem; }
+  .lens-pick ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+  .lp { display: grid; gap: .1rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; font-size: .82rem; background: var(--white); transition: border-color .2s; }
+  .lp strong { font-size: .95rem; font-stretch: 112%; }
+  .lp span { color: var(--ink-2); }
+  a.lp[href]:hover { border-color: var(--ink-3); }
+  .lp[aria-current] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .buy-actions { display: grid; grid-template-columns: auto 1fr; gap: .6rem; margin-top: 1.8rem; }
+  .buy-actions .qty { height: 3.25rem; }
+  .buy-actions .qty input { width: 2.2rem; -moz-appearance: textfield; appearance: textfield; }
+  .add { min-height: 3.25rem; }
+  .add :global(svg) { width: 1.2rem; height: 1.2rem; }
+  .add:global(.added)::after { content: '✓'; margin-left: .2rem; }
+  .buy-now { width: 100%; margin-top: .6rem; min-height: 3.25rem; }
+  .perks { list-style: none; display: grid; gap: .75rem; margin-top: 1.6rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: .93rem; }
   .perks li { display: flex; gap: .7rem; align-items: flex-start; }
   .perks :global(svg) { width: 1.25rem; height: 1.25rem; flex: none; margin-top: .1rem; }
-  .try { margin-top: 1.5rem; width: 100%; }
+  .instore { display: flex; gap: .8rem; margin-top: 1.4rem; padding: 1.1rem 1.2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: .93rem; }
+  .instore > :global(svg) { width: 1.4rem; height: 1.4rem; flex: none; }
+  .instore p { margin: 0 0 .4rem; }
+
+  .sticky-buy { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(251,251,252,.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .45s var(--ease-out); padding-bottom: env(safe-area-inset-bottom); }
+  .sticky-buy[data-show] { transform: none; }
+  .sticky-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .7rem; }
+  .sb-n { margin: 0; font-weight: 700; font-stretch: 110%; font-size: .95rem; }
+  .sb-p { margin: 0; color: var(--ink-2); font-size: .9rem; }
+  .sticky-in .btn :global(svg) { width: 1.1rem; height: 1.1rem; }
+  @media (min-width: 1000px) { .sticky-buy { display: none; } }
+
+  .lens-grid { display: grid; gap: 3rem; align-items: center; }
+  @media (min-width: 900px) { .lens-grid { grid-template-columns: 1fr 1.1fr; } }
+  .meter .meta { color: var(--ink-2); margin-bottom: 1rem; }
+  .cats { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; align-items: end; }
+  .cats li { display: grid; gap: .3rem; font-size: .8rem; color: var(--ink-3); }
+  .c-bar { height: calc(2.4rem + var(--d) * 1.1rem); border-radius: 4px; background: color-mix(in srgb, var(--ink) calc(8% + var(--d) * 20%), var(--paper-2)); transform-origin: bottom; transition: transform .9s var(--ease-out) calc(var(--d) * 90ms), outline-color .3s; }
+  :global(.js) .meter:not(.in) .c-bar { transform: scaleY(.15); }
+  .cats li.on { color: var(--ink); }
+  .cats li.on .c-bar { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .c-n { font-weight: 700; }
+  .c-l { line-height: 1.2; }
+  .small { font-size: .9rem; margin-top: 1rem; }
+
   .use-grid { display: grid; gap: 2.5rem; margin-top: 3rem; }
   @media (min-width: 900px) { .use-grid { grid-template-columns: 1fr 1fr; } }
   .use-grid .title { padding-bottom: 1rem; border-bottom: 1px solid var(--ink); margin-bottom: 1rem; }
@@ -181,10 +432,29 @@ const photos = worn[p.slug] ?? [];
   .ticks :global(svg) { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex: none; }
   .notes li { padding-left: 1.4rem; position: relative; }
   .notes li::before { content: ''; position: absolute; left: 0; top: .65em; width: .7rem; height: 1px; background: currentColor; }
-  .spec-grid { display: grid; gap: 2rem; }
-  @media (min-width: 900px) { .spec-grid { grid-template-columns: 1fr 1.6fr; } }
-  .spec div { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; gap: 1rem; padding-block: .9rem; border-top: 1px solid var(--line); }
-  .spec dt { color: var(--ink-2); font-size: .95rem; }
-  .spec dd { margin: 0; }
+
+  .det-grid { display: grid; gap: 2.5rem; }
+  .det-grid > * { min-width: 0; }
+  @media (min-width: 900px) { .det-grid { grid-template-columns: 1fr 1.5fr; } }
+  .acc details { border-top: 1px solid var(--line); }
+  .acc details:last-child { border-bottom: 1px solid var(--line); }
+  .acc summary { list-style: none; cursor: pointer; padding: 1.15rem 0; font-weight: 700; font-stretch: 110%; display: flex; justify-content: space-between; align-items: center; }
+  .acc summary::-webkit-details-marker { display: none; }
+  .acc summary::after { content: '+'; font-size: 1.4rem; font-weight: 400; transition: transform .3s var(--ease-out); }
+  .acc details[open] summary::after { transform: rotate(45deg); }
+  .acc details > :not(summary) { margin: 0 0 1.2rem; }
+  .spec div { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr; gap: 1rem; padding-block: .75rem; border-top: 1px solid var(--line); }
+  .spec div:first-child { border-top: 0; }
+  .spec dt { color: var(--ink-2); font-size: .93rem; }
+  .spec dd { margin: 0; min-width: 0; }
   @media (max-width: 520px) { .spec div { grid-template-columns: 1fr; gap: .2rem; } }
+
+  .oth { list-style: none; display: grid; gap: 1rem; margin-top: 2.5rem; }
+  @media (min-width: 800px) { .oth { grid-template-columns: 1fr 1fr; } }
+  .oth-card { display: grid; gap: 1rem; padding: clamp(1.25rem, 1rem + 1.5vw, 2rem); background: var(--paper); border-radius: var(--radius-lg); text-decoration: none; height: 100%; transition: transform .5s var(--ease-out); }
+  .oth-card:hover { transform: translateY(-3px); }
+  .oth-img { aspect-ratio: 16 / 7; display: grid; place-items: center; }
+  .oth-img img { width: 100%; height: 100%; object-fit: contain; }
+  .oth-t p { margin: .4rem 0 0; }
+  .rev { border-top: 1px solid var(--line); padding-top: 2rem; }
 </style>

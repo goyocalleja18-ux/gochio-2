@@ -21,3 +21,6 @@ export const gafas: Record<string, ImageMetadata> = {
 
 /** Imagen principal de cada familia */
 export const familyHero: Record<string, string> = { air: 'air-black', cumbre: 'cumbre-ice', marea: 'marea-ocean' };
+
+/** Gafas blancas con lente transparente: se ven mejor sobre un fondo gris medio. */
+export const midStage = new Set(['air-white']);

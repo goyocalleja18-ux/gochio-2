@@ -1,4 +1,5 @@
 // Comportamiento común. Sin librerías: todo cabe en unos pocos KB.
+import { initCart } from './cart';
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -170,3 +171,4 @@ header();
 forms();
 chooser();
 lensSim();
+initCart();

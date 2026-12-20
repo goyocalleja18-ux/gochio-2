@@ -261,6 +261,55 @@ export function mountTurntable(canvas: HTMLCanvasElement, initial: Look) {
     render();
   }
 
+  // Arrastrar para girarla a mano (ratón o dedo). En vertical, el dedo sigue haciendo scroll.
+  let drag: { x: number; y: number; id: number } | null = null;
+  let vel = 0;
+  let last = 0;
+  const TILT_MIN = -0.35;
+  const TILT_MAX = 0.55;
+  canvas.style.touchAction = 'pan-y';
+  canvas.addEventListener('pointerdown', (e) => {
+    cancelAnimationFrame(raf);
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    vel = 0;
+    last = performance.now();
+    canvas.setPointerCapture(e.pointerId);
+    canvas.dataset.dragging = '';
+    if (state.dist > END.dist + 0.5) state = { ...state, dist: END.dist, y: END.y };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    const now = performance.now();
+    const dt = Math.max(1, now - last);
+    last = now;
+    const k = 0.0085;
+    state.rot += dx * k;
+    vel = (dx * k) / dt;
+    if (e.pointerType === 'mouse') state.tilt = Math.min(TILT_MAX, Math.max(TILT_MIN, state.tilt + dy * 0.005));
+    render();
+  });
+  const release = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    delete canvas.dataset.dragging;
+    // Inercia: sigue girando un poco y se frena sola.
+    let v = vel * 16;
+    const glide = () => {
+      if (Math.abs(v) < 0.0005) return;
+      state.rot += v;
+      v *= 0.94;
+      render();
+      raf = requestAnimationFrame(glide);
+    };
+    raf = requestAnimationFrame(glide);
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
   new ResizeObserver(resize).observe(canvas);
   resize();
   return { play: () => play(), setLook, showEnd };

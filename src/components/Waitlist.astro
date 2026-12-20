@@ -3,29 +3,20 @@ import { products } from '../data/coleccion';
 interface Props { id?: string; compact?: boolean; model?: string; dark?: boolean }
 const { id = 'wl', compact = false, model, dark = false } = Astro.props;
 ---
-<form class:list={['wl', { 'wl-compact': compact }]} data-form data-done="Estás en la lista. Te avisamos antes que a nadie en abril." action="#" method="post">
-  <input type="hidden" name="_subject" value="Lista de espera GOCHIO" />
+<form class:list={['wl', { 'wl-compact': compact }]} data-form data-done="Hecho. Te escribiremos solo cuando haya algo que contar." action="#" method="post">
+  <input type="hidden" name="_subject" value="Novedades GOCHIO" />
   <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true" />
   <div class="wl-row">
     <div class="field wl-email">
       <label for={`${id}-email`} class:list={[{ 'sr-only': compact }]}>Tu email</label>
       <input id={`${id}-email`} class="input" type="email" name="email" required autocomplete="email" placeholder="tu@email.com" />
     </div>
-    {!compact && (
-      <div class="field">
-        <label for={`${id}-model`}>¿Cuál te interesa? <span class="muted">(opcional)</span></label>
-        <select id={`${id}-model`} class="select" name="modelo">
-          <option value="">Aún no lo sé</option>
-          {products.map((p) => <option value={p.slug} selected={p.slug === model}>{p.name}</option>)}
-        </select>
-      </div>
-    )}
     {compact && model && <input type="hidden" name="modelo" value={model} />}
-    <button class="btn" type="submit">Avísame</button>
+    <button class="btn" type="submit">Apuntarme</button>
   </div>
   <label class="check">
     <input type="checkbox" name="consentimiento" value="si" required />
-    <span>Quiero que GOCHIO me avise del lanzamiento por email. Puedo darme de baja en cada email. He leído la <a href="/legal/privacidad">política de privacidad</a>.</span>
+    <span>Quiero recibir novedades de GOCHIO por email (colores nuevos, tiendas, rutas). Puedo darme de baja en cada email. He leído la <a href="/legal/privacidad">política de privacidad</a>.</span>
   </label>
   <p class="form-msg" data-msg role="status" aria-live="polite"></p>
 </form>

@@ -3,16 +3,24 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import Icon from '../components/Icon.astro';
-import { shops, products } from '../data/coleccion';
+import ShopMap from '../components/ShopMap.astro';
+import { shops, demoShops, products } from '../data/coleccion';
+const all = [...shops, ...demoShops];
 import photo from '../assets/fotos/ciclista-bici.jpg';
 ---
 <Base title="Tiendas" description="Prueba tus GOCHIO antes de comprarlas. Tiendas con gafas GOCHIO, horarios y cómo llegar.">
   <PageHead mark="41,60° N · 2,02° E" label="Tiendas" title={['Pruébalas', 'en tienda.']} lead="Ponte las gafas, sal a la puerta y mira. Sobre todo con Marea: a algunas personas la polarización les marea al principio. El precio de cada tienda lo fija la tienda." />
 
+  <section class="section-tight map-sec" aria-label="Mapa de tiendas">
+    <div class="wrap">
+      <ShopMap shops={all} />
+    </div>
+  </section>
+
   <section class="section-tight" aria-label="Tiendas con GOCHIO">
     <div class="wrap shop-list">
       {shops.map((s) => (
-        <article class="shop" data-reveal>
+        <article class="shop" data-reveal data-shop-card={s.id}>
           <div class="shop-photo"><Image src={photo} alt="Ciclista con unas GOCHIO junto a su bici en un camino de montaña" widths={[480, 800]} sizes="(min-width: 900px) 40vw, 100vw" loading="lazy" /></div>
           <div class="shop-body">
             <p class="meta muted">{s.kind}</p>
@@ -35,10 +43,25 @@ import photo from '../assets/fotos/ciclista-bici.jpg';
             <div class="cluster">
               <a class="btn btn-ghost" href={s.maps} target="_blank" rel="noopener">Cómo llegar <Icon name="arrow" /></a>
               <a class="btn btn-ghost" href={s.phoneHref}><Icon name="phone" /> {s.phone}</a>
+              <button class="btn btn-ghost" type="button" data-shop-go={s.id}><Icon name="pin" /> Ver en el mapa</button>
             </div>
           </div>
         </article>
       ))}
+      <div class="demo-head">
+        <h2 class="title">Tiendas de ejemplo</h2>
+        <p class="muted">Solo para ver cómo quedará el mapa con más tiendas. No son tiendas reales: se quitan antes de publicar la web.</p>
+      </div>
+      <ul class="demo-list">
+        {demoShops.map((s, i) => (
+          <li class="demo" data-shop-card={s.id} data-reveal style={`--i:${i % 4}`}>
+            <span class="demo-tag">Ejemplo</span>
+            <p class="meta muted">{s.kind}</p>
+            <p class="title">{s.city}</p>
+            <button class="link arrow demo-go" type="button" data-shop-go={s.id}>Ver en el mapa</button>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 
@@ -56,6 +79,16 @@ import photo from '../assets/fotos/ciclista-bici.jpg';
   </section>
 </Base>
 <style>
+  .map-sec { padding-bottom: 1rem; }
+  .shop-list { display: grid; gap: 1.25rem; }
+  .shop[data-on], .demo[data-on] { box-shadow: 0 0 0 2px var(--ink); }
+  .demo-head { margin-top: 2rem; }
+  .demo-head p { margin: .3rem 0 0; max-width: 60ch; }
+  .demo-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; }
+  .demo { position: relative; padding: 1.2rem; border: 1px dashed var(--ink-3); border-radius: var(--radius-lg); display: grid; gap: .2rem; transition: box-shadow .3s; }
+  .demo p { margin: 0; }
+  .demo-tag { position: absolute; top: .8rem; right: .8rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .15rem .45rem; border-radius: 3px; background: var(--paper-3); }
+  .demo-go { justify-self: start; margin-top: .5rem; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
   .shop { display: grid; gap: 2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1rem, .5rem + 1.5vw, 1.5rem); }
   @media (min-width: 900px) { .shop { grid-template-columns: .9fr 1.1fr; } }
   .shop-photo { border-radius: calc(var(--radius-lg) - 4px); overflow: hidden; aspect-ratio: 4 / 3; }

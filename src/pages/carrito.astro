@@ -1,0 +1,128 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base title="Tu cesta" description="Tu cesta de GOCHIO.">
+  <section class="section-tight co">
+    <div class="wrap co-grid">
+      <div>
+        <h1 class="display co-h">Tu cesta</h1>
+        <div class="co-empty" data-co-empty hidden>
+          <p class="lead">Todavía no has añadido ninguna gafa.</p>
+          <a class="btn" href="/elige">Elige tu lente <Icon name="arrow" /></a>
+        </div>
+        <ul class="co-lines" data-co-lines></ul>
+
+        <form class="co-form" data-co-form novalidate hidden>
+          <h2 class="title">Datos de envío</h2>
+          <div class="fields">
+            <div class="field"><label for="co-email">Email</label><input class="input" id="co-email" name="email" type="email" autocomplete="email" required /></div>
+            <div class="field half"><label for="co-name">Nombre</label><input class="input" id="co-name" name="name" autocomplete="given-name" required /></div>
+            <div class="field half"><label for="co-last">Apellidos</label><input class="input" id="co-last" name="last" autocomplete="family-name" required /></div>
+            <div class="field"><label for="co-addr">Dirección</label><input class="input" id="co-addr" name="address" autocomplete="street-address" required /></div>
+            <div class="field third"><label for="co-zip">Código postal</label><input class="input" id="co-zip" name="zip" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{5}" required /></div>
+            <div class="field third"><label for="co-city">Población</label><input class="input" id="co-city" name="city" autocomplete="address-level2" required /></div>
+            <div class="field third"><label for="co-phone">Teléfono</label><input class="input" id="co-phone" name="phone" type="tel" autocomplete="tel" /></div>
+          </div>
+          <h2 class="title">Pago</h2>
+          <div class="pay-box">
+            <Icon name="lock" />
+            <p>El pago se hace en la pasarela segura de la tienda. Medios de pago: <span class="pending">[por decidir]</span></p>
+          </div>
+          <p class="note muted">Al pagar aceptas las <a href="/legal/condiciones">condiciones de venta</a>. Tienes 14 días para desistir: <a href="/desistimiento">cómo hacerlo</a>.</p>
+          <button class="btn co-pay" type="submit"><Icon name="lock" /> Pagar <span data-co-total-btn></span></button>
+          <p class="form-msg" role="status" data-co-msg></p>
+        </form>
+      </div>
+
+      <aside class="co-sum" data-co-sum hidden aria-labelledby="sum-h">
+        <h2 id="sum-h" class="title">Resumen</h2>
+        <dl>
+          <div><dt>Subtotal</dt><dd class="num" data-co-sub></dd></div>
+          <div><dt>Envío</dt><dd>Gratis</dd></div>
+          <div class="tot"><dt>Total <small class="muted">IVA incluido</small></dt><dd class="num" data-co-total></dd></div>
+          <div class="vat"><dt>De los que IVA (21 %)</dt><dd class="num" data-co-vat></dd></div>
+        </dl>
+        <ul class="sum-perks">
+          <li><Icon name="truck" /> Envío gratis, siempre</li>
+          <li><Icon name="return" /> 14 días para devolverlas</li>
+          <li><Icon name="shield" /> 3 años de garantía legal</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { read, renderLines, total, eur, clear } from '../scripts/cart';
+  const list = document.querySelector<HTMLElement>('[data-co-lines]')!;
+  const empty = document.querySelector<HTMLElement>('[data-co-empty]')!;
+  const form = document.querySelector<HTMLFormElement>('[data-co-form]')!;
+  const sum = document.querySelector<HTMLElement>('[data-co-sum]')!;
+  const msg = document.querySelector<HTMLElement>('[data-co-msg]')!;
+  const paint = () => {
+    const lines = read();
+    const has = lines.length > 0;
+    renderLines(list, lines);
+    empty.hidden = has;
+    form.hidden = !has;
+    sum.hidden = !has;
+    const t = total(lines);
+    document.querySelector('[data-co-sub]')!.textContent = eur(t);
+    document.querySelector('[data-co-total]')!.textContent = eur(t);
+    document.querySelector('[data-co-total-btn]')!.textContent = eur(t);
+    document.querySelector('[data-co-vat]')!.textContent = eur(Math.round((t - t / 1.21) * 100) / 100);
+  };
+  window.addEventListener('cart:change', paint);
+  paint();
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let bad: HTMLInputElement | null = null;
+    form.querySelectorAll('input').forEach((i) => {
+      const ok = i.checkValidity();
+      i.setAttribute('aria-invalid', String(!ok));
+      if (!ok && !bad) bad = i;
+    });
+    if (bad) {
+      msg.dataset.state = 'error';
+      msg.textContent = 'Revisa los campos marcados.';
+      (bad as HTMLInputElement).focus();
+      return;
+    }
+    // Vista previa: no hay pasarela conectada. En la tienda real aquí se abre el pago de Shopify.
+    msg.dataset.state = 'ok';
+    msg.textContent = 'Vista previa: aquí se abrirá el pago seguro cuando la tienda esté conectada. No se ha cobrado ni enviado nada.';
+    clear();
+  });
+</script>
+
+<style>
+  .co { padding-top: clamp(1.5rem, 1rem + 2vw, 3rem); }
+  .co-grid { display: grid; gap: 2.5rem; }
+  .co-grid > * { min-width: 0; }
+  @media (min-width: 960px) { .co-grid { grid-template-columns: 1.5fr 1fr; align-items: start; } .co-sum { position: sticky; top: 5.5rem; } }
+  .co-h { font-size: var(--step-4); margin-bottom: 1.5rem; }
+  .co-empty { display: grid; gap: 1rem; justify-items: start; }
+  .co-empty[hidden], .co-form[hidden], .co-sum[hidden] { display: none; }
+  .co-lines { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+  .co-form { margin-top: 2.5rem; display: grid; gap: 1.2rem; }
+  .co-form .title { margin-top: 1rem; }
+  .fields { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+  .field { grid-column: span 6; }
+  @media (min-width: 640px) { .half { grid-column: span 3; } .third { grid-column: span 2; } }
+  .pay-box { display: flex; gap: .8rem; align-items: center; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--white); }
+  .pay-box p { margin: 0; }
+  .pay-box :global(svg) { width: 1.3rem; height: 1.3rem; flex: none; }
+  .note { font-size: .9rem; margin: 0; }
+  .co-pay { min-height: 3.4rem; width: 100%; }
+  .co-pay :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .co-sum { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .co-sum dl { margin: 1rem 0 0; }
+  .co-sum dl div { display: flex; justify-content: space-between; padding-block: .6rem; border-top: 1px solid var(--line); }
+  .co-sum dd { margin: 0; }
+  .co-sum .tot { font-weight: 700; font-size: var(--step-1); }
+  .co-sum .vat { color: var(--ink-2); font-size: .88rem; border-top: 0; padding-top: 0; }
+  .sum-perks { list-style: none; display: grid; gap: .6rem; margin-top: 1.2rem; font-size: .9rem; }
+  .sum-perks li { display: flex; gap: .6rem; align-items: center; }
+  .sum-perks :global(svg) { width: 1.15rem; height: 1.15rem; }
+</style>

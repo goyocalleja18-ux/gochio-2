@@ -1,0 +1,297 @@
+---
+// Zona de clientes B2B (vista previa). Toda la lógica vive en el navegador con datos de ejemplo.
+// En producción esto se conecta al sistema de pedidos y al programa de facturación certificado
+// (Verifactu): las facturas las emite ese programa y aquí solo se consultan y descargan.
+import { getImage } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import Logo from '../../components/Logo.astro';
+import { products, familyById } from '../../data/coleccion';
+import { gafas } from '../../data/imagenes';
+
+const items = await Promise.all(
+  products.map(async (p) => {
+    const f = familyById(p.family);
+    const img = await getImage({ src: gafas[p.slug], width: 200, format: 'webp' });
+    return { slug: p.slug, sku: p.sku, name: p.name, family: f.name, pvp: f.price, thumb: img.src };
+  }),
+);
+const nav = [
+  { id: 'resumen', label: 'Resumen', icon: 'store' },
+  { id: 'pedido', label: 'Nuevo pedido', icon: 'bag' },
+  { id: 'pedidos', label: 'Pedidos', icon: 'truck' },
+  { id: 'albaranes', label: 'Albaranes', icon: 'box' },
+  { id: 'facturas', label: 'Facturas', icon: 'doc' },
+  { id: 'stock', label: 'Mi stock', icon: 'check' },
+  { id: 'cuenta', label: 'Mi cuenta', icon: 'user' },
+] as const;
+---
+<Base title="Panel de tienda" description="Panel privado de tienda GOCHIO (vista previa).">
+  <div class="pp" data-portal>
+    <script type="application/json" id="b2b-items" set:html={JSON.stringify(items)} />
+    <aside class="pp-side">
+      <div class="pp-shop">
+        <p class="meta muted">Cliente nº <span class="num">TD-0001</span></p>
+        <p class="pp-shop-n">Tienda de ejemplo</p>
+        <span class="pp-demo">Vista previa · datos inventados</span>
+      </div>
+      <nav class="pp-nav" aria-label="Panel">
+        {nav.map((n, i) => (
+          <a href={`#${n.id}`} data-tab={n.id} aria-current={i === 0 ? 'page' : undefined}><Icon name={n.icon} /> <span>{n.label}</span><span class="pp-count num" data-count={n.id}></span></a>
+        ))}
+      </nav>
+      <div class="pp-side-foot">
+        <button class="link" type="button" data-reset-demo>Reiniciar datos de ejemplo</button>
+        <a class="link" href="/profesionales">Salir</a>
+      </div>
+    </aside>
+
+    <main class="pp-main" id="pp-main" tabindex="-1">
+      <!-- Resumen -->
+      <section class="pp-view" data-view="resumen" aria-labelledby="v-res">
+        <h1 id="v-res" class="pp-h">Hola, Tienda de ejemplo</h1>
+        <p class="muted">Todo lo de tu tienda con GOCHIO, en un sitio.</p>
+        <div class="kpis">
+          <div class="kpi"><p class="meta muted">Gafas en tu tienda</p><p class="kpi-n num" data-kpi="stock">0</p></div>
+          <div class="kpi"><p class="meta muted">Pedidos en curso</p><p class="kpi-n num" data-kpi="open">0</p></div>
+          <div class="kpi"><p class="meta muted">Facturas pendientes</p><p class="kpi-n num" data-kpi="due">0 €</p></div>
+          <div class="kpi"><p class="meta muted">Vendidas este mes</p><p class="kpi-n num" data-kpi="sold">0</p></div>
+        </div>
+        <div class="pp-two">
+          <div class="card">
+            <div class="card-h"><h2 class="title">Últimos documentos</h2><a class="link" href="#facturas" data-goto="facturas">Ver todos</a></div>
+            <ul class="docs" data-recent></ul>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2 class="title">Quedan pocas</h2><a class="link" href="#stock" data-goto="stock">Ver stock</a></div>
+            <ul class="low" data-low></ul>
+            <button class="btn" type="button" data-goto="pedido"><Icon name="bag" /> Hacer un pedido</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Nuevo pedido -->
+      <section class="pp-view" data-view="pedido" aria-labelledby="v-ped" hidden>
+        <h1 id="v-ped" class="pp-h">Nuevo pedido</h1>
+        <p class="muted">Elige modelos y cantidades. Al confirmar se crean el pedido y su albarán; la factura llega desde el programa de facturación.</p>
+        <div class="order">
+          <div class="order-t" role="table" aria-label="Productos">
+            <div class="ot-row ot-head" role="row">
+              <span role="columnheader">Modelo</span><span role="columnheader">PVP</span><span role="columnheader">Tu precio <em>(ejemplo)</em></span><span role="columnheader">En tienda</span><span role="columnheader">Cantidad</span>
+            </div>
+            <div data-order-rows></div>
+          </div>
+          <aside class="order-sum card">
+            <h2 class="title">Resumen</h2>
+            <dl>
+              <div><dt>Gafas</dt><dd class="num" data-o-units>0</dd></div>
+              <div><dt>Base imponible</dt><dd class="num" data-o-base>0 €</dd></div>
+              <div><dt>IVA 21 %</dt><dd class="num" data-o-vat>0 €</dd></div>
+              <div class="tot"><dt>Total</dt><dd class="num" data-o-total>0 €</dd></div>
+            </dl>
+            <div class="field">
+              <label for="o-note">Nota para GOCHIO <span class="muted">(opcional)</span></label>
+              <textarea class="input" id="o-note" rows="2" data-o-note placeholder="Por ejemplo: entregar por la tarde"></textarea>
+            </div>
+            <button class="btn" type="button" data-o-confirm disabled><Icon name="check" /> Confirmar pedido</button>
+            <p class="form-msg" role="status" data-o-msg></p>
+            <p class="muted small">Precios profesionales de ejemplo <span class="pending">[pendiente: tarifa real]</span>. Portes y condiciones de pago <span class="pending">[pendiente]</span>.</p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Pedidos -->
+      <section class="pp-view" data-view="pedidos" aria-labelledby="v-peds" hidden>
+        <h1 id="v-peds" class="pp-h">Pedidos</h1>
+        <ul class="orders" data-orders></ul>
+      </section>
+
+      <!-- Albaranes -->
+      <section class="pp-view" data-view="albaranes" aria-labelledby="v-alb" hidden>
+        <h1 id="v-alb" class="pp-h">Albaranes</h1>
+        <p class="muted">El albarán acompaña a cada envío. Cuando te llegue la caja, márcalo como recibido y tu stock se actualiza solo.</p>
+        <div class="tbl" data-albs></div>
+      </section>
+
+      <!-- Facturas -->
+      <section class="pp-view" data-view="facturas" aria-labelledby="v-fac" hidden>
+        <h1 id="v-fac" class="pp-h">Facturas</h1>
+        <div class="verifactu"><Icon name="shield" /><p>Las facturas se emiten con un programa de facturación certificado (Verifactu, obligatorio desde 2027) y aparecen aquí automáticamente. Esta web no las crea: solo te las enseña y te deja descargarlas.</p></div>
+        <div class="tbl" data-facs></div>
+      </section>
+
+      <!-- Stock -->
+      <section class="pp-view" data-view="stock" aria-labelledby="v-stk" hidden>
+        <h1 id="v-stk" class="pp-h">Mi stock</h1>
+        <p class="muted">Lo que te hemos enviado menos lo que has vendido. Apunta cada venta para que el número sea real.</p>
+        <div class="stock" data-stock></div>
+      </section>
+
+      <!-- Cuenta -->
+      <section class="pp-view" data-view="cuenta" aria-labelledby="v-cta" hidden>
+        <h1 id="v-cta" class="pp-h">Mi cuenta</h1>
+        <div class="pp-two">
+          <div class="card">
+            <h2 class="title">Datos fiscales</h2>
+            <dl class="kv">
+              <div><dt>Razón social</dt><dd>Tienda de ejemplo, S.L.</dd></div>
+              <div><dt>NIF</dt><dd class="num">B00000000 (ejemplo)</dd></div>
+              <div><dt>Dirección</dt><dd>Calle de ejemplo 1, 08000 Barcelona</dd></div>
+            </dl>
+          </div>
+          <div class="card">
+            <h2 class="title">Tu contacto en GOCHIO</h2>
+            <dl class="kv">
+              <div><dt>Comercial</dt><dd><span class="pending">[nombre]</span></dd></div>
+              <div><dt>Email</dt><dd><span class="pending">[email de distribuidores]</span></dd></div>
+              <div><dt>Teléfono</dt><dd><span class="pending">[teléfono]</span></dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="doc-dlg" data-doc aria-label="Documento">
+    <div class="doc-bar">
+      <button class="btn" type="button" data-print><Icon name="download" /> Descargar / imprimir</button>
+      <button class="btn btn-ghost" type="button" data-doc-close>Cerrar</button>
+    </div>
+    <article class="doc" data-doc-body>
+      <header class="doc-head"><Logo class="doc-logo" /><div class="doc-from"><strong><span class="pending">[Razón social de GOCHIO]</span></strong><br /><span class="pending">[NIF]</span> · <span class="pending">[Domicilio fiscal]</span></div></header>
+      <div data-doc-content></div>
+    </article>
+  </dialog>
+</Base>
+
+<script>
+  import { initPortal } from '../../scripts/b2b';
+  initPortal();
+</script>
+
+<style>
+  .pp { display: grid; min-height: calc(100dvh - 4rem); }
+  @media (min-width: 1000px) { .pp { grid-template-columns: 17rem 1fr; } }
+  .pp-side { background: var(--dusk); color: var(--on-dusk); padding: 1.5rem var(--gutter); display: grid; gap: 1.5rem; align-content: start; }
+  @media (min-width: 1000px) { .pp-side { position: sticky; top: 4rem; height: calc(100dvh - 4rem); padding: 2rem 1.5rem; grid-template-rows: auto 1fr auto; } }
+  .pp-shop .meta { color: var(--on-dusk-2); margin: 0; }
+  .pp-shop-n { font-weight: 800; font-stretch: 118%; font-size: 1.25rem; margin: .2rem 0 .5rem; }
+  .pp-demo { display: inline-block; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: .2rem .5rem; border-radius: 3px; background: var(--dusk-2); color: var(--on-dusk-2); border: 1px dashed var(--line-dusk); }
+  .pp-nav { display: flex; gap: .25rem; overflow-x: auto; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scrollbar-width: none; }
+  @media (min-width: 1000px) { .pp-nav { flex-direction: column; margin: 0; padding: 0; } }
+  .pp-nav a { display: flex; align-items: center; gap: .7rem; padding: .7rem .8rem; border-radius: var(--radius); text-decoration: none; white-space: nowrap; color: var(--on-dusk-2); font-weight: 600; font-size: .92rem; transition: background-color .2s, color .2s; }
+  .pp-nav a:hover { color: var(--on-dusk); background: var(--dusk-2); }
+  .pp-nav a[aria-current] { background: var(--on-dusk); color: var(--dusk); }
+  .pp-nav :global(svg) { width: 1.15rem; height: 1.15rem; flex: none; }
+  .pp-count { margin-left: auto; font-size: .72rem; padding: 0 .45rem; border-radius: 99px; background: var(--dusk-2); }
+  .pp-count:empty { display: none; }
+  .pp-nav a[aria-current] .pp-count { background: var(--paper-3); }
+  .pp-side-foot { display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: .85rem; }
+  .pp-side-foot .link { color: var(--on-dusk-2); background-image: none; text-decoration: underline; border: 0; padding: 0; cursor: pointer; font: inherit; }
+  .pp-main { padding: clamp(1.5rem, 1rem + 2vw, 3rem) var(--gutter) var(--section); min-width: 0; outline: none; }
+  .pp-view { animation: v-in .5s var(--ease-out); max-width: 72rem; }
+  @keyframes v-in { from { opacity: 0; transform: translateY(8px); } }
+  .pp-h { font-size: var(--step-3); font-weight: 800; font-stretch: 118%; margin: 0; letter-spacing: -.01em; }
+  .pp-h + .muted { margin: .4rem 0 1.75rem; max-width: 62ch; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }
+  .kpi { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.1rem 1.2rem; }
+  .kpi p { margin: 0; }
+  .kpi-n { font-size: var(--step-3); font-weight: 800; font-stretch: 115%; margin-top: .3rem !important; }
+  .pp-two { display: grid; gap: .75rem; margin-top: .75rem; }
+  @media (min-width: 900px) { .pp-two { grid-template-columns: 1.4fr 1fr; } }
+  .card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.3rem 1.4rem; display: grid; gap: 1rem; align-content: start; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .card .btn :global(svg), .order-sum .btn :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .docs, .low, .orders { list-style: none; display: grid; }
+  .orders { margin-top: 1.5rem; }
+  :global(.d-row) { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; padding-block: .7rem; border-top: 1px solid var(--line); font-size: .92rem; }
+  :global(.d-row svg) { width: 1.15rem; height: 1.15rem; }
+  :global(.d-row small) { display: block; color: var(--ink-2); font-size: .8rem; }
+  :global(.tag) { display: inline-block; font-size: .72rem; font-weight: 700; padding: .18rem .55rem; border-radius: 99px; background: var(--paper-2); white-space: nowrap; }
+  :global(.tag-ok) { background: #dcebdf; color: #1f4d2b; }
+  :global(.tag-warn) { background: #f4e7cf; color: #6b4a12; }
+  :global(.tag-info) { background: #dbe6f0; color: #1f3a57; }
+
+  .order { display: grid; gap: 1rem; align-items: start; }
+  @media (min-width: 1100px) { .order { grid-template-columns: 1fr 20rem; } .order-sum { position: sticky; top: 5rem; } }
+  .order-t { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+  :global(.ot-row) { display: grid; grid-template-columns: minmax(12rem, 2fr) 4.5rem 6rem 5rem 8.5rem; gap: .75rem; align-items: center; padding: .7rem 1rem; border-top: 1px solid var(--line); font-size: .92rem; }
+  .ot-head { border-top: 0; background: var(--paper); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+  .ot-head em { font-style: normal; font-weight: 400; text-transform: none; }
+  :global(.ot-m) { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+  :global(.ot-m img) { width: 4.5rem; height: 2.4rem; object-fit: contain; flex: none; }
+  :global(.ot-m small) { display: block; color: var(--ink-2); font-size: .78rem; }
+  @media (max-width: 760px) {
+    :global(.ot-row) { grid-template-columns: 1fr auto; grid-template-areas: 'm q' 'p q'; }
+    .ot-head { display: none; }
+    :global(.ot-row > :nth-child(1)) { grid-area: m; }
+    :global(.ot-row > :nth-child(2)), :global(.ot-row > :nth-child(4)) { display: none; }
+    :global(.ot-row > :nth-child(3)) { grid-area: p; font-size: .82rem; color: var(--ink-2); }
+    :global(.ot-row > :nth-child(5)) { grid-area: q; }
+  }
+  .order-sum dl { margin: 0; }
+  .order-sum dl div, .kv div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .5rem; border-top: 1px solid var(--line); }
+  .order-sum dd, .kv dd { margin: 0; text-align: right; }
+  .order-sum .tot { font-weight: 800; font-size: var(--step-1); }
+  .small { font-size: .8rem; margin: 0; }
+
+  :global(.o-card) { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.2rem 1.3rem; margin-bottom: .75rem; display: grid; gap: .9rem; }
+  :global(.o-top) { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: baseline; justify-content: space-between; }
+  :global(.o-top strong) { font-stretch: 112%; }
+  :global(.steps) { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; padding: 0; margin: 0; }
+  :global(.steps li) { font-size: .75rem; color: var(--ink-3); padding-top: .5rem; border-top: 3px solid var(--paper-3); }
+  :global(.steps li.done) { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+  :global(.o-lines) { font-size: .88rem; color: var(--ink-2); margin: 0; }
+  :global(.o-act) { display: flex; gap: .6rem; flex-wrap: wrap; }
+  :global(.o-act .btn) { min-height: 2.4rem; padding: 0 .9rem; font-size: .78rem; }
+
+  .tbl { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow-x: auto; }
+  :global(.tbl table) { width: 100%; border-collapse: collapse; font-size: .92rem; min-width: 34rem; }
+  :global(.tbl th), :global(.tbl td) { text-align: left; padding: .8rem 1rem; border-top: 1px solid var(--line); white-space: nowrap; }
+  :global(.tbl thead th) { border-top: 0; background: var(--paper); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+  :global(.tbl .r) { text-align: right; }
+  :global(.tbl button) { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; color: inherit; }
+  :global(.tbl .act) { display: flex; gap: 1rem; justify-content: flex-end; }
+  .verifactu { display: flex; gap: .8rem; padding: 1rem 1.2rem; margin: 1rem 0 1.25rem; border-radius: var(--radius-lg); background: #dbe6f0; color: #1f3a57; font-size: .9rem; max-width: 62rem; }
+  .verifactu :global(svg) { width: 1.3rem; height: 1.3rem; flex: none; }
+  .verifactu p { margin: 0; }
+
+  .stock { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+  :global(.s-card) { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1rem 1.1rem; display: grid; gap: .6rem; }
+  :global(.s-card img) { width: 100%; height: 5rem; object-fit: contain; background: radial-gradient(120% 100% at 50% 40%, #f3f4f6, #e2e5e9); border-radius: var(--radius); padding: .4rem; }
+  :global(.s-top) { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+  :global(.s-n) { font-size: var(--step-2); font-weight: 800; font-stretch: 115%; }
+  :global(.s-meta) { font-size: .8rem; color: var(--ink-2); margin: 0; }
+  :global(.s-act) { display: flex; gap: .5rem; }
+  :global(.s-act .btn) { min-height: 2.4rem; padding: 0 .8rem; font-size: .76rem; flex: 1; }
+
+  .doc-dlg { width: min(52rem, 96vw); max-height: 92dvh; border: 0; border-radius: var(--radius-lg); padding: 0; background: var(--paper-2); }
+  .doc-dlg::backdrop { background: rgba(21,23,26,.45); }
+  .doc-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: .6rem; justify-content: flex-end; padding: .8rem 1rem; background: var(--paper-2); border-bottom: 1px solid var(--line); }
+  .doc-bar .btn :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .doc { background: #fff; margin: 1rem; padding: clamp(1.25rem, 1rem + 2vw, 2.5rem); border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.08); font-size: .9rem; }
+  .doc-head { display: flex; justify-content: space-between; gap: 1.5rem; align-items: flex-start; padding-bottom: 1.25rem; border-bottom: 2px solid var(--ink); }
+  .doc-logo { font-size: 1.6rem; }
+  .doc-from { text-align: right; font-size: .82rem; line-height: 1.6; }
+  :global(.doc h2) { font-size: 1.4rem; font-weight: 800; font-stretch: 120%; margin: 1.5rem 0 .2rem; text-transform: uppercase; }
+  :global(.doc .meta-grid) { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin: 1rem 0 1.5rem; }
+  :global(.doc .meta-grid p) { margin: 0; }
+  :global(.doc table) { width: 100%; border-collapse: collapse; }
+  :global(.doc th), :global(.doc td) { text-align: left; padding: .55rem .4rem; border-bottom: 1px solid #e3e5e8; }
+  :global(.doc th) { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+  :global(.doc .r) { text-align: right; }
+  :global(.doc .totals) { margin: 1rem 0 0 auto; width: min(100%, 18rem); }
+  :global(.doc .totals div) { display: flex; justify-content: space-between; padding: .35rem 0; }
+  :global(.doc .totals .g) { font-weight: 800; font-size: 1.1rem; border-top: 2px solid var(--ink); margin-top: .3rem; padding-top: .6rem; }
+  :global(.doc .sign) { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2.5rem; }
+  :global(.doc .sign div) { border-top: 1px solid var(--ink-3); padding-top: .4rem; font-size: .8rem; color: var(--ink-2); }
+  :global(.doc .vf) { display: flex; gap: 1rem; align-items: center; margin-top: 2rem; padding-top: 1rem; border-top: 1px dashed var(--ink-3); font-size: .78rem; color: var(--ink-2); }
+  :global(.doc .qr) { width: 4.5rem; height: 4.5rem; flex: none; border: 1px dashed var(--ink-3); display: grid; place-items: center; font-size: .65rem; text-align: center; }
+  :global(.doc .wm) { display: inline-block; margin-left: .6rem; font-size: .7rem; padding: .15rem .45rem; border: 1px dashed currentColor; border-radius: 3px; vertical-align: middle; font-weight: 700; color: #b3261e; }
+
+  @media print {
+    :global(body *) { visibility: hidden !important; }
+    .doc, .doc :global(*) { visibility: visible !important; }
+    .doc { position: absolute; left: 0; top: 0; width: 100%; margin: 0; box-shadow: none; }
+  }
+</style>

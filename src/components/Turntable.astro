@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import { products } from '../data/coleccion';
+import Icon from './Icon.astro';
 import poster from '../assets/gafas/cumbre-ice.png';
 
 // Aspecto de cada referencia en 3D: color de montura, de lente y cuánto espejo tiene.
@@ -24,6 +25,7 @@ const first = 'cumbre-ice';
   <div class="tt-stage">
     <Image class="tt-poster" src={poster} alt="Cumbre Ice de perfil: montura azul marino y lente azul hielo" widths={[480, 800, 1200]} sizes="(min-width: 900px) 60vw, 90vw" loading="lazy" />
     <canvas class="tt-canvas" aria-hidden="true"></canvas>
+    <p class="tt-hint" aria-hidden="true"><Icon name="drag" /> Arrastra para girarla</p>
   </div>
   <div class="wrap tt-foot">
     <p class="tt-name" aria-live="polite"><span class="title" data-tt-name>Cumbre Ice</span></p>
@@ -44,6 +46,7 @@ const first = 'cumbre-ice';
   const root = document.querySelector<HTMLElement>('[data-turntable]');
   if (root) {
     const canvas = root.querySelector<HTMLCanvasElement>('.tt-canvas')!;
+    canvas.addEventListener('pointerdown', () => root.setAttribute('data-touched', ''), { once: true });
     const looks = JSON.parse(root.dataset.looks || '{}');
     const nameEl = root.querySelector<HTMLElement>('[data-tt-name]');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,6 +76,7 @@ const first = 'cumbre-ice';
       io.disconnect();
       await load();
       playOnce();
+      root.classList.add('in');
     }, { threshold: 0.35 });
     io.observe(stage);
 
@@ -94,7 +98,12 @@ const first = 'cumbre-ice';
   .tt-canvas, .tt-poster { position: absolute; inset: 0; width: 100%; height: 100%; }
   .tt-poster { object-fit: contain; padding: 12% 10%; transition: opacity .6s var(--ease-out); }
   .tt-canvas { opacity: 0; transition: opacity .6s var(--ease-out); }
-  .tt.ready .tt-canvas { opacity: 1; }
+  .tt.ready .tt-canvas { opacity: 1; cursor: grab; }
+  .tt-canvas[data-dragging] { cursor: grabbing; }
+  .tt-hint { position: absolute; left: 50%; bottom: .5rem; transform: translateX(-50%); display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .4rem .8rem; border-radius: 99px; background: rgba(251,251,252,.9); border: 1px solid var(--line); font-size: .8rem; font-weight: 600; pointer-events: none; opacity: 0; transition: opacity .6s var(--ease-out) 2.8s; }
+  .tt-hint :global(svg) { width: 1rem; height: 1rem; }
+  .tt.ready.in .tt-hint { opacity: 1; }
+  .tt[data-touched] .tt-hint { opacity: 0; transition-delay: 0s; }
   .tt.ready .tt-poster { opacity: 0; }
   .tt-foot { display: grid; gap: 1.25rem; justify-items: center; text-align: center; }
   .tt-name { margin: 0; min-height: 1.4em; }
