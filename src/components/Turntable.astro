@@ -1,21 +1,22 @@
 ---
 import { Image } from 'astro:assets';
-import { products } from '../data/coleccion';
+import { products, productByCode } from '../data/coleccion';
 import Icon from './Icon.astro';
-import poster from '../assets/gafas/cumbre-ice.png';
+import poster from '../assets/gafas/gc-007.png';
 
 // Aspecto de cada referencia en 3D: color de montura, de lente y cuánto espejo tiene.
 const looks: Record<string, { frame: string; lens: string; lensMetal: number; lensOpacity: number }> = {
-  'air-black': { frame: '#1c1d20', lens: '#dfe6ec', lensMetal: 0.0, lensOpacity: 0.28 },
-  'air-white': { frame: '#ecedeb', lens: '#dfe6ec', lensMetal: 0.0, lensOpacity: 0.28 },
-  'cumbre-ice': { frame: '#1f2c57', lens: '#8fb4d6', lensMetal: 0.55, lensOpacity: 0.93 },
-  'cumbre-militar': { frame: '#4c5a39', lens: '#b4652e', lensMetal: 0.6, lensOpacity: 0.96 },
-  'marea-full-black': { frame: '#1c1d20', lens: '#24272b', lensMetal: 0.5, lensOpacity: 0.97 },
-  'marea-full-white': { frame: '#ecedeb', lens: '#c4ccd6', lensMetal: 0.95, lensOpacity: 0.96 },
-  'marea-ocean': { frame: '#1c1d20', lens: '#1595d4', lensMetal: 0.6, lensOpacity: 0.96 },
-  'marea-sunset': { frame: '#ecedeb', lens: '#c49ee6', lensMetal: 0.6, lensOpacity: 0.96 },
+  'gc-001': { frame: '#1c1d20', lens: '#dfe6ec', lensMetal: 0.0, lensOpacity: 0.28 },
+  'gc-002': { frame: '#ecedeb', lens: '#dfe6ec', lensMetal: 0.0, lensOpacity: 0.28 },
+  'gc-007': { frame: '#1f2c57', lens: '#8fb4d6', lensMetal: 0.55, lensOpacity: 0.93 },
+  'gc-008': { frame: '#4c5a39', lens: '#b4652e', lensMetal: 0.6, lensOpacity: 0.96 },
+  'gc-003': { frame: '#1c1d20', lens: '#24272b', lensMetal: 0.5, lensOpacity: 0.97 },
+  'gc-005': { frame: '#ecedeb', lens: '#c4ccd6', lensMetal: 0.95, lensOpacity: 0.96 },
+  'gc-006': { frame: '#1c1d20', lens: '#1595d4', lensMetal: 0.6, lensOpacity: 0.96 },
+  'gc-004': { frame: '#ecedeb', lens: '#c49ee6', lensMetal: 0.6, lensOpacity: 0.96 },
 };
-const first = 'cumbre-ice';
+const first = 'gc-007';
+const firstName = productByCode(first).name;
 ---
 <section class="tt section" aria-labelledby="tt-h" data-turntable data-looks={JSON.stringify(looks)} data-first={first}>
   <div class="wrap tt-head">
@@ -23,12 +24,12 @@ const first = 'cumbre-ice';
     <h2 id="tt-h" class="display h2 lines"><span><span style="--i:0">Mírala</span></span><span><span style="--i:1">por todos</span></span><span><span style="--i:2">los lados.</span></span></h2>
   </div>
   <div class="tt-stage">
-    <Image class="tt-poster" src={poster} alt="Cumbre Ice de perfil: montura azul marino y lente azul hielo" widths={[480, 800, 1200]} sizes="(min-width: 900px) 60vw, 90vw" loading="lazy" />
+    <Image class="tt-poster" src={poster} alt={`${firstName} de perfil: montura azul marino y lente azul hielo`} widths={[480, 800, 1200]} sizes="(min-width: 900px) 60vw, 90vw" loading="lazy" />
     <canvas class="tt-canvas" aria-hidden="true"></canvas>
     <p class="tt-hint" aria-hidden="true"><Icon name="drag" /> Arrastra para girarla</p>
   </div>
   <div class="wrap tt-foot">
-    <p class="tt-name" aria-live="polite"><span class="title" data-tt-name>Cumbre Ice</span></p>
+    <p class="tt-name" aria-live="polite"><span class="title" data-tt-name>{firstName}</span></p>
     <ul class="tt-swatches" aria-label="Cambiar de color">
       {products.map((p) => (
         <li>

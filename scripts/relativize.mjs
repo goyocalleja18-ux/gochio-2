@@ -63,5 +63,5 @@ for (const f of files) {
 }
 // Descripción para la vista previa privada en claude.ai
 const home = join(OUT, 'index.html');
-writeFileSync(home, readFileSync(home, 'utf8').replace('</title>', '</title><meta name="claude:search" content="Web de GOCHIO, marca española de gafas de sol deportivas: una lente para cada luz. Home con gafas en 3D que giran, simulador de lentes sobre paisajes, colección Air, Cumbre y Marea, tiendas, app y lista de espera. Diseño claro y limpio con tipografía ancha.">'));
+writeFileSync(home, readFileSync(home, 'utf8').replace('</title>', '</title><meta name="claude:search" content="Web de GOCHIO, marca española de gafas de sol deportivas: una lente para cada luz. Home con gafas en 3D que giran, simulador de lentes sobre paisajes, colección AIR, ALBA y ZENIT con cesta, mapa 3D de tiendas, app y portal para tiendas. Diseño claro y limpio con tipografía ancha.">'));
 console.log(`preview/: ${files.length} archivos con rutas relativas`);

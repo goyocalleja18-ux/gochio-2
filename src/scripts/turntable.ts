@@ -43,7 +43,7 @@ function bend(geo: BufferGeometry, radius = R) {
 }
 
 function lensShape() {
-  // Pantalla ancha y plana arriba, esquinas bajas redondeadas y puente marcado (como Marea/Cumbre).
+  // Pantalla ancha y plana arriba, esquinas bajas redondeadas y puente marcado (como ZENIT/ALBA).
   const s = new Shape();
   s.moveTo(-7.0, 1.9);
   s.quadraticCurveTo(0, 2.3, 7.0, 1.9);

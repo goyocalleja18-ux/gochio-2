@@ -13,7 +13,7 @@ export interface CatalogItem {
 }
 export interface Line { slug: string; qty: number }
 
-const KEY = 'gochio-cart-v1';
+const KEY = 'gochio-cart-v2';
 const MAX_QTY = 10;
 
 let catalog: Record<string, CatalogItem> = {};

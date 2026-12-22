@@ -7,9 +7,9 @@ import LensSim from '../components/LensSim.astro';
 import Turntable from '../components/Turntable.astro';
 import Chooser from '../components/Chooser.astro';
 import AppPhone from '../components/AppPhone.astro';
-import { families, products, activities, shops, promise, euro, familyById, productsOf } from '../data/coleccion';
+import { families, products, activities, shops, promise, euro, familyById, productsOf, productByCode } from '../data/coleccion';
 import { gafas, familyHero, midStage } from '../data/imagenes';
-import heroGlasses from '../assets/gafas/cumbre-ice.png';
+import heroGlasses from '../assets/gafas/gc-007.png';
 import cyclist from '../assets/fotos/ciclista-sonrisa.jpg';
 import dash from '../assets/fotos/salpicadero.jpg';
 
@@ -22,8 +22,8 @@ const pos = (hhmm: string) => {
 };
 const scenes = {
   air: { ground: 'dawn' },
-  cumbre: { ground: 'white' },
-  marea: { ground: 'ice' },
+  alba: { ground: 'white' },
+  zenit: { ground: 'ice' },
 } as const;
 // Posición del sol sobre el arco del día (amanece 06:30, se pone 21:00)
 const sun = (hhmm: string) => {
@@ -42,7 +42,7 @@ const sun = (hhmm: string) => {
         <span><span style="--i:2">luz.</span></span>
       </h1>
       <div class="hero-glasses" data-reveal="right" style="--i:3">
-        <Image src={heroGlasses} alt="Gafas GOCHIO Cumbre Ice: montura azul marino y lente azul hielo con espejo" widths={[520, 900, 1400]} sizes="(min-width: 900px) 58vw, 100vw" loading="eager" fetchpriority="high" />
+        <Image src={heroGlasses} alt={`Gafas GOCHIO ${productByCode('gc-007').name}: montura azul marino y lente azul hielo con espejo`} widths={[520, 900, 1400]} sizes="(min-width: 900px) 58vw, 100vw" loading="eager" fetchpriority="high" />
       </div>
       <div class="hero-side" data-reveal style="--i:4">
         <p class="lead">Gafas deportivas diseñadas en España. Tres lentes, cada una para lo suyo: elige por la luz en la que sales, no por el color.</p>
@@ -154,12 +154,12 @@ const sun = (hhmm: string) => {
   <section class="section shops" aria-labelledby="shops-h">
     <div class="wrap shops-grid">
       <div class="shops-photo" data-reveal="scale">
-        <Image src={cyclist} alt="Ciclista sonriendo con unas GOCHIO Marea Full Black y casco blanco" widths={[480, 800, 1200]} sizes="(min-width: 900px) 42vw, 100vw" loading="lazy" />
+        <Image src={cyclist} alt={`Ciclista sonriendo con unas GOCHIO ${productByCode('gc-003').name} y casco blanco`} widths={[480, 800, 1200]} sizes="(min-width: 900px) 42vw, 100vw" loading="lazy" />
       </div>
       <div class="shops-text">
         <div class="hourmark"><span class="t num">41,60° N · 2,02° E</span><span class="l">Dónde probarlas</span></div>
         <h2 id="shops-h" class="display h2 lines"><span><span style="--i:0">Pruébalas</span></span><span><span style="--i:1">antes de</span></span><span><span style="--i:2">salir.</span></span></h2>
-        <p class="lead" data-reveal style="--i:1">Ponte las gafas, mira por la ventana y decide. Sobre todo con Marea: a algunas personas la polarización les marea al principio.</p>
+        <p class="lead" data-reveal style="--i:1">Ponte las gafas, mira por la ventana y decide. Sobre todo con ZENIT: a algunas personas la polarización les resulta rara al principio.</p>
         <article class="shop" data-reveal style="--i:2">
           <p class="meta muted">{shop.kind} · Primera tienda GOCHIO</p>
           <h3 class="title">{shop.name}</h3>
@@ -213,7 +213,7 @@ const sun = (hhmm: string) => {
       <div class="b2b-grid">
         <a class="b2b-card" href="/distribuidores" data-reveal style="--i:1">
           <div class="b2b-fan" aria-hidden="true">
-            {['air-white', 'cumbre-militar', 'marea-sunset'].map((g, i) => <Image src={gafas[g]} alt="" widths={[360, 600]} sizes="30vw" loading="lazy" style={`--k:${i}`} />)}
+            {['gc-002', 'gc-008', 'gc-004'].map((g, i) => <Image src={gafas[g]} alt="" widths={[360, 600]} sizes="30vw" loading="lazy" style={`--k:${i}`} />)}
           </div>
           <p class="meta muted">Ópticas y tiendas deportivas</p>
           <h3 class="title">Hazte distribuidor</h3>

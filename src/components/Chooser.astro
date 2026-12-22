@@ -23,7 +23,7 @@ const H = level;
           <p class="sr-only" data-live aria-live="polite"></p>
           {activities.map((a, i) => {
             const f = familyById(a.family);
-            const p = productsOf(a.family)[a.family === 'marea' ? 2 : 0];
+            const p = productsOf(a.family)[a.family === 'zenit' ? 3 : 0];
             return (
               <div class="answer" data-answer={a.id} hidden={i !== 4} data-reveal="fade">
                 <Image class="answer-img" src={gafas[p.slug]} alt="" widths={[480, 800]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" />

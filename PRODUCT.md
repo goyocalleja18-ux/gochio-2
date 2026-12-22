@@ -22,11 +22,11 @@ The definitive website of GOCHIO, a Spanish sports sunglasses brand launching it
 
 ## Positioning
 
-"Una lente para cada luz." You choose GOCHIO by the light you go out in, not by colour: three lens families for three lights (Air transparent Cat 0 for no sun, Cumbre photochromic Cat 1–3 for changing light, Marea polarised Cat 3 for strong sun and reflections). Every family says honestly what it is for and what it is not for. Glasses come with the GOCHIO App (one code, one owner; which lens to wear now). The website promotes the shops that stock it.
+"Una lente para cada luz." You choose GOCHIO by the light you go out in, not by colour: three lens families for three lights (AIR transparent Cat 0 for no sun, ALBA photochromic Cat 1–3 for changing light, ZENIT polarised Cat 3 for strong sun and reflections). Every family says honestly what it is for and what it is not for. Glasses come with the GOCHIO App (one code, one owner; which lens to wear now). The website promotes the shops that stock it.
 
 ## Operating Context
 
-- Collection 2027: 3 families, 8 references. Air 49 € (Air Black, Air White), Cumbre 69 € (Cumbre Ice, Cumbre Militar), Marea 59 € (Full Black, Full White, Ocean, Sunset). Prices with VAT, same online and in shop (shop sets final price; GOCHIO gives recommended price).
+- Collection 2027 (final range, owner's update of 22/12/2026; MAREA and CUMBRE are no longer used anywhere): 3 lines, 8 references by code. AIR 49 € (GC-001 Black, GC-002 White), ZENIT 69 € (GC-003 Full Black, GC-004 Sunset (provisional name), GC-005 Full White, GC-006 Ocean (provisional name)), ALBA 79 € (GC-007 Arctic Ice, GC-008 Military Olive). Prices with VAT, same online and in shop (shop sets final price; GOCHIO gives recommended price).
 - Free shipping always, no minimum; 14 days to return; "3 años de garantía legal" (always worded as legal guarantee, never as own perk).
 - Only confirmed shop: MT Bikes, Carrer de Sant Joan 79, 08230 Matadepera (Barcelona). Tel. 937 470 474, WhatsApp 681 020 460. L–V 10:00–13:00 y 17:00–20:30, S 10:00–13:30.
 - Forms: Formspree endpoint is real; in development submissions are simulated.
@@ -52,7 +52,7 @@ The definitive website of GOCHIO, a Spanish sports sunglasses brand launching it
 ## Evidence on Hand
 
 - Studio renders of all 8 references (supplier renders with GOCHIO crown), side view, light ground.
-- Lifestyle photos shot by the owner with supplier samples: road cyclist (Marea Full Black), golfer with blue mirror, stacked glasses portraits, hooded snow portraits, car detail shots, box and pouch packshots. Some show lens colours outside the 2027 collection: don't present those as collection items.
+- Lifestyle photos shot by the owner with supplier samples: road cyclist (ZENIT Full Black), golfer with blue mirror, stacked glasses portraits, hooded snow portraits, car detail shots, box and pouch packshots. Some show lens colours outside the 2027 collection: don't present those as collection items.
 - No professional athlete photos yet, no 3D model, no reviews, no press, no testimonials.
 
 ## Product Principles

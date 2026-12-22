@@ -1,21 +1,15 @@
 ---
 // Móvil con la app dentro: entra girando al hacer scroll y va pasando pantallas.
 // Cada pantalla va ligada a un punto de la lista: se puede tocar para verla.
-import { getImage } from 'astro:assets';
 import Icon from './Icon.astro';
-import gafas from '../assets/app/gafas.jpg';
-import hoy from '../assets/app/hoy-mar.jpg';
-import lente from '../assets/app/lente-mar.jpg';
-import plan from '../assets/app/plan.jpg';
+import AppScreen, { type ScreenId } from './AppScreen.astro';
 
-const screens = [
-  { img: gafas, t: 'Tus gafas, registradas.', d: 'Cada par trae un código único. Quien lo activa se lo queda, como la matrícula de sus gafas.', alt: 'Pantalla «Tus gafas» con unas Marea Ocean' },
-  { img: hoy, t: 'Qué lente llevar, ahora.', d: 'Según el sol, las nubes, la hora y el terreno de donde estás.', alt: 'Pantalla «Hoy» junto al mar: lleva tus Marea Ocean' },
-  { img: lente, t: 'Míralo con tu lente.', d: 'Compara el paisaje sin gafas y con cada lente.', alt: 'Pantalla que compara el mar sin gafas y con lente polarizada' },
-  { img: plan, t: 'Planifica la salida.', d: 'Elige día, hora y terreno, y te dice qué gafa llevar.', alt: 'Pantalla «Planificar una salida» que recomienda Air' },
+const screens: { id: ScreenId; t: string; d: string }[] = [
+  { id: 'gafas', t: 'Tus gafas, registradas.', d: 'Cada par trae un código único. Quien lo activa se lo queda, como la matrícula de sus gafas.' },
+  { id: 'hoy', t: 'Qué lente llevar, ahora.', d: 'Según el sol, las nubes, la hora y el terreno de donde estás.' },
+  { id: 'lente', t: 'Míralo con tu lente.', d: 'Compara el paisaje sin gafas y con cada lente.' },
+  { id: 'plan', t: 'Planifica la salida.', d: 'Elige día, hora y terreno, y te dice qué gafa llevar.' },
 ];
-const imgs = await Promise.all(screens.map((s) => getImage({ src: s.img, width: 640, format: 'webp' })));
-const big = await Promise.all(screens.map((s) => getImage({ src: s.img, width: 900, format: 'webp' })));
 ---
 <div class="ap" data-app-phone data-play>
   <ol class="ap-steps" role="tablist" aria-label="Qué hace la app">
@@ -36,7 +30,7 @@ const big = await Promise.all(screens.map((s) => getImage({ src: s.img, width: 9
     <div class="ap-phone">
       <div class="ap-screen">
         {screens.map((s, i) => (
-          <img src={imgs[i].src} srcset={`${imgs[i].src} 640w, ${big[i].src} 900w`} sizes="(min-width: 900px) 300px, 62vw" alt={s.alt} width="640" height="1390" loading="lazy" decoding="async" class:list={['ap-img', { on: i === 0 }]} data-img={i} />
+          <AppScreen screen={s.id} class:list={['ap-img', { on: i === 0 }]} data-img={i} />
         ))}
         <span class="ap-island" aria-hidden="true"></span>
       </div>
@@ -120,7 +114,7 @@ const big = await Promise.all(screens.map((s) => getImage({ src: s.img, width: 9
   .ap-glow { position: absolute; inset: 10% 5%; background: radial-gradient(50% 50% at 50% 55%, rgba(185, 206, 221, .22), transparent 70%); pointer-events: none; }
   .ap-phone { position: relative; width: min(62vw, 300px); aspect-ratio: 900 / 1955; border-radius: 15% / 7%; background: #0e0f11; padding: 3.2%; box-shadow: 0 0 0 1.5px #3a3e44, inset 0 0 0 1px #000, 0 50px 80px -20px rgba(0,0,0,.6), 0 20px 30px -10px rgba(0,0,0,.4); transform-style: preserve-3d; transition: transform 1.6s var(--ease-out), opacity 1s var(--ease-out); }
   .ap-screen { position: relative; width: 100%; height: 100%; border-radius: 12.5% / 5.8%; overflow: hidden; background: #000; isolation: isolate; }
-  .ap-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: translateX(8%) scale(1.02); transition: opacity .7s var(--ease-out), transform .9s var(--ease-out); }
+  .ap-img { position: absolute; inset: 0; margin-block: auto; width: 100%; height: auto; opacity: 0; transform: translateX(8%) scale(1.02); transition: opacity .7s var(--ease-out), transform .9s var(--ease-out); }
   .ap-img.on { opacity: 1; transform: none; z-index: 1; }
   .ap-img.out { opacity: 0; transform: translateX(-6%) scale(.99); }
   .ap-island { position: absolute; top: 1.6%; left: 50%; width: 31%; height: 3.4%; transform: translateX(-50%); background: #000; border-radius: 99px; z-index: 3; }

@@ -10,7 +10,7 @@ interface Order { id: string; date: string; lines: Line[]; state: OrderState; al
 interface Fac { id: string; order: string; date: string; due: string; base: number; paid: boolean; issued: boolean }
 interface Data { orders: Order[]; facs: Fac[]; sold: Record<string, number>; soldMonth: number; seq: { o: number; a: number; f: number } }
 
-const KEY = 'gochio-b2b-demo-v1';
+const KEY = 'gochio-b2b-demo-v2';
 const VAT = 0.21;
 const items: Item[] = JSON.parse(document.getElementById('b2b-items')?.textContent || '[]');
 const byslug = Object.fromEntries(items.map((i) => [i.slug, i]));
@@ -25,9 +25,9 @@ const pad = (n: number) => String(n).padStart(4, '0');
 
 function seed(): Data {
   const L = (slug: string, qty: number): Line => ({ slug, qty, price: tradePrice(slug) });
-  const o1: Order = { id: 'P-0001', date: daysAgo(48), lines: [L('marea-full-black', 4), L('marea-ocean', 3), L('cumbre-ice', 2), L('air-black', 2)], state: 'entregado', alb: 'ALB-0001', fac: 'F-0001' };
-  const o2: Order = { id: 'P-0002', date: daysAgo(19), lines: [L('marea-sunset', 2), L('marea-full-white', 2), L('cumbre-militar', 2)], state: 'entregado', alb: 'ALB-0002', fac: 'F-0002' };
-  const o3: Order = { id: 'P-0003', date: daysAgo(2), lines: [L('marea-full-black', 3), L('air-white', 2)], state: 'enviado', alb: 'ALB-0003', fac: 'F-0003' };
+  const o1: Order = { id: 'P-0001', date: daysAgo(48), lines: [L('gc-003', 4), L('gc-006', 3), L('gc-007', 2), L('gc-001', 2)], state: 'entregado', alb: 'ALB-0001', fac: 'F-0001' };
+  const o2: Order = { id: 'P-0002', date: daysAgo(19), lines: [L('gc-004', 2), L('gc-005', 2), L('gc-008', 2)], state: 'entregado', alb: 'ALB-0002', fac: 'F-0002' };
+  const o3: Order = { id: 'P-0003', date: daysAgo(2), lines: [L('gc-003', 3), L('gc-002', 2)], state: 'enviado', alb: 'ALB-0003', fac: 'F-0003' };
   const base = (o: Order) => o.lines.reduce((n, l) => n + l.qty * l.price, 0);
   return {
     orders: [o3, o2, o1],
@@ -36,7 +36,7 @@ function seed(): Data {
       { id: 'F-0002', order: 'P-0002', date: o2.date, due: daysAgo(-11), base: base(o2), paid: false, issued: true },
       { id: 'F-0001', order: 'P-0001', date: o1.date, due: daysAgo(18), base: base(o1), paid: true, issued: true },
     ],
-    sold: { 'marea-full-black': 3, 'marea-ocean': 2, 'cumbre-ice': 1, 'air-black': 1, 'marea-sunset': 1 },
+    sold: { 'gc-003': 3, 'gc-006': 2, 'gc-007': 1, 'gc-001': 1, 'gc-004': 1 },
     soldMonth: 5,
     seq: { o: 3, a: 3, f: 3 },
   };

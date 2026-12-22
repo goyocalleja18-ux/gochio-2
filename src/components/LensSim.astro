@@ -10,10 +10,10 @@ interface Props { heading?: boolean }
 const { heading = true } = Astro.props;
 
 const sceneDefs = [
-  { id: 'mar', label: 'Mar', img: agua, alt: 'Mar abierto con el horizonte y cielo azul', lens: 'marea' },
-  { id: 'monte', label: 'Montaña', img: monte, alt: 'Sendero por una cresta de montaña con luz de tarde', lens: 'cumbre' },
-  { id: 'carretera', label: 'Carretera', img: carretera, alt: 'Carretera recta hacia montañas nevadas', lens: 'marea' },
-  { id: 'nieve', label: 'Nieve', img: nieve, alt: 'Montañas nevadas bajo un cielo despejado', lens: 'marea' },
+  { id: 'mar', label: 'Mar', img: agua, alt: 'Mar abierto con el horizonte y cielo azul', lens: 'zenit' },
+  { id: 'monte', label: 'Montaña', img: monte, alt: 'Sendero por una cresta de montaña con luz de tarde', lens: 'alba' },
+  { id: 'carretera', label: 'Carretera', img: carretera, alt: 'Carretera recta hacia montañas nevadas', lens: 'zenit' },
+  { id: 'nieve', label: 'Nieve', img: nieve, alt: 'Montañas nevadas bajo un cielo despejado', lens: 'zenit' },
 ];
 const scenes = await Promise.all(
   sceneDefs.map(async (s) => ({ ...s, src: (await getImage({ src: s.img, width: 900, format: 'webp' })).src })),

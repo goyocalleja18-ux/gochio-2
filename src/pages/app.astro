@@ -2,16 +2,13 @@
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
-import hoy from '../assets/app/hoy-mar.jpg';
-import mis from '../assets/app/gafas.jpg';
-import plan from '../assets/app/plan.jpg';
-import lente from '../assets/app/lente-mar.jpg';
+import AppScreen, { type ScreenId } from '../components/AppScreen.astro';
 import box from '../assets/fotos/caja-funda.jpg';
-const feats = [
-  { t: 'Un código, un dueño.', d: 'Cada gafa lleva un código único (GCH-XXXX-XXXX) en una tarjeta con QR dentro de la funda. Quien lo activa se lo queda, como la matrícula de sus gafas. Si las vendes, lo liberas.', img: mis, alt: 'Pantalla «Tus gafas» de la app con unas Marea Ocean' },
-  { t: 'Qué lente llevar, ahora.', d: 'Según el sol, las nubes, la hora y el terreno de donde estás.', img: hoy, alt: 'Pantalla «Hoy» de la app: el sol sobre el mar y la recomendación Marea Ocean' },
-  { t: 'Mira antes de salir.', d: 'Compara cómo se ve el paisaje sin gafas y con cada lente.', img: lente, alt: 'Pantalla de la app que compara el mar sin gafas y con lente polarizada' },
-  { t: 'La salida de mañana, lista.', d: 'Planifica una salida y la app te avisa la víspera con la lente que toca.', img: plan, alt: 'Pantalla «Planificar una salida» de la app' },
+const feats: { id: ScreenId; t: string; d: string }[] = [
+  { id: 'gafas', t: 'Un código, un dueño.', d: 'Cada gafa lleva un código único (GCH-XXXX-XXXX) en una tarjeta con QR dentro de la funda. Quien lo activa se lo queda, como la matrícula de sus gafas. Si las vendes, lo liberas.' },
+  { id: 'hoy', t: 'Qué lente llevar, ahora.', d: 'Según el sol, las nubes, la hora y el terreno de donde estás.' },
+  { id: 'lente', t: 'Mira antes de salir.', d: 'Compara cómo se ve el paisaje sin gafas y con cada lente.' },
+  { id: 'plan', t: 'La salida de mañana, lista.', d: 'Planifica una salida y la app te avisa la víspera con la lente que toca.' },
 ];
 ---
 <Base title="GOCHIO App" description="Tus gafas traen app. Solo para quien lleva unas GOCHIO. Disponible en App Store y Google Play." darkTop>
@@ -20,7 +17,7 @@ const feats = [
     <div class="wrap">
       {feats.map((f, i) => (
         <div class:list={['feat', { flip: i % 2 }]}>
-          <div class="phone" data-reveal="scale"><Image src={f.img} alt={f.alt} widths={[300, 520]} sizes="(min-width: 900px) 300px, 60vw" loading={i === 0 ? 'eager' : 'lazy'} /></div>
+          <div class="phone" data-reveal="scale"><AppScreen screen={f.id} sizes="(min-width: 900px) 300px, 60vw" loading={i === 0 ? 'eager' : 'lazy'} /></div>
           <div class="feat-t">
             <h2 class="display h3 lines"><span><span>{f.t}</span></span></h2>
             <p class="lead" data-reveal style="--i:1">{f.d}</p>
@@ -45,7 +42,6 @@ const feats = [
   .feat { display: grid; gap: 2rem; align-items: center; padding-block: clamp(2rem, 1rem + 4vw, 5rem); border-top: 1px solid var(--line-dusk); }
   @media (min-width: 900px) { .feat { grid-template-columns: 340px 1fr; gap: 6rem; } .feat.flip { grid-template-columns: 1fr 340px; } .feat.flip .phone { order: 2; } }
   .phone { width: min(300px, 70vw); margin-inline: auto; border-radius: 42px; overflow: hidden; border: 8px solid #3a3e45; background: #000; }
-  .phone img { width: 100%; }
   .note { font-size: var(--step--1); margin-top: 1rem; }
   .app-box { border-radius: var(--radius-lg); overflow: hidden; }
   .app-box img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
