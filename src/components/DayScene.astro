@@ -1,0 +1,299 @@
+---
+// «Un día, tres luces»: una sola escena fija mientras bajas. Con un poco de scroll el sol
+// sube por el cielo y cambia la gafa y el texto (AIR → ALBA → ZENIT). La animación se
+// reproduce entera sola; el scroll solo decide en qué luz estás. Sin JavaScript se ven las
+// tres luces una debajo de otra.
+import { Image } from 'astro:assets';
+import { families, products, euro } from '../data/coleccion';
+import { gafas, familyHero } from '../data/imagenes';
+
+// Dónde está el sol en cada luz, sobre un cielo de 100 × 60 (0 = arriba, 50 = horizonte).
+// AIR: bajo, casi en el horizonte. ALBA: a media altura. ZENIT: algo más alto.
+const SKY_H = 50;
+const knots: Record<string, { x: number; h: number }> = {
+  air: { x: 11, h: 0.2 },
+  alba: { x: 46, h: 0.5 },
+  zenit: { x: 70, h: 0.68 },
+};
+const pts = families.map((f) => ({ x: knots[f.id].x, y: SKY_H - knots[f.id].h * 40 }));
+// Camino del sol: sale del horizonte, pasa por los tres puntos y sigue hacia la tarde.
+const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${pts[0].y} S ${pts[1].x - 13} ${pts[1].y + 2}, ${pts[1].x} ${pts[1].y} S ${pts[2].x - 11} ${pts[2].y - 1}, ${pts[2].x} ${pts[2].y} S 94 ${pts[2].y + 6}, 97 ${SKY_H}`;
+---
+<section class="day" id="tres-luces" aria-label="Un día, tres luces" data-day data-n={families.length}>
+  <div class="day-stage" data-stage data-step="0">
+    <!-- Cielo: una capa por luz, se funden entre sí -->
+    <div class="sky" aria-hidden="true">
+      {families.map((f, i) => <div class:list={['sky-l', `sky-${f.id}`, { on: i === 0 }]} data-sky={i}></div>)}
+    </div>
+
+    <div class="wrap day-grid">
+      <div class="day-art" aria-hidden="true">
+        <svg class="day-sky" viewBox="0 0 100 60" preserveAspectRatio="none">
+          <path class="arc" d={path} data-arc />
+        </svg>
+        <div class="sun" data-sun style={`left:${pts[0].x}%;top:${(pts[0].y / 60) * 100}%`}>
+          <span class="sun-glow"></span><span class="sun-rays"></span><span class="sun-core"></span>
+        </div>
+        <!-- Paisaje del horizonte de cada luz (delante del sol, detrás de la gafa) -->
+        <svg class="land" viewBox="0 0 100 60" preserveAspectRatio="none">
+          <g class="land-l land-air on" data-land="0">
+            <path d="M0 50 Q 25 48.6 50 49.6 T 100 49.2 V60 H0Z" fill="#dfe3e7" />
+            <path d="M0 53 Q 30 51.6 60 52.8 T 100 52.4 V60 H0Z" fill="#e8ebee" />
+          </g>
+          <g class="land-l land-alba" data-land="1">
+            <path d="M0 50 L10 41 L17 45 L28 34 L38 43 L46 38 L57 46 L66 37 L76 44 L85 39 L100 47 V60 H0Z" fill="#cfdbe6" />
+            <path d="M0 52 L12 46 L24 49 L36 43 L50 50 L63 45 L78 50 L90 46 L100 49 V60 H0Z" fill="#bccbd8" />
+          </g>
+          <g class="land-l land-zenit" data-land="2">
+            <rect x="0" y="50" width="100" height="10" fill="#9fc1da" />
+            <rect class="glint" x="56" y="50.6" width="28" height=".5" fill="#fff" />
+            <rect class="glint g2" x="62" y="52" width="18" height=".45" fill="#fff" />
+            <rect class="glint g3" x="66" y="53.6" width="12" height=".4" fill="#fff" />
+          </g>
+        </svg>
+        <!-- Nubes: solo con la luz de AIR -->
+        <div class="clouds" data-clouds>
+          <span class="cl c1"></span><span class="cl c2"></span><span class="cl c3"></span><span class="cl c4"></span>
+        </div>
+        <div class="day-glasses">
+          {families.map((f, i) => {
+            const slug = familyHero[f.id];
+            const p = products.find((x) => x.slug === slug)!;
+            return <Image class:list={['dg', { on: i === 0 }]} data-g={i} src={gafas[slug]} alt="" widths={[480, 800, 1100]} sizes="(min-width: 900px) 46vw, 90vw" loading="lazy" data-name={p.name} />;
+          })}
+        </div>
+      </div>
+
+      <div class="day-text">
+        {families.map((f, i) => (
+          <article class:list={['dt', { on: i === 0 }]} data-t={i} aria-labelledby={`h-${f.id}`}>
+            <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">{f.hourLabel}</span></div>
+            <h2 id={`h-${f.id}`} class="display dt-h">{f.problem}</h2>
+            <p class="lead dt-lead">{f.explanation}</p>
+            <div class="dt-answer">
+              <p class="dt-fam"><span class="display">{f.name}</span><span class="meta">{f.lensShort} · {f.category} · {euro(f.price)}</span></p>
+              <a class="link arrow" href={`/${f.id}`}>Ver {f.name}</a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+
+    <ol class="wrap day-steps" aria-label="Las tres luces">
+      {families.map((f, i) => (
+        <li><button type="button" data-go={i} aria-current={i === 0 ? 'step' : undefined}><span class="num">{f.hour}</span> {f.name}</button></li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<script>
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  document.querySelectorAll<HTMLElement>('[data-day]').forEach((root) => {
+    const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+    const arc = root.querySelector<SVGPathElement>('[data-arc]')!;
+    const sun = root.querySelector<HTMLElement>('[data-sun]')!;
+    const n = Number(root.dataset.n);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const parts = (sel: string) => Array.from(root.querySelectorAll<HTMLElement | SVGElement>(sel));
+    const skies = parts('[data-sky]');
+    const lands = parts('[data-land]');
+    const glasses = parts('[data-g]');
+    const texts = parts('[data-t]');
+    const steps = parts('[data-go]');
+    root.classList.add('live');
+
+    // Longitud del camino en la que el sol está en cada luz (buscando el punto más cercano).
+    const total = arc.getTotalLength();
+    const knotLen: number[] = [];
+    const knotsXY: { x: number; y: number }[] = [];
+    // Los puntos del camino por los que pasa el sol están en los comandos del path.
+    const d = arc.getAttribute('d')!;
+    const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    // M x y C a b, c d, P0 S c d, P1 S c d, P2 S ...
+    knotsXY.push({ x: nums[6], y: nums[7] }, { x: nums[10], y: nums[11] }, { x: nums[14], y: nums[15] });
+    for (const k of knotsXY) {
+      let best = 0, bestD = Infinity;
+      for (let l = 0; l <= total; l += total / 600) {
+        const p = arc.getPointAtLength(l);
+        const dd = (p.x - k.x) ** 2 + (p.y - k.y) ** 2;
+        if (dd < bestD) { bestD = dd; best = l; }
+      }
+      knotLen.push(best);
+    }
+
+    let cur = 0;
+    let len = knotLen[0];
+    let raf = 0;
+    const place = (l: number) => {
+      const p = arc.getPointAtLength(l);
+      sun.style.left = `${p.x}%`;
+      sun.style.top = `${(p.y / 60) * 100}%`;
+      // Cuanto más alto, más fuerte: el sol de AIR sale tamizado por las nubes.
+      const h = Math.max(0, Math.min(1, (50 - p.y) / 28));
+      sun.style.setProperty('--power', h.toFixed(3));
+    };
+    place(len);
+
+    const show = (i: number) => {
+      if (i === cur) return;
+      const dir = i > cur ? 1 : -1;
+      const prev = cur;
+      cur = i;
+      stage.dataset.step = String(i);
+      stage.style.setProperty('--dir', String(dir));
+      const set = (list: (HTMLElement | SVGElement)[]) =>
+        list.forEach((el, k) => {
+          el.classList.toggle('on', k === i);
+          el.classList.toggle('off', k === prev);
+        });
+      [skies, lands, glasses, texts].forEach(set);
+      steps.forEach((b, k) => (k === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+      cancelAnimationFrame(raf);
+      const from = len, to = knotLen[i];
+      if (reduce) { len = to; place(len); return; }
+      const t0 = performance.now(), dur = 1300;
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - t0) / dur);
+        len = from + (to - from) * ease(t);
+        place(len);
+        if (t < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+
+    // Cada luz ocupa un tramo corto de scroll: con poco scroll pasas a la siguiente.
+    const step = () => root.offsetHeight > 0 ? (root.offsetHeight - stage.offsetHeight) / Math.max(1, n - 1) : 1;
+    const onScroll = () => {
+      const top = root.getBoundingClientRect().top;
+      const p = -top / step();
+      const i = Math.max(0, Math.min(n - 1, Math.floor(p + 0.5)));
+      show(i);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    onScroll();
+
+    steps.forEach((b, i) =>
+      b.addEventListener('click', () => {
+        const y = window.scrollY + root.getBoundingClientRect().top + step() * i + 2;
+        window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+        show(i);
+      }),
+    );
+  });
+</script>
+
+<style>
+  /* Sin JavaScript: las tres luces, una debajo de otra. */
+  .day { position: relative; }
+  .day-stage { position: relative; overflow: hidden; color: var(--ink); }
+  .day-grid { position: relative; display: grid; gap: 2rem; align-items: center; padding-block: clamp(3rem, 2rem + 4vw, 6rem); }
+  @media (min-width: 900px) { .day-grid { grid-template-columns: 1fr 1.15fr; gap: 4rem; } .day-art { order: 2; } }
+
+  /* Con JavaScript: escena fija. Alto total = una pantalla + un tramo corto por luz. */
+  :global(.js) .day.live { height: calc(100svh + 2 * 62svh); }
+  :global(.js) .day.live .day-stage { position: sticky; top: 4rem; height: calc(100svh - 4rem); display: grid; grid-template-rows: 1fr auto; }
+
+  /* Cielo */
+  .sky { position: absolute; inset: 0; }
+  .sky-l { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s var(--ease-out); }
+  .sky-l.on { opacity: 1; }
+  .sky-air { background: linear-gradient(180deg, #d9dee4 0%, #e5e8ec 48%, #f1ede7 78%, #f4f2ee 100%); }
+  .sky-alba { background: linear-gradient(180deg, #cfe0ee 0%, #e2edf5 50%, #f1f5f8 100%); }
+  .sky-zenit { background: linear-gradient(180deg, #a9cdea 0%, #cfe4f3 50%, #eaf3f9 100%); }
+
+  /* Arte: cielo de 100 × 60 donde se mueve el sol */
+  .day-art { position: relative; aspect-ratio: 100 / 60; width: 100%; }
+  .day-sky, .land { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  /* El paisaje se funde con el cielo por los lados y por abajo: sin bordes rectos. */
+  .land {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent), linear-gradient(180deg, #000 72%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent), linear-gradient(180deg, #000 72%, transparent);
+    mask-composite: intersect;
+  }
+  .arc { fill: none; stroke: rgba(21, 23, 26, .28); stroke-width: .18; stroke-dasharray: .6 .9; vector-effect: non-scaling-stroke; stroke-width: 1.2px; stroke-dasharray: 2px 4px; }
+
+  .sun { --power: 0; position: absolute; width: 12%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
+  .sun > span { position: absolute; border-radius: 50%; }
+  .sun-glow { inset: -170%; background: radial-gradient(circle, rgba(255, 236, 190, calc(.55 + .35 * var(--power))) 0%, rgba(255, 226, 160, calc(.22 + .22 * var(--power))) 26%, rgba(255, 220, 150, 0) 62%); }
+  .sun-rays {
+    inset: -95%; opacity: calc(.18 + .5 * var(--power));
+    background: repeating-conic-gradient(from 0deg, rgba(255, 244, 214, .9) 0deg 2.2deg, rgba(255, 244, 214, 0) 2.2deg 15deg);
+    -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+    animation: sun-spin 80s linear infinite;
+  }
+  .sun-core {
+    inset: 0;
+    background: radial-gradient(circle at 46% 44%, #fffef8 0%, #fff7dc 38%, #ffe7a6 62%, #ffcf6e 80%, rgba(255, 196, 90, 0) 100%);
+    box-shadow: 0 0 calc(10px + 30px * var(--power)) rgba(255, 214, 120, .85), 0 0 calc(40px + 80px * var(--power)) rgba(255, 220, 150, .55);
+  }
+  @keyframes sun-spin { to { transform: rotate(360deg); } }
+
+  .land-l { opacity: 0; transition: opacity 1.2s var(--ease-out); }
+  .land-l.on { opacity: 1; }
+  .glint { animation: glint 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .glint.g2 { animation-delay: .8s; } .glint.g3 { animation-delay: 1.6s; }
+  @keyframes glint { 0%, 100% { opacity: .25; transform: scaleX(.7); } 50% { opacity: .95; transform: scaleX(1); } }
+
+  /* Nubes (AIR): pasan por delante del sol, detrás de la gafa */
+  .clouds { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s var(--ease-out); }
+  [data-step='0'] .clouds { opacity: 1; }
+  .cl { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(250, 251, 252, .95), rgba(246, 247, 249, .7) 55%, rgba(246, 247, 249, 0)); filter: blur(2px); }
+  .c1 { width: 46%; height: 18%; left: 2%; top: 58%; animation: drift 26s ease-in-out infinite alternate; }
+  .c2 { width: 38%; height: 14%; left: 30%; top: 46%; animation: drift 32s ease-in-out infinite alternate-reverse; }
+  .c3 { width: 30%; height: 12%; left: 62%; top: 30%; opacity: .8; animation: drift 38s ease-in-out infinite alternate; }
+  .c4 { width: 54%; height: 16%; left: 40%; top: 66%; opacity: .7; animation: drift 30s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform: translateX(8%); } }
+
+  /* Gafas: delante de todo */
+  .day-glasses { position: absolute; left: 16%; right: 2%; bottom: -2%; display: grid; }
+  .dg { grid-area: 1 / 1; width: 100%; height: auto; }
+  .dt { display: block; }
+  :global(html:not(.js)) .dg:not(.on) { display: none; }
+  :global(html:not(.js)) .dt + .dt { margin-top: 4rem; }
+
+  /* Paso a paso (con JavaScript) */
+  :global(.js) .live .dg { opacity: 0; transform: translate3d(calc(var(--dir, 1) * 14%), 3%, 0) rotate(calc(var(--dir, 1) * -5deg)); transition: transform 1.2s var(--ease-out), opacity .8s var(--ease-out); }
+  :global(.js) .live .dg.on { opacity: 1; transform: none; transition-delay: .25s; }
+  :global(.js) .live .dg.off:not(.on) { opacity: 0; transform: translate3d(calc(var(--dir, 1) * -14%), -2%, 0) rotate(calc(var(--dir, 1) * 4deg)); transition-delay: 0s; }
+
+  :global(.js) .live .day-text { display: grid; }
+  :global(.js) .live .dt { grid-area: 1 / 1; visibility: hidden; }
+  :global(.js) .live .dt.on { visibility: visible; }
+  :global(.js) .live .dt > * { opacity: 0; transform: translateY(1.2rem); transition: opacity .6s var(--ease-out), transform .8s var(--ease-out); }
+  :global(.js) .live .dt.on > * { opacity: 1; transform: none; }
+  :global(.js) .live .dt.on > :nth-child(1) { transition-delay: .2s; }
+  :global(.js) .live .dt.on > :nth-child(2) { transition-delay: .3s; }
+  :global(.js) .live .dt.on > :nth-child(3) { transition-delay: .42s; }
+  :global(.js) .live .dt.on > :nth-child(4) { transition-delay: .54s; }
+  :global(.js) .live .dt.off:not(.on) { visibility: visible; }
+  :global(.js) .live .dt.off:not(.on) > * { opacity: 0; transform: translateY(-.8rem); transition-duration: .35s, .45s; }
+
+  .dt-h { font-size: clamp(2.4rem, 1.4rem + 4.2vw, 5.2rem); margin-top: .9rem; }
+  .dt-lead { margin-top: 1.25rem; max-width: 34rem; }
+  .dt-answer { margin-top: 2rem; padding-top: 1.1rem; border-top: 1px solid currentColor; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: baseline; justify-content: space-between; }
+  .dt-fam { display: grid; gap: .2rem; margin: 0; }
+  .dt-fam .display { font-size: var(--step-3); }
+  .dt-fam .meta { opacity: .8; }
+
+  /* Sin JavaScript: cada luz con su propio bloque */
+  :global(html:not(.js)) .day-steps { display: none; }
+  .day-steps { position: relative; list-style: none; display: flex; gap: .5rem; padding-bottom: 1.5rem; margin: 0 auto; }
+  .day-steps button { font: inherit; font-size: var(--step--1); font-weight: 650; font-stretch: 110%; letter-spacing: .02em; display: inline-flex; gap: .5rem; align-items: center; min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; border: 1px solid rgba(21, 23, 26, .2); background: rgba(255, 255, 255, .45); color: var(--ink); cursor: pointer; transition: background .3s, color .3s, border-color .3s; }
+  .day-steps button[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .day-steps .num { opacity: .7; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sun-rays, .cl, .glint { animation: none; }
+    :global(.js) .live .dg, :global(.js) .live .dt > * { transition-duration: .01s !important; transition-delay: 0s !important; }
+  }
+  @media (max-width: 899px) {
+    :global(.js) .day.live .day-grid { padding-block: 1rem; gap: 1rem; align-content: start; }
+    .dt-h { font-size: clamp(2rem, 1.2rem + 5vw, 3rem); }
+    .dt-lead { font-size: var(--step-0); }
+    .day-steps { gap: .35rem; }
+    .day-steps button { padding-inline: .7rem; gap: .35rem; }
+  }
+</style>

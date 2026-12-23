@@ -7,6 +7,7 @@ import LensSim from '../components/LensSim.astro';
 import Turntable from '../components/Turntable.astro';
 import Chooser from '../components/Chooser.astro';
 import AppPhone from '../components/AppPhone.astro';
+import DayScene from '../components/DayScene.astro';
 import { families, products, activities, shops, promise, euro, familyById, productsOf, productByCode } from '../data/coleccion';
 import { gafas, familyHero, midStage } from '../data/imagenes';
 import heroGlasses from '../assets/gafas/gc-007.png';
@@ -19,17 +20,6 @@ const hours = [6, 9, 12, 15, 18, 21];
 const pos = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return ((h + m / 60 - 6) / 15) * 100;
-};
-const scenes = {
-  air: { ground: 'dawn' },
-  alba: { ground: 'white' },
-  zenit: { ground: 'ice' },
-} as const;
-// Posición del sol sobre el arco del día (amanece 06:30, se pone 21:00)
-const sun = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  const a = Math.PI * (1 - (h + m / 60 - 6.5) / 14.5);
-  return { x: 50 + 48 * Math.cos(a), y: 54 - 48 * Math.sin(a) };
 };
 ---
 <Base title="GOCHIO">
@@ -74,38 +64,8 @@ const sun = (hhmm: string) => {
     </div>
   </section>
 
-  <!-- 2 · Un día, tres luces, tres problemas -->
-  <div id="tres-luces">
-    {families.map((f, i) => {
-      const s = scenes[f.id];
-      const hero = familyHero[f.id];
-      return (
-        <section class:list={['hour', `hour-${s.ground}`, { dusk: s.ground === 'dusk' }]} aria-labelledby={`h-${f.id}`}>
-          <div class="wrap hour-grid">
-            <div class="hour-text">
-              <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">{f.hourLabel}</span></div>
-              <h2 id={`h-${f.id}`} class="display h2 lines"><span><span>{f.problem}</span></span></h2>
-              <p class="lead hour-lead" data-reveal style="--i:1">{f.explanation}</p>
-              <div class="hour-answer" data-reveal style="--i:2">
-                <p class="hour-fam"><span class="display">{f.name}</span><span class="meta">{f.lensShort} · {f.category} · {euro(f.price)}</span></p>
-                <a class="link arrow" href={`/${f.id}`}>Ver {f.name}</a>
-              </div>
-            </div>
-            <div class="hour-art" data-play>
-              <svg class="sun" viewBox="0 0 100 56" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-                <path class="arc" d="M2 54 A48 48 0 0 1 98 54" pathLength="1" />
-                <line x1="0" y1="54" x2="100" y2="54" class="horizon" />
-                <circle class="sun-dot" r="3.2" cx={sun(f.hour).x.toFixed(2)} cy={sun(f.hour).y.toFixed(2)} />
-              </svg>
-              <div class="hour-glasses">
-                <Image src={gafas[hero]} alt={`${products.find((p) => p.slug === hero)?.name} de perfil`} widths={[480, 800, 1100]} sizes="(min-width: 900px) 45vw, 90vw" loading="lazy" />
-              </div>
-            </div>
-          </div>
-        </section>
-      );
-    })}
-  </div>
+  <!-- 2 · Un día, tres luces: una escena, el sol sube al bajar -->
+  <DayScene />
 
   <!-- 3 · Ver la diferencia -->
   <LensSim />
@@ -298,34 +258,6 @@ const sun = (hhmm: string) => {
     .ruler-marks li { position: static; transform: none; }
     .ruler-marks a { padding-top: 0; padding-left: 1.1rem; }
     .ruler-marks .dot { top: .2rem; width: .65rem; height: .65rem; }
-  }
-
-  /* 2 · Las tres horas */
-  .hour { padding-block: clamp(5rem, 3rem + 8vw, 10rem); overflow: hidden; }
-  .hour-dawn { background: linear-gradient(180deg, #e4e9ee 0%, #eef1f3 55%, #f6f4f1 100%); }
-  .hour-white { background: var(--white); }
-  .hour-ice { background: #cfdeea; }
-  .hour-grid { display: grid; gap: 2.5rem; align-items: center; }
-  @media (min-width: 900px) { .hour-grid { grid-template-columns: 1fr 1.1fr; } }
-  .hour h2 { font-size: clamp(2.5rem, 1.5rem + 4.6vw, 5.6rem); }
-  .hour-lead { margin-top: 1.5rem; }
-  .hour-answer { margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid currentColor; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: baseline; justify-content: space-between; }
-  .hour-fam { display: grid; gap: .2rem; margin: 0; }
-  .hour-fam .display { font-size: var(--step-3); }
-  .hour-fam .meta { opacity: .8; }
-  .hour-art { position: relative; }
-  .sun { width: 100%; overflow: visible; }
-  .arc { fill: none; stroke: currentColor; stroke-width: .25; stroke-dasharray: .006 .012; opacity: .55; }
-  .horizon { stroke: currentColor; stroke-width: .25; opacity: .5; }
-  .sun-dot { fill: currentColor; }
-  .hour-ice .sun-dot { fill: #f2f5f8; stroke: var(--ink); stroke-width: .3; }
-  .hour-glasses { margin-top: -18%; position: relative; }
-  .hour-glasses img { width: 100%; }
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.js) .hour-art .sun-dot { transition: transform 2s var(--ease-out), opacity 1s; transform: translate(-30px, 22px); opacity: 0; transform-box: view-box; }
-    :global(.js) .hour-art.in .sun-dot { transform: none; opacity: 1; }
-    :global(.js) .hour-art .hour-glasses { transition: transform 1.6s var(--ease-out) .25s, opacity 1.2s var(--ease-out) .25s; transform: translate3d(8%, 4%, 0) rotate(-4deg); opacity: 0; }
-    :global(.js) .hour-art.in .hour-glasses { transform: none; opacity: 1; }
   }
 
   /* 5 · Colección */

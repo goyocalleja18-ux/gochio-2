@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets';
-import { products, productByCode } from '../data/coleccion';
+import { families, productsOf, productByCode } from '../data/coleccion';
 import Icon from './Icon.astro';
 import poster from '../assets/gafas/gc-007.png';
 
@@ -30,12 +30,19 @@ const firstName = productByCode(first).name;
   </div>
   <div class="wrap tt-foot">
     <p class="tt-name" aria-live="polite"><span class="title" data-tt-name>{firstName}</span></p>
-    <ul class="tt-swatches" aria-label="Cambiar de color">
-      {products.map((p) => (
-        <li>
-          <button type="button" class="sw" data-look={p.slug} data-name={p.name} aria-pressed={p.slug === first ? 'true' : 'false'} style={`--f:${p.swatchFrame};--l:${p.swatchLens}`}>
-            <span class="sr-only">{p.name}</span>
-          </button>
+    <ul class="tt-groups" aria-label="Cambiar de color">
+      {families.map((f) => (
+        <li class="tt-group">
+          <span class="tt-fam" id={`tt-${f.id}`}>{f.name}</span>
+          <ul class="tt-swatches" aria-labelledby={`tt-${f.id}`}>
+            {productsOf(f.id).map((p) => (
+              <li>
+                <button type="button" class="sw" data-look={p.slug} data-name={p.name} aria-pressed={p.slug === first ? 'true' : 'false'} style={`--f:${p.swatchFrame};--l:${p.swatchLens}`}>
+                  <span class="sr-only">{p.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </li>
       ))}
     </ul>
@@ -108,6 +115,10 @@ const firstName = productByCode(first).name;
   .tt.ready .tt-poster { opacity: 0; }
   .tt-foot { display: grid; gap: 1.25rem; justify-items: center; text-align: center; }
   .tt-name { margin: 0; min-height: 1.4em; }
+  .tt-groups { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; row-gap: 1rem; }
+  .tt-group { display: grid; justify-items: center; gap: .55rem; padding-inline: clamp(.9rem, .5rem + 1.5vw, 1.75rem); }
+  .tt-group + .tt-group { border-left: 1px solid rgba(21, 23, 26, .22); }
+  .tt-fam { font-size: .72rem; font-weight: 700; font-stretch: 118%; letter-spacing: .08em; color: var(--ink-2); }
   .tt-swatches { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
   .sw {
     width: 2.75rem; height: 2.75rem; border-radius: 50%; cursor: pointer; padding: 0;
