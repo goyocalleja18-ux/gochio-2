@@ -1,13 +1,13 @@
 ---
 import { getImage } from 'astro:assets';
-import { families } from '../data/coleccion';
+import { families, type FamilyId } from '../data/coleccion';
 import agua from '../assets/paisajes/agua.jpg';
 import monte from '../assets/paisajes/monte.jpg';
 import carretera from '../assets/paisajes/carretera.jpg';
 import nieve from '../assets/paisajes/nieve.jpg';
 
-interface Props { heading?: boolean }
-const { heading = true } = Astro.props;
+interface Props { heading?: boolean; lens?: FamilyId }
+const { heading = true, lens } = Astro.props;
 
 const sceneDefs = [
   { id: 'mar', label: 'Mar', img: agua, alt: 'Mar abierto con el horizonte y cielo azul', lens: 'zenit' },
@@ -18,8 +18,8 @@ const sceneDefs = [
 const scenes = await Promise.all(
   sceneDefs.map(async (s) => ({ ...s, src: (await getImage({ src: s.img, width: 900, format: 'webp' })).src })),
 );
-const first = scenes[0];
-const start = families.find((f) => f.id === first.lens)!;
+const first = scenes.find((s) => s.lens === lens) ?? (lens === 'air' ? scenes[1] : scenes[0]);
+const start = families.find((f) => f.id === (lens ?? first.lens))!;
 ---
 <section class="ls section" aria-labelledby="ls-h" data-lens-sim data-play data-active={start.id} style={`--lens-filter:${start.filter}`}>
   <div class="wrap ls-grid">
@@ -36,7 +36,7 @@ const start = families.find((f) => f.id === first.lens)!;
         <p class="label" id="ls-scene-l">Paisaje</p>
         <div class="seg" role="group" aria-labelledby="ls-scene-l">
           {scenes.map((s, i) => (
-            <button type="button" data-scene={s.id} data-src={s.src} data-alt={s.alt} aria-pressed={i === 0 ? 'true' : 'false'}>{s.label}</button>
+            <button type="button" data-scene={s.id} data-src={s.src} data-alt={s.alt} aria-pressed={s.id === first.id ? 'true' : 'false'}>{s.label}</button>
           ))}
         </div>
         <p class="label" id="ls-lens-l">Lente</p>

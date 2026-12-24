@@ -3,7 +3,6 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import Waitlist from '../components/Waitlist.astro';
-import LensSim from '../components/LensSim.astro';
 import Turntable from '../components/Turntable.astro';
 import Chooser from '../components/Chooser.astro';
 import AppPhone from '../components/AppPhone.astro';
@@ -32,7 +31,8 @@ const pos = (hhmm: string) => {
         <span><span style="--i:2">luz.</span></span>
       </h1>
       <div class="hero-glasses" data-reveal="right" style="--i:3">
-        <Image src={heroGlasses} alt={`Gafas GOCHIO ${productByCode('gc-007').name}: montura azul marino y lente azul hielo con espejo`} widths={[520, 900, 1400]} sizes="(min-width: 900px) 58vw, 100vw" loading="eager" fetchpriority="high" />
+        <Image src={heroGlasses} alt={`Gafas GOCHIO ${productByCode('gc-007').name}: montura azul marino y lente azul hielo con espejo`} widths={[640, 960, 1300, 1892]} sizes="(min-width: 900px) 58vw, 92vw" quality={92} loading="eager" fetchpriority="high" />
+        <span class="hero-shadow" aria-hidden="true"></span>
       </div>
       <div class="hero-side" data-reveal style="--i:4">
         <p class="lead">Gafas deportivas diseñadas en España. Tres lentes, cada una para lo suyo: elige por la luz en la que sales, no por el color.</p>
@@ -66,9 +66,6 @@ const pos = (hhmm: string) => {
 
   <!-- 2 · Un día, tres luces: una escena, el sol sube al bajar -->
   <DayScene />
-
-  <!-- 3 · Ver la diferencia -->
-  <LensSim />
 
   <!-- 4 · La gafa, una vuelta -->
   <Turntable />
@@ -227,13 +224,21 @@ const pos = (hhmm: string) => {
   .hero { padding-top: clamp(1.5rem, 1rem + 3vw, 4rem); padding-bottom: clamp(3rem, 2rem + 4vw, 5.5rem); overflow: hidden; }
   .hero-grid { display: grid; grid-template-columns: 1fr; position: relative; }
   .hero-h { font-size: clamp(3.1rem, 1.2rem + 9.2vw, 10.4rem); line-height: .86; letter-spacing: -0.02em; position: relative; z-index: 1; }
-  .hero-glasses { margin: 1.25rem -14% 0 4%; position: relative; z-index: 2; pointer-events: none; }
-  .hero-glasses img { width: 100%; }
+  .hero-glasses { margin: 1.75rem 0 .5rem; position: relative; z-index: 2; pointer-events: none; }
+  .hero-glasses img { position: relative; width: 100%; height: auto; z-index: 1; }
+  /* Montaje: la gafa flota sobre su sombra. La gafa no se toca. */
+  .hero-shadow { position: absolute; left: 14%; right: 18%; bottom: -5%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(21, 23, 26, .22), rgba(21, 23, 26, 0)); filter: blur(4px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-glasses img { animation: hero-float 7s ease-in-out 1.8s infinite; }
+    .hero-shadow { animation: hero-shadow 7s ease-in-out 1.8s infinite; }
+    @keyframes hero-float { 50% { transform: translateY(-2.5%); } }
+    @keyframes hero-shadow { 50% { transform: scaleX(.9); opacity: .7; } }
+  }
   .hero-side { display: grid; gap: 1.4rem; margin-top: 1rem; position: relative; z-index: 3; }
   @media (min-width: 900px) {
     .hero-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }
     .hero-h { grid-column: 1 / -1; grid-row: 1; }
-    .hero-glasses { grid-column: 2 / -1; grid-row: 1 / span 2; margin: 34% -9% 0 -6%; align-self: start; }
+    .hero-glasses { grid-column: 2 / -1; grid-row: 1 / span 2; margin: 34% -4% 0 -6%; align-self: start; }
     .hero-side { grid-column: 1; grid-row: 2; margin-top: 2.5rem; max-width: 30rem; }
   }
 
