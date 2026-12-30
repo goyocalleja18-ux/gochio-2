@@ -7,7 +7,7 @@ npm install
 npm run dev            # solo páginas, en http://localhost:4321
 npm run tienda         # páginas + servidor en local (claves en .dev.vars, que no se sube)
 npm run pruebas        # construye y prueba la tienda entera con Stripe y Resend simulados
-npm run build:preview  # copia de vista previa sin servidor, en preview/
+npm run build:preview  # vista previa completa, sin cuentas ni internet, en preview/
 npm run publicar       # publica en Cloudflare (pedir permiso antes)
 ```
 
@@ -18,6 +18,7 @@ npm run publicar       # publica en Cloudflare (pedir permiso antes)
 - `worker/pedidos.ts`: cesta → reserva de stock (31 min) → Stripe Checkout → aviso de Stripe → pedido pagado y emails.
 - `worker/formularios.ts`: contacto, distribuidores, empresas, novedades y desistimiento con acuse.
 - `worker/gestion.ts` y `/gestion`: pedidos, stock, mensajes, abrir y cerrar la venta.
+- `worker/tiendas.ts`: tiendas en depósito (fichas, albaranes, recuentos, precios, qué facturar) dentro de `/gestion`, y `/profesionales`, donde cada tienda entra con su email y un código. No emite facturas: calcula la cuenta y guarda el número, el vencimiento y si está cobrada.
 - La base de datos se crea sola. Una tarea cada 10 minutos suelta reservas olvidadas y reintenta emails.
 
 ## Ajustes en Cloudflare (Settings → Variables and Secrets)
@@ -31,4 +32,4 @@ Los medios de pago se activan en Stripe; `mediosDePago` en `legal.ts` tiene que 
 
 ## Vista previa
 
-Las tiendas de ejemplo y el portal `/profesionales` (datos inventados) solo existen en `build:preview`.
+`build:preview` ejecuta el mismo servidor (`worker/`) dentro del navegador (`src/previa/`), con base de datos en memoria, pago y emails simulados y datos de ejemplo. Nada de `src/previa/` ni las tiendas de ejemplo entra en `npm run build`.

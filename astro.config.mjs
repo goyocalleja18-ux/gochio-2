@@ -9,15 +9,16 @@ export default defineConfig({
   trailingSlash: 'ignore',
   build: { format: 'directory', inlineStylesheets: 'auto', assets: 'assets' },
   compressHTML: true,
+  // La vista previa se abre desde una carpeta: sin precargas con ruta absoluta.
+  vite: previa ? { build: { modulePreload: false } } : {},
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   integrations: [
     {
       name: 'separar-vista-previa',
       hooks: {
         'astro:build:done': ({ dir }) => {
-          // El portal de tiendas es una maqueta con datos inventados: nunca sale en la web publicada.
-          // La gestión necesita servidor: no pinta nada en la vista previa.
-          for (const p of previa ? ['gestion', 'pedido', '_headers', '_redirects'] : ['profesionales']) rmSync(new URL(p, dir), { recursive: true, force: true });
+          // El pago simulado solo existe en la vista previa.
+          for (const p of previa ? ['_headers'] : ['pago-simulado']) rmSync(new URL(p, dir), { recursive: true, force: true });
         },
       },
     },

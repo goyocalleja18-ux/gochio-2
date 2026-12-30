@@ -1,5 +1,6 @@
 import type { Env } from './entorno';
 import { Aviso, ahora, sha } from './entorno';
+import { ESQUEMA_TIENDAS } from './tiendas';
 
 // La base de datos se prepara sola la primera vez: no hay que ejecutar nada a mano.
 const ESQUEMA = [
@@ -20,7 +21,7 @@ const ESQUEMA = [
 ];
 let lista: Promise<unknown> | null = null;
 export function preparar(env: Env) {
-  lista ??= env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s))).catch((e) => {
+  lista ??= env.DB.batch([...ESQUEMA, ...ESQUEMA_TIENDAS].map((s) => env.DB.prepare(s))).catch((e) => {
     lista = null;
     throw e;
   });

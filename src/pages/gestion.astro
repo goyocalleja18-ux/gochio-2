@@ -1,6 +1,9 @@
 ---
 // Página privada para llevar la tienda. Sin la contraseña el servidor no entrega ningún dato.
 import '../styles/global.css';
+import '../styles/panel.css';
+import BarraPrevia from '../components/BarraPrevia.astro';
+const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
 ---
 <!doctype html>
 <html lang="es">
@@ -12,122 +15,27 @@ import '../styles/global.css';
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <main class="wrap g">
-      <form class="g-login" data-login hidden>
-        <h1 class="title">Gestión de la tienda</h1>
+    {previa && <BarraPrevia aqui="gestion" />}
+    <main class="p">
+      <form class="p-login" data-login hidden>
+        <h1 class="title">Gestión de GOCHIO</h1>
         <div class="field"><label for="g-c">Contraseña</label><input class="input" id="g-c" type="password" autocomplete="current-password" required /></div>
         <button class="btn" type="submit">Entrar</button>
         <p class="form-msg" role="alert" data-login-msg></p>
       </form>
-
       <div data-panel hidden>
-        <header class="g-head"><h1 class="title">Gestión de la tienda</h1><button class="btn btn-ghost" type="button" data-salir>Salir</button></header>
-        <p class="form-msg" role="status" data-msg></p>
-
-        <section aria-labelledby="g-t"><h2 id="g-t" class="title" data-tienda-t></h2><p data-tienda-p></p><ul data-falta></ul><button class="btn" type="button" data-tienda-b></button><p class="muted" data-correo></p></section>
-        <section aria-labelledby="g-p"><h2 id="g-p" class="title">Pedidos</h2><p class="muted">Para devolver el dinero, abre el pago en Stripe y pulsa «Reembolsar». Después suma tú las gafas al stock cuando te lleguen.</p><div data-pedidos></div><a class="link" href="/api/gestion/pedidos.csv">Descargar pedidos para la gestoría (Excel)</a></section>
-        <section aria-labelledby="g-s"><h2 id="g-s" class="title">Stock online</h2><p class="muted">Las gafas que quieres vender en la web. Se descuentan solas con cada compra.</p><div data-stock></div></section>
-        <section aria-labelledby="g-d"><h2 id="g-d" class="title">Desistimientos</h2><div data-desistimientos></div></section>
-        <section aria-labelledby="g-m"><h2 id="g-m" class="title">Mensajes</h2><div data-mensajes></div></section>
-        <section aria-labelledby="g-n"><h2 id="g-n" class="title">Lista de novedades: <span class="num" data-nov></span></h2><a class="link" href="/api/gestion/novedades.csv">Descargar la lista (Excel)</a></section>
+        <header class="p-head">
+          <h1 class="title">Gestión de GOCHIO</h1>
+          {previa && <button class="p-volver" type="button" data-reiniciar>Volver a los datos de ejemplo</button>}
+          <button class="btn btn-ghost" type="button" data-salir hidden={previa}>Salir</button>
+        </header>
+        <nav class="p-nav" aria-label="Secciones" data-nav></nav>
+        <p class="form-msg p-msg" role="status" data-msg></p>
+        <div data-vista></div>
       </div>
     </main>
   </body>
 </html>
 <script>
-  import { enviar } from '../scripts/api';
-  // Todo lo que escriben los clientes se pinta con textContent: nunca como HTML.
-  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  type D = Record<string, any>;
-  const el = (t: string, txt = '', cls = '', ...h: (Node | string)[]) => { const e = document.createElement(t); if (txt) e.textContent = txt; if (cls) e.className = cls; e.append(...h); return e; };
-  const eur = (c: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(c / 100);
-  const cuando = (s: number) => new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s * 1000));
-  const msg = (t: string, mal = false) => { const m = $('[data-msg]'); m.textContent = t; m.dataset.state = mal ? 'error' : 'ok'; if (mal) m.scrollIntoView({ block: 'center' }); };
-  const boton = (t: string, f: () => void, cls = 'btn btn-ghost') => { const b = el('button', t, cls) as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', f); return b; };
-
-  const entrar = (si: boolean) => { $('[data-login]').hidden = si; $('[data-panel]').hidden = !si; };
-  async function hacer(ruta: string, datos: D, bien: string) {
-    const r = await enviar(`gestion/${ruta}`, datos);
-    if (r.ok) { pintar(r.data); msg(bien); }
-    else if (r.status === 401) entrar(false);
-    else { msg(r.data.error, true); if (r.status === 409) cargar(); }
-  }
-  async function cargar() {
-    const r = await fetch('/api/gestion/datos').catch(() => null);
-    if (r?.ok) { pintar(await r.json()); entrar(true); } else entrar(false);
-  }
-  const ESTADO: Record<string, string> = { pagado: 'Por enviar', enviado: 'Enviado', devuelto: 'Devuelto' };
-
-  function pintar(d: D) {
-    $('[data-tienda-t]').textContent = d.abierta ? (d.prueba ? 'Venta abierta en pruebas' : 'Venta abierta') : 'Venta cerrada';
-    $('[data-tienda-p]').textContent = d.abierta ? (d.prueba ? 'Puedes comprar con tarjetas de prueba. No se cobra nada.' : 'La gente puede comprar y pagar de verdad.') : 'La web se ve, pero en vez de comprar sale «Avísame».';
-    $('[data-falta]').replaceChildren(...d.falta.map((f: string) => el('li', `Falta: ${f}`)));
-    const b = $<HTMLButtonElement>('[data-tienda-b]');
-    b.textContent = d.abierta ? 'Cerrar la venta' : 'Abrir la venta';
-    b.disabled = !d.abierta && d.falta.length > 0;
-    b.onclick = () => hacer('tienda', { abrir: !d.abierta }, d.abierta ? 'Venta cerrada.' : 'Venta abierta.');
-    $('[data-correo]').textContent = !d.correo ? 'Los emails no están conectados todavía. Los mensajes se guardan aquí igualmente.' : d.correosPendientes ? `${d.correosPendientes} emails sin salir. Se reintenta cada 10 minutos.` : 'Emails al día.';
-
-    $('[data-pedidos]').replaceChildren(...(d.pedidos.length ? d.pedidos.map((p: D) => {
-      const c = el('article', '', 'g-card');
-      c.append(el('p', `${p.id} · ${eur(p.total)} · ${ESTADO[p.estado] ?? p.estado}${p.prueba ? ' · PRUEBA' : ''}${p.devuelto && p.estado !== 'devuelto' ? ` · devueltos ${eur(p.devuelto)}` : ''}`, 'g-t'));
-      c.append(el('p', p.lineas.map((l: D) => `${l.qty} × ${l.nombre} (${l.code})`).join(', ')));
-      c.append(el('p', `${p.nombre}, ${p.direccion}, ${p.cp} ${p.ciudad} · ${p.telefono} · ${p.email}`, 'muted'));
-      c.append(el('p', `Pagado: ${cuando(p.pagado)}${p.enviado ? ` · Enviado: ${cuando(p.enviado)}${p.seguimiento ? ` (${p.seguimiento})` : ''}` : ''}`, 'muted'));
-      const fila = el('div', '', 'g-fila');
-      if (p.estado === 'pagado') {
-        const i = el('input', '', 'input') as HTMLInputElement;
-        i.placeholder = 'Enlace o número de seguimiento';
-        i.setAttribute('aria-label', `Seguimiento de ${p.id}`);
-        fila.append(i, boton('Marcar enviado y avisar', () => hacer('enviado', { id: p.id, seguimiento: i.value }, `${p.id} marcado como enviado.`), 'btn'));
-      }
-      if (/^pi_\w+$/.test(p.pago ?? '')) { const a = el('a', 'Ver el pago en Stripe', 'link') as HTMLAnchorElement; a.href = `https://dashboard.stripe.com/${p.prueba ? 'test/' : ''}payments/${p.pago}`; a.target = '_blank'; a.rel = 'noopener'; fila.append(a); }
-      c.append(fila);
-      return c;
-    }) : [el('p', 'Todavía no hay pedidos.')]));
-
-    $('[data-stock]').replaceChildren(...d.stock.map((s: D) => {
-      const i = el('input', '', 'input num') as HTMLInputElement;
-      Object.assign(i, { type: 'number', min: '0', step: '1', value: String(s.unidades), id: `st-${s.code}` });
-      const l = el('label', `${s.nombre} (${s.code})`) as HTMLLabelElement;
-      l.htmlFor = i.id;
-      return el('div', '', 'g-stock', l, i, boton('Guardar', () => hacer('stock', { code: s.code, unidades: i.valueAsNumber, antes: s.unidades }, `Stock de ${s.nombre} guardado.`)));
-    }));
-
-    const lista = (tabla: string, filas: D[], cuerpo: (x: D) => (Node | string)[], vacio: string) =>
-      $(`[data-${tabla}]`).replaceChildren(...(filas.length ? filas.map((x) => el('article', '', `g-card${x.hecho ? ' g-hecho' : ''}`, ...cuerpo(x), boton(x.hecho ? 'Volver a abrir' : 'Marcar como hecho', () => hacer('hecho', { tabla, id: x.id }, 'Guardado.')))) : [el('p', vacio)]));
-    lista('desistimientos', d.desistimientos, (x) => [el('p', `Pedido ${x.pedido} · ${x.nombre}`, 'g-t'), el('p', `${x.email} · ${cuando(x.creado)} · ${x.id}`, 'muted'), el('p', x.coincide ? 'Pedido y email coinciden.' : 'OJO: no coincide con ningún pedido pagado. Compruébalo.')], 'Ninguno.');
-    lista('mensajes', d.mensajes, (x) => [el('p', `${x.tipo} · ${x.email}`, 'g-t'), el('p', cuando(x.creado), 'muted'), el('p', Object.entries(JSON.parse(x.datos)).map(([k, v]) => `${k}: ${v}`).join('\n'), 'g-pre')], 'Ninguno.');
-    $('[data-nov]').textContent = `${d.novedades}`;
-  }
-
-  $('[data-login]').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const i = $<HTMLInputElement>('#g-c');
-    const r = await enviar('gestion/entrar', { clave: i.value });
-    i.value = '';
-    const m = $('[data-login-msg]');
-    m.textContent = r.ok ? '' : r.data.error;
-    m.dataset.state = 'error';
-    if (r.ok) cargar();
-  });
-  $('[data-salir]').addEventListener('click', async () => { await enviar('gestion/salir', {}); $('[data-pedidos]').replaceChildren(); entrar(false); });
-  cargar();
+  import '../scripts/gestion';
 </script>
-<style is:global>
-  .g { padding-block: 2rem 5rem; max-width: 60rem; }
-  .g [hidden] { display: none !important; }
-  .g section { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-  .g section > .title { margin-bottom: .75rem; }
-  .g-login { max-width: 24rem; margin: 15vh auto 0; display: grid; gap: 1rem; }
-  .g-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-  .g-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1rem 1.2rem; margin-bottom: .75rem; overflow-wrap: anywhere; }
-  .g-card p { margin: 0 0 .4rem; }
-  .g-t { font-weight: 700; }
-  .g-pre { white-space: pre-line; }
-  .g-hecho { opacity: .6; }
-  .g-fila { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: .75rem; }
-  .g-fila .input { flex: 1 1 14rem; width: auto; }
-  .g-stock { display: grid; grid-template-columns: 1fr 6rem auto; gap: .75rem; align-items: center; padding-block: .5rem; border-top: 1px solid var(--line); }
-</style>

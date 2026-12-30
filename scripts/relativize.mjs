@@ -59,9 +59,11 @@ for (const f of files) {
   s = s.replace(/srcset="([^"]+)"/g, (_, list) => `srcset="${list.replace(/(^|,\s*)(\/[^\s,]+)/g, (m, pre, u) => pre + toRel(f, u))}"`);
   s = s.replace(/"(thumb|url)":"(\/[^"]*)"/g, (_, k, u) => `"${k}":"${toRel(f, u)}"`);
   s = s.replace(/url\((['"]?)(\/[^)'"]+)\1\)/g, (_, q, u) => `url(${q}${toRel(f, u)}${q})`);
+  // Cada página sabe a cuántas carpetas está de la portada (ver `ir` en src/scripts/api.ts).
+  if (f.endsWith('.html')) s = s.replace('<html ', `<html data-raiz="${'../'.repeat(relative(OUT, f).split(sep).length - 1) || './'}" `);
   writeFileSync(f, s);
 }
 // Descripción para la vista previa privada en claude.ai
 const home = join(OUT, 'index.html');
-writeFileSync(home, readFileSync(home, 'utf8').replace('</title>', '</title><meta name="claude:search" content="Web de GOCHIO, marca española de gafas de sol deportivas: una lente para cada luz. Home con gafas en 3D que giran, simulador de lentes sobre paisajes, colección AIR, ALBA y ZENIT con cesta, mapa 3D de tiendas, app y portal para tiendas. Diseño claro y limpio con tipografía ancha.">'));
+writeFileSync(home, readFileSync(home, 'utf8').replace('</title>', '</title><meta name="claude:search" content="Web de GOCHIO, marca española de gafas de sol deportivas: una lente para cada luz. Home con gafas en 3D que giran, simulador de lentes sobre paisajes, colección AIR, ALBA y ZENIT con cesta, mapa 3D de tiendas, app con compra simulada, página de gestión de la marca y zona de tiendas en depósito, con datos de ejemplo. Diseño claro y limpio con tipografía ancha.">'));
 console.log(`preview/: ${files.length} archivos con rutas relativas`);

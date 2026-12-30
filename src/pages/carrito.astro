@@ -59,7 +59,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
 
 <script>
   import { read, renderLines, total, eur, item } from '../scripts/cart';
-  import { PREVIA, enviar, estadoTienda } from '../scripts/api';
+  import { enviar, estadoTienda, ir, parametros } from '../scripts/api';
   const list = document.querySelector<HTMLElement>('[data-co-lines]')!;
   const empty = document.querySelector<HTMLElement>('[data-co-empty]')!;
   const form = document.querySelector<HTMLFormElement>('[data-co-form]')!;
@@ -82,10 +82,9 @@ import { mediosDePago, venta, dato } from '../data/legal';
   const pagar = form.querySelector<HTMLButtonElement>('.co-pay')!;
   const avisar = (t: string) => { aviso.textContent = t; aviso.hidden = !t; };
   const fallo = (t: string) => { msg.dataset.state = 'error'; msg.textContent = t; };
-  let abierta = PREVIA;
+  let abierta = false;
   let stock: Record<string, number> = {};
   const revisar = () => {
-    if (PREVIA) return;
     const faltan = read().filter((l) => (stock[l.slug] ?? 0) < l.qty);
     pagar.disabled = !abierta || faltan.length > 0;
     if (!abierta) return;
@@ -94,7 +93,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
   let prueba = false;
   window.addEventListener('cart:change', () => { paint(); revisar(); });
   paint();
-  if (new URLSearchParams(location.search).get('pago') === 'cancelado') {
+  if (parametros().get('pago') === 'cancelado') {
     msg.textContent = 'No has terminado el pago y no se te ha cobrado nada. Tu cesta sigue aquí.';
   }
   // Los datos de envío se recuerdan mientras la pestaña esté abierta, por si vuelve del pago.
@@ -111,7 +110,8 @@ import { mediosDePago, venta, dato } from '../data/legal';
     if (!abierta) avisar('La venta online todavía no está abierta. Guardamos tu cesta en este navegador.');
     revisar();
   });
-  if (!PREVIA) { pagar.disabled = true; cargar(); }
+  pagar.disabled = true;
+  cargar();
 
   let enviando = false;
   form.addEventListener('input', (e) => {
@@ -132,11 +132,6 @@ import { mediosDePago, venta, dato } from '../data/legal';
       (bad as HTMLInputElement).focus();
       return;
     }
-    if (PREVIA) {
-      msg.dataset.state = 'ok';
-      msg.textContent = 'Vista previa: en la web publicada aquí se abre el pago seguro. No se ha cobrado ni enviado nada.';
-      return;
-    }
     const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
     let anterior: string | null = null;
     try { sessionStorage.setItem(GUARDA, JSON.stringify(d)); anterior = sessionStorage.getItem('gochio-pago'); } catch { /* sin almacenamiento */ }
@@ -147,7 +142,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
     const r = await enviar('pedido', { ...d, terms: true, lineas: read(), anterior });
     if (r.ok && r.data.url) {
       try { if (r.data.sesion) sessionStorage.setItem('gochio-pago', r.data.sesion); } catch { /* sin almacenamiento */ }
-      location.href = r.data.url;
+      ir(r.data.url);
       return;
     }
     enviando = false;
@@ -158,7 +153,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
     if (r.data.agotadas || r.data.cerrada) cargar();
   });
   // Si vuelve con el botón «atrás», la página puede venir congelada: se reactiva.
-  window.addEventListener('pageshow', (e) => { if (e.persisted) { enviando = false; msg.textContent = ''; paint(); PREVIA || cargar(); } });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { enviando = false; msg.textContent = ''; paint(); cargar(); } });
 </script>
 
 <style>

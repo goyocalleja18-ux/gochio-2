@@ -5,6 +5,7 @@ import { ajuste, preparar } from './base';
 import { aviso, consultar, crear, estado, mantenimiento } from './pedidos';
 import { desistir, formulario } from './formularios';
 import { gestion } from './gestion';
+import { zonaTiendas } from './tiendas';
 
 async function atender(req: Request, env: Env) {
   const url = new URL(req.url);
@@ -16,6 +17,7 @@ async function atender(req: Request, env: Env) {
     if (ruta === 'estado') return estado(env);
     if (ruta === 'pedido') return consultar(env, url.searchParams.get('s') ?? '', url.origin);
     if (ruta.startsWith('gestion/')) return gestion(env, req, ruta.slice(8), {}, url.origin);
+    if (ruta === 'tiendas/datos') return zonaTiendas(env, req, 'datos', {});
   }
   if (req.method === 'POST') {
     // Solo peticiones hechas desde nuestra propia web.
@@ -31,6 +33,7 @@ async function atender(req: Request, env: Env) {
     if (ruta === 'formulario') return formulario(env, req, cuerpo);
     if (ruta === 'desistimiento') return desistir(env, req, cuerpo);
     if (ruta.startsWith('gestion/')) return gestion(env, req, ruta.slice(8), cuerpo, url.origin);
+    if (ruta.startsWith('tiendas/')) return zonaTiendas(env, req, ruta.slice(8), cuerpo);
   }
   throw new Aviso(404, 'No existe.');
 }

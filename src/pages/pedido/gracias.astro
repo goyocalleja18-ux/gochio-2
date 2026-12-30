@@ -22,17 +22,18 @@ import Icon from '../../components/Icon.astro';
 </Base>
 <script>
   import { clear, eur } from '../../scripts/cart';
+  import { leer, parametros } from '../../scripts/api';
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-  const s = new URLSearchParams(location.search).get('s') ?? '';
+  const s = parametros().get('s') ?? '';
   const fin = (h: string, p: string) => { $('[data-h]').textContent = h; $('[data-p]').textContent = p; $('[data-fin]').hidden = false; $('[data-h]').focus(); };
   const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
   (async () => {
     if (!s) return fin('No encontramos ese pedido.', 'Si has pagado, tienes la confirmación en tu email.');
     for (let i = 0; i < 12; i++) {
-      const r = await fetch(`/api/pedido?s=${encodeURIComponent(s)}`).catch(() => null);
-      if (r?.status === 404) return fin('No encontramos ese pedido.', 'Si has pagado, tienes la confirmación en tu email.');
-      if (r?.ok) {
-        const d = await r.json();
+      const r = await leer(`pedido?s=${encodeURIComponent(s)}`);
+      if (r.status === 404) return fin('No encontramos ese pedido.', 'Si has pagado, tienes la confirmación en tu email.');
+      if (r.ok) {
+        const d = r.data;
         $('[data-id]').textContent = d.id;
         $('[data-total]').textContent = eur(d.total / 100);
         $('[data-lineas]').replaceChildren(...d.lineas.map((l: { nombre: string; qty: number; importe: number }) => {

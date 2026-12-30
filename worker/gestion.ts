@@ -4,6 +4,7 @@ import { ajuste, limitar } from './base';
 import { apuntar, correoListo, enviarPendientes } from './correo';
 import { faltaParaVender, texto, type Linea, type Pedido } from './pedidos';
 import { esPrueba } from './stripe';
+import { tiendasGestion } from './tiendas';
 import { products } from '../src/data/coleccion';
 
 const DIAS = 7 * 86400;
@@ -29,6 +30,7 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
 
   if (req.method === 'GET') {
     if (ruta === 'datos') return datos(env);
+    if (ruta === 'tiendas') return tiendasGestion(env, ruta, {}, origen);
     if (ruta === 'novedades.csv') {
       const { results } = await env.DB.prepare(`SELECT email, creado, datos FROM mensajes WHERE tipo = 'novedades' ORDER BY creado`).all<{ email: string; creado: number; datos: string }>();
       return csv('novedades', [['email', 'fecha', 'modelo'], ...results.map((r) => [r.email, dia(r.creado), JSON.parse(r.datos).modelo ?? ''])]);
@@ -81,12 +83,12 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
     await env.DB.prepare(`UPDATE ${tabla} SET hecho = CASE WHEN hecho IS NULL THEN ? ELSE NULL END WHERE id = ?`).bind(ahora(), String(cuerpo.id)).run();
     return datos(env);
   }
-  throw new Aviso(404, 'No existe.');
+  return tiendasGestion(env, ruta, cuerpo, origen);
 }
 
 async function datos(env: Env) {
   const q = <T>(sql: string) => env.DB.prepare(sql).all<T>().then((r) => r.results);
-  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda] = await Promise.all([
+  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda, correos] = await Promise.all([
     q<{ code: string; unidades: number }>('SELECT * FROM stock'),
     q<Pedido>(`SELECT * FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200`),
     q<Linea>(`SELECT * FROM lineas WHERE pedido IN (SELECT id FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200)`),
@@ -95,6 +97,7 @@ async function datos(env: Env) {
     env.DB.prepare(`SELECT count(DISTINCT email) AS n FROM mensajes WHERE tipo = 'novedades'`).first<{ n: number }>(),
     env.DB.prepare('SELECT count(*) AS n FROM correos WHERE enviado IS NULL').first<{ n: number }>(),
     ajuste(env, 'tienda'),
+    q(`SELECT para, asunto, texto, creado, enviado FROM correos WHERE clave NOT LIKE 'codigo:%' ORDER BY creado DESC, rowid DESC LIMIT 40`),
   ]);
   const falta = faltaParaVender(env);
   return json({
@@ -105,7 +108,7 @@ async function datos(env: Env) {
     correosPendientes: fallos?.n ?? 0,
     stock: products.map((p) => ({ code: p.code, nombre: p.name, unidades: stock.find((s) => s.code === p.code)?.unidades ?? 0 })),
     pedidos: pedidos.map((p) => ({ ...p, lineas: lineas.filter((l) => l.pedido === p.id) })),
-    desistimientos, mensajes, novedades: novedades?.n ?? 0,
+    desistimientos, mensajes, correos, novedades: novedades?.n ?? 0,
   });
 }
 

@@ -1,8 +1,7 @@
 // Adapta los botones de compra a la realidad: tienda cerrada, agotada o a la venta.
-import { PREVIA, estadoTienda } from './api';
+import { estadoTienda } from './api';
 
 export async function initTienda() {
-  if (PREVIA) return;
   const raiz = document.documentElement;
   const hayCompra = document.querySelector('[data-add], [data-si-cerrada]');
   if (!hayCompra) return;

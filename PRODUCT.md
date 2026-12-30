@@ -35,6 +35,7 @@ The definitive website of GOCHIO, a Spanish sports sunglasses brand launching it
 ## Capabilities and Constraints
 
 - Real sales stay closed until the owner opens them in /gestion; while closed, "Avísame" replaces "buy".
+- Shops hold glasses on deposit: /gestion keeps their files, delivery notes, 15-day counts and what to bill; /profesionales is what each shop sees. The site never issues legal invoices.
 - Mandatory "Desistir del contrato aquí" button in footer, menu and contact (from 25/01/2027).
 - noindex until legal data exists. Legal pages: aviso legal, condiciones, envíos y devoluciones, garantía, privacidad, cookies.
 - Pending data shown as visible placeholders in brackets, never invented: owner name, NIF, address, phone, domain emails, shipping zone and times, who pays returns, payment methods, social links, manufacturer address.

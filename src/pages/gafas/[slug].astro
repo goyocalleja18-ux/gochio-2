@@ -336,7 +336,8 @@ const lensText: Record<string, string> = {
       const { add } = await import('../../scripts/cart');
       const q = Number(document.querySelector<HTMLInputElement>('[data-qty-input]')?.value) || 1;
       add(a.dataset.buynow!, q);
-      location.href = a.href;
+      const { ir } = await import('../../scripts/api');
+      ir('/carrito');
     }),
   );
 
@@ -408,8 +409,8 @@ const lensText: Record<string, string> = {
   .buy-wait { margin-top: 1.8rem; padding: 1.2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); }
   .buy-wait[hidden], .buy-actions[hidden], .buy-now[hidden] { display: none; }
   .buy-wait > p { margin: 0 0 1rem; }
-  /* Mientras se pregunta si hay stock, los botones no se pueden tocar (la vista previa no pregunta). */
-  :global(html.js.vivo:not([data-tienda])) [data-si-venta] { opacity: .35; pointer-events: none; }
+  /* Mientras se pregunta si hay stock, los botones no se pueden tocar. */
+  :global(html.js:not([data-tienda])) [data-si-venta] { opacity: .35; pointer-events: none; }
   .buy-now { width: 100%; margin-top: .6rem; min-height: 3.25rem; }
   .perks { list-style: none; display: grid; gap: .75rem; margin-top: 1.6rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: .93rem; }
   .perks li { display: flex; gap: .7rem; align-items: flex-start; }

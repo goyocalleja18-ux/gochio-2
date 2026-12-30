@@ -1,6 +1,6 @@
 // Comportamiento común. Sin librerías: todo cabe en unos pocos KB.
 import { initCart } from './cart';
-import { PREVIA, enviar } from './api';
+import { enviar } from './api';
 import { initTienda } from './tienda';
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,7 +58,7 @@ function header() {
   window.matchMedia('(min-width: 960px)').addEventListener('change', close);
 }
 
-/* Formularios: validación clara y envío a nuestro servidor. En la vista previa no se envía nada. */
+/* Formularios: validación clara y envío a nuestro servidor. */
 function forms() {
   document.querySelectorAll<HTMLFormElement>('form[data-form]').forEach((form) => {
     const msg = form.querySelector<HTMLElement>('[data-msg]');
@@ -94,15 +94,12 @@ function forms() {
         submit.textContent = 'Enviando…';
       }
       try {
-        if (PREVIA) await new Promise((r) => setTimeout(r, 700));
-        else {
-          const r = await enviar('formulario', Object.fromEntries(new FormData(form)));
-          if (!r.ok) throw new Error(r.data.error);
-        }
+        const r = await enviar('formulario', Object.fromEntries(new FormData(form)));
+        if (!r.ok) throw new Error(r.data.error);
         const done = form.dataset.done || 'Recibido. Te escribimos pronto.';
         if (msg) {
           msg.dataset.state = 'ok';
-          msg.textContent = PREVIA ? `${done} (Vista previa: no se ha enviado nada.)` : done;
+          msg.textContent = done;
         }
         form.reset();
         form.dispatchEvent(new CustomEvent('sent'));

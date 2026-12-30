@@ -188,8 +188,7 @@ export function initCart() {
       if (live) live.textContent = `${item(slug)?.name} añadida a la cesta.`;
       b.classList.add('added');
       setTimeout(() => b.classList.remove('added'), 1400);
-      if (b.dataset.then === 'checkout') location.href = b.dataset.href || '/carrito';
-      else open();
+      open();
     }),
   );
 

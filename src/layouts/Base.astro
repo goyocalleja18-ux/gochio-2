@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
+import BarraPrevia from '../components/BarraPrevia.astro';
 import { getImage } from 'astro:assets';
 import { families, products, euro, familyById } from '../data/coleccion';
 import { gafas } from '../data/imagenes';
@@ -47,10 +48,11 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
     <meta name="theme-color" content="#f3f4f5" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
-    {previa ? <script is:inline>document.documentElement.classList.add('js');</script> : <script is:inline>document.documentElement.classList.add('js', 'vivo');</script>}
+    <script is:inline>document.documentElement.classList.add('js');</script>
   </head>
   <body>
     <a class="skip" href="#main">Saltar al contenido</a>
+    {previa && <BarraPrevia aqui={path.startsWith('/profesionales') ? 'tiendas' : 'web'} />}
     <header class:list={['hdr', { 'hdr-dark': darkTop }]} data-header>
       <div class="hdr-in wrap">
         <a class="hdr-logo" href="/" aria-label="GOCHIO, inicio"><Logo label={false} /></a>
@@ -65,7 +67,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
             ))}
           </ul>
         </nav>
-        {previa && <a class="hdr-icon hdr-pro" href="/profesionales" aria-label="Acceso para tiendas" title="Acceso para tiendas"><Icon name="user" /><span class="hdr-pro-t">Acceso tiendas</span></a>}
+        <a class="hdr-icon hdr-pro" href="/profesionales" aria-label="Acceso para tiendas" title="Acceso para tiendas"><Icon name="user" /><span class="hdr-pro-t">Acceso tiendas</span></a>
         <a class="hdr-icon hdr-bag" href="/carrito" data-cart-open data-cart-label aria-label="Cesta vacía"><Icon name="bag" /><span class="badge num" data-cart-count hidden>0</span></a>
         <button class="hdr-menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-btn>
           <span class="sr-only">Menú</span>
@@ -91,7 +93,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
             <li><a href="/ayuda">Ayuda</a></li>
           </ul>
           <a class="btn" href="/elige">Elige tu lente</a>
-          {previa && <a class="menu-pro" href="/profesionales"><Icon name="user" /> Acceso para tiendas</a>}
+          <a class="menu-pro" href="/profesionales"><Icon name="user" /> Acceso para tiendas</a>
           <a class="menu-legal" href="/desistimiento">Desistir del contrato aquí</a>
         </div>
       </div>
@@ -146,7 +148,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
                 <li><a href="/app">GOCHIO App</a></li>
                 <li><a href="/distribuidores">Hazte distribuidor</a></li>
                 <li><a href="/empresas">Empresas y clubes</a></li>
-                {previa && <li><a href="/profesionales">Acceso para tiendas</a></li>}
+                <li><a href="/profesionales">Acceso para tiendas</a></li>
               </ul>
             </div>
             <div>
