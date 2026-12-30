@@ -1,5 +1,7 @@
 // Comportamiento común. Sin librerías: todo cabe en unos pocos KB.
 import { initCart } from './cart';
+import { PREVIA, enviar } from './api';
+import { initTienda } from './tienda';
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -56,9 +58,7 @@ function header() {
   window.matchMedia('(min-width: 960px)').addEventListener('change', close);
 }
 
-/* Formularios: validación clara y envío simulado si no hay endpoint configurado. */
-const ENDPOINT = (import.meta.env.PUBLIC_FORMSPREE_ENDPOINT as string | undefined) || '';
-
+/* Formularios: validación clara y envío a nuestro servidor. En la vista previa no se envía nada. */
 function forms() {
   document.querySelectorAll<HTMLFormElement>('form[data-form]').forEach((form) => {
     const msg = form.querySelector<HTMLElement>('[data-msg]');
@@ -94,24 +94,22 @@ function forms() {
         submit.textContent = 'Enviando…';
       }
       try {
-        if (ENDPOINT) {
-          const res = await fetch(ENDPOINT, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
-          if (!res.ok) throw new Error(String(res.status));
-        } else {
-          // Vista previa: no se envía nada real.
-          await new Promise((r) => setTimeout(r, 700));
+        if (PREVIA) await new Promise((r) => setTimeout(r, 700));
+        else {
+          const r = await enviar('formulario', Object.fromEntries(new FormData(form)));
+          if (!r.ok) throw new Error(r.data.error);
         }
         const done = form.dataset.done || 'Recibido. Te escribimos pronto.';
         if (msg) {
           msg.dataset.state = 'ok';
-          msg.textContent = ENDPOINT ? done : `${done} (Vista previa: no se ha enviado nada.)`;
+          msg.textContent = PREVIA ? `${done} (Vista previa: no se ha enviado nada.)` : done;
         }
         form.reset();
         form.dispatchEvent(new CustomEvent('sent'));
-      } catch {
+      } catch (e) {
         if (msg) {
           msg.dataset.state = 'error';
-          msg.textContent = 'No se ha podido enviar. Prueba otra vez en un momento o escríbenos por email.';
+          msg.textContent = (e as Error).message;
         }
       } finally {
         if (submit) {
@@ -172,3 +170,4 @@ forms();
 chooser();
 lensSim();
 initCart();
+initTienda();

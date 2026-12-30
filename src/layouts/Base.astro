@@ -5,14 +5,18 @@ import Icon from '../components/Icon.astro';
 import { getImage } from 'astro:assets';
 import { families, products, euro, familyById } from '../data/coleccion';
 import { gafas } from '../data/imagenes';
+import { indexable } from '../data/legal';
+const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
 
 interface Props {
   title: string;
   description?: string;
   /** Cabecera sobre fondo oscuro al principio de la página */
   darkTop?: boolean;
+  /** Páginas que nunca van a buscadores (cesta, gestión…) */
+  privada?: boolean;
 }
-const { title, description = 'Gafas de sol deportivas diseñadas en España. Una lente para cada luz. Online y en tiendas seleccionadas.', darkTop = false } = Astro.props;
+const { title, description = 'Gafas de sol deportivas diseñadas en España. Una lente para cada luz. Online y en tiendas seleccionadas.', darkTop = false, privada = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const nav = [
   { href: '/elige', label: 'Elige la tuya' },
@@ -39,11 +43,11 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <!-- Hasta tener los datos legales, la web no se indexa. -->
-    <meta name="robots" content="noindex, nofollow" />
+    {(!indexable || privada || previa) && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#f3f4f5" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
-    <script is:inline>document.documentElement.classList.add('js');</script>
+    {previa ? <script is:inline>document.documentElement.classList.add('js');</script> : <script is:inline>document.documentElement.classList.add('js', 'vivo');</script>}
   </head>
   <body>
     <a class="skip" href="#main">Saltar al contenido</a>
@@ -61,7 +65,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
             ))}
           </ul>
         </nav>
-        <a class="hdr-icon hdr-pro" href="/profesionales" aria-label="Acceso para tiendas" title="Acceso para tiendas"><Icon name="user" /><span class="hdr-pro-t">Acceso tiendas</span></a>
+        {previa && <a class="hdr-icon hdr-pro" href="/profesionales" aria-label="Acceso para tiendas" title="Acceso para tiendas"><Icon name="user" /><span class="hdr-pro-t">Acceso tiendas</span></a>}
         <a class="hdr-icon hdr-bag" href="/carrito" data-cart-open data-cart-label aria-label="Cesta vacía"><Icon name="bag" /><span class="badge num" data-cart-count hidden>0</span></a>
         <button class="hdr-menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-btn>
           <span class="sr-only">Menú</span>
@@ -87,7 +91,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
             <li><a href="/ayuda">Ayuda</a></li>
           </ul>
           <a class="btn" href="/elige">Elige tu lente</a>
-          <a class="menu-pro" href="/profesionales"><Icon name="user" /> Acceso para tiendas</a>
+          {previa && <a class="menu-pro" href="/profesionales"><Icon name="user" /> Acceso para tiendas</a>}
           <a class="menu-legal" href="/desistimiento">Desistir del contrato aquí</a>
         </div>
       </div>
@@ -142,7 +146,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
                 <li><a href="/app">GOCHIO App</a></li>
                 <li><a href="/distribuidores">Hazte distribuidor</a></li>
                 <li><a href="/empresas">Empresas y clubes</a></li>
-                <li><a href="/profesionales">Acceso para tiendas</a></li>
+                {previa && <li><a href="/profesionales">Acceso para tiendas</a></li>}
               </ul>
             </div>
             <div>

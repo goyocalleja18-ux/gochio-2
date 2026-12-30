@@ -1,0 +1,71 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+---
+<Base privada title="Tu pedido" description="Confirmación de tu pedido GOCHIO.">
+  <section class="section-tight">
+    <div class="wrap gr">
+      <h1 class="display gr-h" data-h tabindex="-1">Comprobando tu pago…</h1>
+      <p class="lead" data-p role="status">Tarda unos segundos. No cierres esta página.</p>
+      <div class="gr-box" data-box hidden>
+        <p class="muted">Número de pedido</p>
+        <p class="title num gr-id" data-id></p>
+        <ul data-lineas></ul>
+        <p class="gr-tot"><span>Total <small class="muted">IVA incluido</small></span><strong class="num" data-total></strong></p>
+      </div>
+      <div class="cluster" data-fin hidden>
+        <a class="btn" href="/" data-inicio>Volver al inicio <Icon name="arrow" /></a>
+        <a class="btn btn-ghost" href="/ayuda">Ayuda y contacto</a>
+      </div>
+    </div>
+  </section>
+</Base>
+<script>
+  import { clear, eur } from '../../scripts/cart';
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const s = new URLSearchParams(location.search).get('s') ?? '';
+  const fin = (h: string, p: string) => { $('[data-h]').textContent = h; $('[data-p]').textContent = p; $('[data-fin]').hidden = false; $('[data-h]').focus(); };
+  const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  (async () => {
+    if (!s) return fin('No encontramos ese pedido.', 'Si has pagado, tienes la confirmación en tu email.');
+    for (let i = 0; i < 12; i++) {
+      const r = await fetch(`/api/pedido?s=${encodeURIComponent(s)}`).catch(() => null);
+      if (r?.status === 404) return fin('No encontramos ese pedido.', 'Si has pagado, tienes la confirmación en tu email.');
+      if (r?.ok) {
+        const d = await r.json();
+        $('[data-id]').textContent = d.id;
+        $('[data-total]').textContent = eur(d.total / 100);
+        $('[data-lineas]').replaceChildren(...d.lineas.map((l: { nombre: string; qty: number; importe: number }) => {
+          const li = document.createElement('li');
+          const a = document.createElement('span');
+          const b = document.createElement('span');
+          a.textContent = `${l.qty} × ${l.nombre}`;
+          b.textContent = eur(l.importe / 100);
+          b.className = 'num';
+          li.append(a, b);
+          return li;
+        }));
+        $('[data-box]').hidden = false;
+        if (d.estado !== 'pendiente' && d.estado !== 'caducado') {
+          // La cesta se vacía solo la primera vez: recargar esta página no borra una compra nueva.
+          try { if (sessionStorage.getItem('gochio-pago') === s) { clear(); sessionStorage.removeItem('gochio-pago'); sessionStorage.removeItem('gochio-envio'); } } catch { clear(); }
+          return fin(d.prueba ? 'Prueba correcta.' : 'Gracias. Ya son tuyas.', d.prueba ? 'Es una compra de prueba: no se ha cobrado nada.' : `Te enviamos la confirmación a ${d.email}. Te escribiremos otra vez cuando salgan.`);
+        }
+        if (d.estado === 'caducado') return fin('El pago no se ha completado.', 'No se te ha cobrado nada. Tu cesta sigue guardada.');
+      }
+      await pausa(1000 + i * 500);
+    }
+    fin('Tu pago se está confirmando.', 'El banco tarda un poco más de lo normal. Te escribiremos en cuanto esté: no hace falta que pagues otra vez.');
+  })();
+</script>
+<style>
+  .gr { display: grid; gap: 1.5rem; max-width: 44rem; justify-items: start; }
+  .gr-h { font-size: var(--step-4); outline: none; }
+  .gr-box { width: 100%; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .gr-box[hidden], .cluster[hidden] { display: none; }
+  .gr-box p { margin: 0; }
+  .gr-id { margin-bottom: 1rem !important; }
+  .gr-box ul { list-style: none; padding: 0; margin: 0; }
+  .gr-box :global(li), .gr-tot { display: flex; justify-content: space-between; gap: 1rem; padding-block: .7rem; border-top: 1px solid var(--line); }
+  .gr-tot { font-weight: 700; font-size: var(--step-1); }
+</style>

@@ -6,13 +6,21 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview",
-    "build:preview": "astro build && node scripts/relativize.mjs"
+    "build:preview": "PUBLIC_VISTA_PREVIA=1 astro build && node scripts/relativize.mjs",
+    "tienda": "npm run build && wrangler dev",
+    "pruebas": "npm run build && tsc -p worker && node pruebas/tienda.mjs",
+    "publicar": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "astro": "^5.18.2",
     "sharp": "^0.35.6",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "stripe": "^23.4.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
   }
 }

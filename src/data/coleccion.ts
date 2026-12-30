@@ -213,9 +213,10 @@ export const shops: Shop[] = [
 ];
 
 // TIENDAS DE EJEMPLO (solo vista previa). El titular pidió verlas en el mapa mientras llegan
-// las tiendas reales. Se muestran marcadas como «Ejemplo». Borrar este bloque antes de publicar.
+// las tiendas reales. Se muestran marcadas como «Ejemplo» y solo existen en la vista previa: la web publicada no las lleva.
 const demoHours = [['Horario', 'Ejemplo']];
-export const demoShops: Shop[] = [
+const previa = (import.meta as { env?: Record<string, string> }).env?.PUBLIC_VISTA_PREVIA === '1';
+export const demoShops: Shop[] = !previa ? [] : [
   { id: 'demo-tgn', name: 'Tienda de ejemplo', kind: 'Óptica', street: 'Dirección de ejemplo', city: 'Tarragona', hours: demoHours, maps: '#', lat: 41.1189, lon: 1.2445, demo: true },
   { id: 'demo-gir', name: 'Tienda de ejemplo', kind: 'Tienda de bicis', street: 'Dirección de ejemplo', city: 'Girona', hours: demoHours, maps: '#', lat: 41.9794, lon: 2.8214, demo: true },
   { id: 'demo-mad', name: 'Tienda de ejemplo', kind: 'Tienda de running', street: 'Dirección de ejemplo', city: 'Madrid', hours: demoHours, maps: '#', lat: 40.4168, lon: -3.7038, demo: true },

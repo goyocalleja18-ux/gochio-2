@@ -177,7 +177,7 @@ const pos = (hhmm: string) => {
           <p>Te damos el producto, la formación y las herramientas para venderlo bien. Y te enviamos clientes: tu tienda aparece en nuestra web, con mapa y «Cómo llegar».</p>
           <span class="link arrow">Solicitarlo</span>
         </a>
-        <a class="b2b-card b2b-pro" href="/profesionales" data-reveal style="--i:3">
+        {import.meta.env.PUBLIC_VISTA_PREVIA === '1' && (<a class="b2b-card b2b-pro" href="/profesionales" data-reveal style="--i:3">
           <div class="b2b-pro-ui" aria-hidden="true">
             <span class="pu-row"><b>Albarán</b><i>ALB-0012</i><em>Entregado</em></span>
             <span class="pu-row"><b>Factura</b><i>F-0009</i><em>Pagada</em></span>
@@ -187,7 +187,7 @@ const pos = (hhmm: string) => {
           <h3 class="title">Acceso para tiendas</h3>
           <p>Haz pedidos sin escribirnos, mira tu stock y descarga albaranes y facturas cuando quieras.</p>
           <span class="link arrow">Entrar</span>
-        </a>
+        </a>)}
         <a class="b2b-card b2b-dark" href="/empresas" data-reveal style="--i:2">
           <Image class="b2b-bg" src={dash} alt="" widths={[600, 1000]} sizes="(min-width: 900px) 50vw, 100vw" loading="lazy" />
           <div class="b2b-in">

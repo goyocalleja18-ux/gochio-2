@@ -1,4 +1,6 @@
 ---
+import Waitlist from '../../components/Waitlist.astro';
+import { dato, fabricante, mediosDePago, venta } from '../../data/legal';
 import LensSim from '../../components/LensSim.astro';
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
@@ -82,7 +84,7 @@ const lensText: Record<string, string> = {
       </div>
 
       <!-- Compra -->
-      <div class="buy" data-buy>
+      <div class="buy" data-buy data-compra={p.slug}>
         <nav class="crumbs" aria-label="Estás en"><a href="/elige">Colección</a> <span aria-hidden="true">/</span> <a href={`/${f.id}`}>{f.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">{p.color}</span></nav>
         <h1 class="display buy-h">{p.name}</h1>
         <p class="buy-meta meta">{f.lensShort} · {f.category} · {f.light} · <span class="num">{p.code}</span></p>
@@ -112,7 +114,7 @@ const lensText: Record<string, string> = {
           </ul>
         </div>
 
-        <div class="buy-actions">
+        <div class="buy-actions" data-si-venta>
           <div class="qty" data-qty role="group" aria-label="Cantidad">
             <button class="qty-b" type="button" data-step="-1" aria-label="Una menos">−</button>
             <input data-qty-input type="number" inputmode="numeric" min="1" max="10" value="1" aria-label="Cantidad" />
@@ -120,13 +122,17 @@ const lensText: Record<string, string> = {
           </div>
           <button class="btn add" type="button" data-add={p.slug}><Icon name="bag" /> <span>Añadir a la cesta</span></button>
         </div>
-        <a class="btn btn-ghost buy-now" href="/carrito" data-buynow={p.slug}>Comprar ahora</a>
+        <a class="btn btn-ghost buy-now" href="/carrito" data-buynow={p.slug} data-si-venta>Comprar ahora</a>
+        <div class="buy-wait" data-si-cerrada hidden>
+          <p><strong data-cerrada-t>Todavía no están a la venta online.</strong> Déjanos tu email y te escribimos cuando puedas comprarlas.</p>
+          <Waitlist id="avisame" compact model={p.name} />
+        </div>
 
         <ul class="perks">
-          <li><Icon name="truck" /> <span><strong>Envío gratis</strong>, siempre, sin importe mínimo. Entrega en <span class="pending">[2–4 días laborables]</span></span></li>
+          <li><Icon name="truck" /> <span><strong>Envío gratis</strong>, siempre, sin importe mínimo. Entrega en <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span></span></li>
           <li><Icon name="return" /> <span><strong>14 días</strong> para devolverlas, sin dar explicaciones</span></li>
           <li><Icon name="shield" /> <span><strong>3 años de garantía legal</strong> contra defectos de fabricación</span></li>
-          <li><Icon name="card" /> <span>Pago seguro: <span class="pending">[tarjeta, Bizum, Apple Pay… por decidir]</span></span></li>
+          <li><Icon name="card" /> <span>Pago seguro: {mediosDePago.join(', ')}</span></li>
         </ul>
 
         <div class="instore">
@@ -234,7 +240,7 @@ const lensText: Record<string, string> = {
         </details>
         <details>
           <summary>Envíos y devoluciones</summary>
-          <p>Envío gratis siempre, sin importe mínimo. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones. Plazo de entrega: <span class="pending">[2–4 días laborables]</span>.</p>
+          <p>Envío gratis siempre, sin importe mínimo. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones. Plazo de entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span>.</p>
           <a class="link arrow" href="/legal/envios-y-devoluciones">Envíos y devoluciones</a>
         </details>
         <details>
@@ -248,8 +254,8 @@ const lensText: Record<string, string> = {
         </details>
         <details>
           <summary>Fabricante y advertencias</summary>
-          <p><span class="pending">[nombre, dirección postal y email del fabricante]</span></p>
-          <p><span class="pending">[advertencias del fabricante, en castellano]</span></p>
+          <p><span class:list={{ pending: !fabricante.datos }}>{dato(fabricante.datos, 'nombre, dirección postal y email del fabricante')}</span></p>
+          <p><span class:list={{ pending: !fabricante.advertencias }}>{dato(fabricante.advertencias, 'advertencias del fabricante, en castellano')}</span></p>
         </details>
       </div>
     </div>
@@ -399,6 +405,11 @@ const lensText: Record<string, string> = {
   .add { min-height: 3.25rem; }
   .add :global(svg) { width: 1.2rem; height: 1.2rem; }
   .add:global(.added)::after { content: '✓'; margin-left: .2rem; }
+  .buy-wait { margin-top: 1.8rem; padding: 1.2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+  .buy-wait[hidden], .buy-actions[hidden], .buy-now[hidden] { display: none; }
+  .buy-wait > p { margin: 0 0 1rem; }
+  /* Mientras se pregunta si hay stock, los botones no se pueden tocar (la vista previa no pregunta). */
+  :global(html.js.vivo:not([data-tienda])) [data-si-venta] { opacity: .35; pointer-events: none; }
   .buy-now { width: 100%; margin-top: .6rem; min-height: 3.25rem; }
   .perks { list-style: none; display: grid; gap: .75rem; margin-top: 1.6rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: .93rem; }
   .perks li { display: flex; gap: .7rem; align-items: flex-start; }

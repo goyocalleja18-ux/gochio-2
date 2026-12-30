@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import Form from '../components/Form.astro';
+import { dato, titular } from '../data/legal';
 const faqs = [
   { q: '¿Polarizada, fotocromática o transparente?', a: 'ZENIT es polarizada (Cat. 3): para sol fuerte y reflejos en el agua, el asfalto o la nieve. ALBA es fotocromática (Cat. 1–3): se oscurece al sol y se aclara en la sombra, para la montaña. AIR es transparente (Cat. 0): para cuando no hay sol, con niebla, lluvia o de noche.', link: { href: '/elige', label: 'Elige la tuya' } },
   { q: '¿Por qué mis ALBA no se oscurecen dentro del coche?', a: 'El cristal del coche frena el ultravioleta, que es lo que activa la lente. Además, con calor se oscurece menos, y el cambio no es instantáneo: tarda en oscurecerse y algo más en aclararse.' },
@@ -31,16 +32,16 @@ const faqs = [
       <div>
         <h2 id="c-h" class="display h3 lines"><span><span>Escríbenos.</span></span></h2>
         <dl class="contact" data-reveal>
-          <div><dt>Email</dt><dd><a href="mailto:gochio2025@gmail.com">gochio2025@gmail.com</a> <span class="muted">(provisional)</span></dd></div>
-          <div><dt>Pedidos y devoluciones</dt><dd><span class="pending">[tienda@ y devoluciones@ del dominio]</span></dd></div>
-          <div><dt>Teléfono</dt><dd><span class="pending">[teléfono de atención]</span></dd></div>
-          <div><dt>Dirección postal</dt><dd><span class="pending">[dirección de actividad]</span></dd></div>
+          <div><dt>Email</dt><dd><a href={`mailto:${titular.email ?? 'gochio2025@gmail.com'}`}>{titular.email ?? 'gochio2025@gmail.com'}</a>{!titular.email && <span class="muted"> (provisional)</span>}</dd></div>
+          <div><dt>Pedidos y devoluciones</dt><dd>El mismo email, con tu número de pedido</dd></div>
+          <div><dt>Teléfono</dt><dd><span class:list={{ pending: !titular.telefono }}>{dato(titular.telefono, 'teléfono de atención')}</span></dd></div>
+          <div><dt>Dirección postal</dt><dd><span class:list={{ pending: !titular.direccion }}>{dato(titular.direccion, 'dirección de actividad')}</span></dd></div>
           <div><dt>Reclamaciones</dt><dd>Por correo postal, teléfono o email. Respondemos en 15 días como máximo. Hay hojas de reclamaciones a tu disposición. <span class="pending">[entidad de resolución de conflictos]</span></dd></div>
         </dl>
         <a class="btn btn-ghost" href="/desistimiento">Desistir del contrato aquí</a>
       </div>
       <div data-reveal style="--i:1">
-        <Form id="contacto" subject="Consulta GOCHIO" submit="Enviar" done="Mensaje recibido. Te respondemos por email."
+        <Form id="contacto" tipo="contacto" submit="Enviar" done="Mensaje recibido. Te respondemos por email."
           fields={[
             { name: 'nombre', label: 'Nombre', required: true, autocomplete: 'name' },
             { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'email' },

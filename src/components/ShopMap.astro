@@ -42,7 +42,7 @@ const layers = [6, 5, 4, 3, 2, 1];
   </div>
   <div class="sm-ui">
     <button type="button" class="sm-reset" data-reset hidden><Icon name="minus" /> Ver todas</button>
-    <p class="sm-legend"><span class="lg lg-real"></span> Tienda GOCHIO <span class="lg lg-demo"></span> Ejemplo (vista previa)</p>
+    <p class="sm-legend"><span class="lg lg-real"></span> Tienda GOCHIO {shops.some((s) => s.demo) && <Fragment><span class="lg lg-demo"></span> Ejemplo (vista previa)</Fragment>}</p>
   </div>
 </div>
 

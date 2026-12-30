@@ -1,3 +1,0 @@
-# Web en preparación: no indexar hasta tener los datos legales.
-User-agent: *
-Disallow: /

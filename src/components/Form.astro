@@ -1,11 +1,11 @@
 ---
-// Formulario B2B genérico. Envío simulado en la vista previa.
+// Formulario genérico. Se envía a /api/formulario (worker/formularios.ts).
 interface Field { name: string; label: string; type?: string; required?: boolean; autocomplete?: string; options?: string[]; full?: boolean; hint?: string }
-interface Props { id: string; subject: string; fields: Field[]; submit: string; done: string; dark?: boolean }
-const { id, subject, fields, submit, done } = Astro.props;
+interface Props { id: string; tipo: 'contacto' | 'distribuidor' | 'empresa'; fields: Field[]; submit: string; done: string; dark?: boolean }
+const { id, tipo, fields, submit, done } = Astro.props;
 ---
 <form class="bform" data-form data-done={done} action="#" method="post">
-  <input type="hidden" name="_subject" value={subject} />
+  <input type="hidden" name="_tipo" value={tipo} />
   <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true" />
   <div class="bgrid">
     {fields.map((f) => (

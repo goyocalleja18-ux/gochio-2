@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-delegated: Astro (static multi-page site, zero JS by default, plain HTML/CSS output that can be hosted anywhere or ported to a Shopify theme in April 2027). Owner said: start in this repo, show it on a temporary private preview link, later move to Shopify or Hostinger.
+delegated: Astro (static multi-page site, zero JS by default, plain HTML/CSS output that plain HTML/CSS) plus a small own server in worker/ (Cloudflare Workers + D1) for payments with Stripe, orders, stock, emails, forms and withdrawals. Owner decided on 2026-12-30: online shop without Shopify.
 
 ## Users
 
@@ -18,7 +18,7 @@ delegated: Astro (static multi-page site, zero JS by default, plain HTML/CSS out
 
 ## Product Purpose
 
-The definitive website of GOCHIO, a Spanish sports sunglasses brand launching its first collection in April 2027. Until April it collects a waiting list ("Avísame"); from April it sells through Shopify. It must make people understand one idea, send them to buy online or in a physical shop, and recruit stockists and B2B clients. Success: waitlist sign-ups per model, clicks to "Cómo llegar" to shops, distributor applications.
+The definitive website of GOCHIO, a Spanish sports sunglasses brand launching its first collection in April 2027. Until April it collects a waiting list ("Avísame"); from April it sells through its own checkout (Stripe). It must make people understand one idea, send them to buy online or in a physical shop, and recruit stockists and B2B clients. Success: waitlist sign-ups per model, clicks to "Cómo llegar" to shops, distributor applications.
 
 ## Positioning
 
@@ -29,12 +29,12 @@ The definitive website of GOCHIO, a Spanish sports sunglasses brand launching it
 - Collection 2027 (final range, owner's update of 22/12/2026; MAREA and CUMBRE are no longer used anywhere): 3 lines, 8 references by code. AIR 49 € (GC-001 Black, GC-002 White), ZENIT 69 € (GC-003 Full Black, GC-004 Sunset (provisional name), GC-005 Full White, GC-006 Ocean (provisional name)), ALBA 79 € (GC-007 Arctic Ice, GC-008 Military Olive). Prices with VAT, same online and in shop (shop sets final price; GOCHIO gives recommended price).
 - Free shipping always, no minimum; 14 days to return; "3 años de garantía legal" (always worded as legal guarantee, never as own perk).
 - Only confirmed shop: MT Bikes, Carrer de Sant Joan 79, 08230 Matadepera (Barcelona). Tel. 937 470 474, WhatsApp 681 020 460. L–V 10:00–13:00 y 17:00–20:30, S 10:00–13:30.
-- Forms: Formspree endpoint is real; in development submissions are simulated.
+- Forms: sent to our own server (/api/formulario). In the preview build they are simulated.
 - Source of truth: Claude Doc "GOCHIO: briefing para la nueva web".
 
 ## Capabilities and Constraints
 
-- No real purchase until April 2027: waitlist per model instead of "buy".
+- Real sales stay closed until the owner opens them in /gestion; while closed, "Avísame" replaces "buy".
 - Mandatory "Desistir del contrato aquí" button in footer, menu and contact (from 25/01/2027).
 - noindex until legal data exists. Legal pages: aviso legal, condiciones, envíos y devoluciones, garantía, privacidad, cookies.
 - Pending data shown as visible placeholders in brackets, never invented: owner name, NIF, address, phone, domain emails, shipping zone and times, who pays returns, payment methods, social links, manufacturer address.

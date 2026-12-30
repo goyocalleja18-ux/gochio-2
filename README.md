@@ -1,23 +1,34 @@
-# GOCHIO · web
+# GOCHIO · web y tienda
 
-Web estática multipágina (Astro 5) de GOCHIO, gafas de sol deportivas. «Una lente para cada luz».
-
-## Uso
+Páginas estáticas (Astro 5) + servidor propio (Cloudflare Workers y D1) con pagos de Stripe. Sin Shopify.
 
 ```bash
 npm install
-npm run dev            # desarrollo en http://localhost:4321
-npm run build          # web final en dist/ (rutas absolutas, para el hosting definitivo)
-npm run build:preview  # copia con rutas relativas en preview/ (enlaces de prueba)
+npm run dev            # solo páginas, en http://localhost:4321
+npm run tienda         # páginas + servidor en local (claves en .dev.vars, que no se sube)
+npm run pruebas        # construye y prueba la tienda entera con Stripe y Resend simulados
+npm run build:preview  # copia de vista previa sin servidor, en preview/
+npm run publicar       # publica en Cloudflare (pedir permiso antes)
 ```
 
-## Formularios
+## Dónde está cada cosa
 
-Por defecto los formularios **no envían nada** (modo vista previa). Para activarlos en producción,
-crea un `.env` a partir de `.env.example` y pon `PUBLIC_FORMSPREE_ENDPOINT`. No subas `.env` al repositorio.
+- `src/data/coleccion.ts`: nombres y precios. El servidor cobra con estos precios, nunca con los del navegador.
+- `src/data/legal.ts`: titular, plazos, zona de envío y fabricante. `null` = pendiente. Mientras falte algo no se puede abrir la venta con claves reales, y sin los datos del titular la web lleva `noindex`.
+- `worker/pedidos.ts`: cesta → reserva de stock (31 min) → Stripe Checkout → aviso de Stripe → pedido pagado y emails.
+- `worker/formularios.ts`: contacto, distribuidores, empresas, novedades y desistimiento con acuse.
+- `worker/gestion.ts` y `/gestion`: pedidos, stock, mensajes, abrir y cerrar la venta.
+- La base de datos se crea sola. Una tarea cada 10 minutos suelta reservas olvidadas y reintenta emails.
 
-## Notas
+## Ajustes en Cloudflare (Settings → Variables and Secrets)
 
-- `noindex` y `robots.txt` bloquean buscadores hasta tener los datos legales.
-- Los datos pendientes se muestran como marcas visibles «Pendiente»: no inventar datos.
-- Fuente de verdad del contenido: `src/data/coleccion.ts`. Contexto de producto: `PRODUCT.md`.
+Secretos: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `GESTION_CLAVE` (12 caracteres o más).
+Variables: `CORREO_DE` (`GOCHIO <hola@dominio>`), `CORREO_AVISOS` (email donde llegan los avisos).
+
+Aviso de Stripe (webhook): `https://DOMINIO/api/stripe` con `checkout.session.completed`, `checkout.session.expired`,
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded` y `charge.dispute.created`.
+Los medios de pago se activan en Stripe; `mediosDePago` en `legal.ts` tiene que decir lo mismo.
+
+## Vista previa
+
+Las tiendas de ejemplo y el portal `/profesionales` (datos inventados) solo existen en `build:preview`.

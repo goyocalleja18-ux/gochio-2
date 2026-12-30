@@ -1,6 +1,5 @@
 // Carrito propio de la web estática. Guarda las líneas en el navegador (localStorage).
-// Cuando la tienda pase a Shopify, este módulo se sustituye por el carrito de Shopify
-// (Storefront API o tema): la interfaz (añadir, cambiar cantidad, quitar) es la misma.
+// El navegador solo manda qué gafas y cuántas: el precio que se cobra lo pone el servidor.
 
 export interface CatalogItem {
   slug: string;
