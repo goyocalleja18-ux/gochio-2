@@ -7,8 +7,9 @@ import worker from '../../worker/index';
 import type { Env } from '../../worker/entorno';
 import { hmac } from '../../worker/entorno';
 import { firmaTienda } from '../../worker/tiendas';
+export const CLAVE_EJEMPLO = 'tienda-ejemplo';
 
-const GUARDA = 'gochio-previa-3';
+const GUARDA = 'gochio-previa-4';
 const ORIGEN = 'https://vista-previa.invalid';
 const CLAVE = 'solo-vista-previa';
 export const TIENDA_KEY = 'gochio-previa-tienda';
@@ -53,6 +54,7 @@ globalThis.fetch = (async (q: RequestInfo | URL, init?: RequestInit) => {
     const d = new URLSearchParams(String(init?.body));
     let total = 0;
     for (let i = 0; d.has(`line_items[${i}][quantity]`); i++) total += Number(d.get(`line_items[${i}][quantity]`)) * Number(d.get(`line_items[${i}][price_data][unit_amount]`));
+    total += Number(d.get('shipping_options[0][shipping_rate_data][fixed_amount][amount]') ?? 0);
     const n = `cs_test_${crypto.randomUUID().replaceAll('-', '')}`;
     return resp((sesiones[n] = { id: n, status: 'open', payment_status: 'unpaid', payment_intent: null, client_reference_id: d.get('client_reference_id')!, url: `/pago-simulado?s=${n}`, total }));
   }
@@ -85,7 +87,7 @@ async function arrancar() {
     DB: comoD1(db), STRIPE_SECRET_KEY: 'sk_test_ejemplo', STRIPE_WEBHOOK_SECRET: 'x', RESEND_API_KEY: 'x', GESTION_CLAVE: CLAVE,
     CORREO_DE: 'GOCHIO <ejemplo@gochio.invalid>', CORREO_AVISOS: 'jefe@ejemplo.invalid', STRIPE_API: 'https://stripe.invalid', RESEND_API: 'https://correo.invalid',
   } as unknown as Env;
-  if (!previo) { await (await import('./ejemplos')).sembrar((r, d) => llamar(env, r, d), db, pagarSembrado); guardar(db); }
+  if (!previo) { await (await import('./ejemplos')).sembrar((r, d) => llamar(env, r, d), db, pagarSembrado, CLAVE_EJEMPLO); guardar(db); }
   return { db, env };
 }
 const pagarSembrado = (id: string) => Object.assign(sesiones[id], { status: 'complete', payment_status: 'paid', payment_intent: `ejemplo_${id.slice(8, 20)}` });
@@ -95,7 +97,8 @@ async function llamar(env: Env, ruta: string, datos?: unknown, tienda?: string |
   const hasta = Math.floor(Date.now() / 1000) + 3600;
   const headers = new Headers({ origin: ORIGEN, 'cf-connecting-ip': crypto.randomUUID() });
   const g = `gestion=${hasta}.${await hmac(CLAVE, `sesion:${hasta}`)}`;
-  headers.set('cookie', tienda ? `${g}; tienda=${await firmaTienda(env, tienda, hasta)}` : g);
+  const quien = tienda ? await env.DB.prepare('SELECT id, clave FROM tiendas WHERE id = ?').bind(tienda).first<{ id: string; clave: string | null }>() : null;
+  headers.set('cookie', quien ? `${g}; tienda=${await firmaTienda(env, quien, hasta)}` : g);
   const body = datos === undefined ? '' : JSON.stringify(datos);
   // Un objeto con lo justo de Request: el navegador no deja poner «origin» ni «cookie» en uno de verdad.
   const req = { url: ORIGEN + ruta, method: datos === undefined ? 'GET' : 'POST', headers, text: async () => body, json: async () => JSON.parse(body) };
@@ -106,7 +109,7 @@ export async function atender(ruta: string, init?: { method: string; body: strin
   const r = await llamar(env, ruta, init && JSON.parse(init.body), tiendaActual());
   if (r.ok && ruta === '/api/tiendas/salir') entrarComo(null);
   // El navegador no deja leer la cookie de la respuesta: se apunta aquí quién ha entrado.
-  if (r.ok && ruta === '/api/tiendas/entrar') entrarComo((await tiendasDeEjemplo()).find((t) => t.email === String(JSON.parse(init!.body).email).trim().toLowerCase())?.id ?? null);
+  if (r.ok && (ruta === '/api/tiendas/entrar' || ruta === '/api/tiendas/poner-clave')) entrarComo((await r.clone().json()).id);
   if (init) guardar(db);
   return r;
 }
@@ -114,11 +117,6 @@ let dentro: string | null = null;
 export function entrarComo(id: string | null) { dentro = id; try { id ? sessionStorage.setItem(TIENDA_KEY, id) : sessionStorage.removeItem(TIENDA_KEY); } catch { /* sin almacenamiento */ } }
 export async function tiendasDeEjemplo() {
   const { env } = await abrir();
-  return (await env.DB.prepare('SELECT id, nombre, email FROM tiendas WHERE activa = 1 ORDER BY creado, rowid').all<{ id: string; nombre: string; email: string }>()).results;
-}
-export async function ultimoCodigo(email: string) {
-  const { env } = await abrir();
-  const c = await env.DB.prepare(`SELECT texto FROM correos WHERE clave LIKE 'codigo:%' AND para = ? ORDER BY rowid DESC`).bind(email.trim().toLowerCase()).first<{ texto: string }>();
-  return c && /\d{6}/.exec(c.texto)?.[0];
+  return (await env.DB.prepare('SELECT id, tipo, email FROM tiendas WHERE clave IS NOT NULL AND activa = 1 ORDER BY creado, rowid').all<{ id: string; tipo: string; email: string }>()).results;
 }
 export function reiniciar() { try { localStorage.removeItem(GUARDA); sessionStorage.removeItem(TIENDA_KEY); localStorage.removeItem('gochio-cart-v2'); } catch { /* nada */ } }

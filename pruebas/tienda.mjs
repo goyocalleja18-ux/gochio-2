@@ -1,7 +1,7 @@
 // Prueba la tienda de principio a fin en local, sin internet: Stripe y Resend son dobles.
 // Uso: npm run pruebas
 import { spawn } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHmac, pbkdf2Sync } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,7 +54,11 @@ dev.stderr.on('data', (d) => (log += d));
 export const cerrar = () => { try { process.kill(-dev.pid); } catch { /* ya cerrado */ } doble.close(); rmSync(dir, { recursive: true, force: true }); };
 
 let ip = 1;
-const post = (ruta, datos, h = {}) => fetch(`${WEB}/api/${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: WEB, 'cf-connecting-ip': `10.0.0.${ip}`, ...h }, body: JSON.stringify(datos) }).then(async (r) => ({ s: r.status, h: r.headers, d: await r.json() }));
+// Lo que hace la cesta: suma lo que ve el cliente, con el envío, y lo manda para que el servidor lo compare.
+const PVP = { 'gc-001': 4900, 'gc-002': 4900, 'gc-003': 6900, 'gc-004': 6900, 'gc-005': 6900, 'gc-006': 6900, 'gc-007': 7900, 'gc-008': 7900 };
+const visto = (d) => (d.lineas ?? []).reduce((n, l) => n + (PVP[l.slug] ?? 0) * l.qty, 0) + ({ '07': 795, 35: 1495, 38: 1495, 51: 1495, 52: 1495 }[d.zip.slice(0, 2)] ?? 495);
+const post = (ruta, datos, h = {}) => mandar(ruta, ruta === 'pedido' && datos.zip && !('total' in datos) ? { ...datos, total: visto(datos) } : datos, h);
+const mandar = (ruta, datos, h = {}) => fetch(`${WEB}/api/${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: WEB, 'cf-connecting-ip': `10.0.0.${ip}`, ...h }, body: JSON.stringify(datos) }).then(async (r) => ({ s: r.status, h: r.headers, d: await r.json() }));
 const get = (ruta, h = {}) => fetch(`${WEB}/api/${ruta}`, { headers: h }).then(async (r) => ({ s: r.status, t: r.headers.get('content-type'), d: r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text() }));
 const avisar = (type, object, { firma = FIRMA, t = Math.floor(Date.now() / 1000) } = {}) => {
   const raw = JSON.stringify({ id: 'evt', type, data: { object } });
@@ -86,7 +90,7 @@ export async function todo() {
     assert.equal((await get('gestion/datos')).s, 401);
     assert.equal((await get('gestion/pedidos.csv')).s, 401);
     assert.equal((await get('gestion/datos', { cookie: `gestion=9999999999.${'0'.repeat(64)}` })).s, 401);
-    assert.equal((await post('gestion/stock', { code: 'GC-001', unidades: 5, antes: 0 })).s, 401);
+    assert.equal((await post('gestion/stock', { code: 'GC-001', motivo: 'llegan', cantidad: 5 })).s, 401);
     for (let i = 0; i < 8; i++) assert.equal((await post('gestion/entrar', { clave: 'mala' })).s, 401);
     assert.equal((await post('gestion/entrar', { clave: CLAVE })).s, 429);
     ip++;
@@ -99,11 +103,15 @@ export async function todo() {
     assert.equal((await post('pedido', {}, { origin: 'https://otra.test' })).s, 403);
   });
   await prueba('stock y apertura desde la gestión', async () => {
-    assert.equal((await g('stock', { code: 'GC-001', unidades: 3, antes: 0 })).s, 200);
-    assert.equal((await g('stock', { code: 'GC-001', unidades: 9, antes: 1 })).s, 409);
-    assert.equal((await g('stock', { code: 'GC-001', unidades: -1, antes: 3 })).s, 400);
-    await g('stock', { code: 'GC-003', unidades: 5, antes: 0 });
-    await g('stock', { code: 'GC-007', unidades: 1, antes: 0 });
+    assert.equal((await g('stock', { code: 'GC-001', motivo: 'llegan', cantidad: 5 })).s, 200);
+    assert.equal((await g('stock', { code: 'GC-001', motivo: 'rotas', cantidad: 6 })).s, 409); // no baja de 0
+    assert.equal((await g('stock', { code: 'GC-001', motivo: 'rotas', cantidad: 1 })).s, 200);
+    assert.equal((await g('stock', { code: 'GC-001', motivo: 'corregir', cantidad: 9, antes: 1 })).s, 409); // ha cambiado mientras tanto
+    assert.equal((await g('stock', { code: 'GC-001', motivo: 'corregir', cantidad: 3, antes: 4 })).s, 200);
+    for (const x of [{ cantidad: -1 }, { cantidad: 1.5 }, { cantidad: 2, motivo: 'inventado' }]) assert.equal((await g('stock', { code: 'GC-001', motivo: 'llegan', ...x })).s, 400);
+    await g('stock', { code: 'GC-003', motivo: 'llegan', cantidad: 5 });
+    const x = (await g('stock', { code: 'GC-007', motivo: 'llegan', cantidad: 1 })).d;
+    assert.deepEqual(x.movimientos.filter((m) => m.code === 'GC-001').map((m) => m.cambio), [-1, -1, 5]);
     assert.equal((await g('tienda', { abrir: true })).d.abierta, true);
     const e = await get('estado');
     assert.deepEqual([e.d.tienda, e.d.prueba, e.d.stock['gc-001'], e.d.stock['gc-002']], ['abierta', true, 3, 0]);
@@ -111,13 +119,17 @@ export async function todo() {
 
   let s1;
   await prueba('compra: el precio lo pone el servidor, aunque el navegador mienta', async () => {
-    const r = await post('pedido', { ...cliente, total: 1, lineas: [{ slug: 'gc-001', qty: 2, price: 0.01 }, { slug: 'gc-003', qty: 1, precio: 1 }] });
+    const lineas = [{ slug: 'gc-001', qty: 2, price: 0.01 }, { slug: 'gc-003', qty: 1, precio: 1 }];
+    assert.equal((await post('pedido', { ...cliente, total: 1, lineas })).s, 409); // solo se cobra lo que de verdad cuesta
+    assert.equal(await quedan('gc-001'), 3);
+    const r = await post('pedido', { ...cliente, lineas });
     assert.equal(r.s, 200);
     s1 = r.d.sesion;
     const d = sesiones.get(s1).d;
     assert.equal(d['line_items[0][price_data][unit_amount]'], '4900');
     assert.equal(d['line_items[1][price_data][unit_amount]'], '6900');
     assert.equal(d['line_items[0][quantity]'], '2');
+    assert.equal(d['shipping_options[0][shipping_rate_data][fixed_amount][amount]'], '495');
     assert.equal(d['payment_intent_data[shipping][address][postal_code]'], '08230');
     assert.ok(!Object.keys(d).some((k) => k.startsWith('payment_method_types')));
     assert.ok(Number(d.expires_at) - Date.now() / 1000 > 1800);
@@ -125,12 +137,39 @@ export async function todo() {
   });
   await prueba('datos incorrectos: mensaje claro y nada reservado', async () => {
     const con = (x) => post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 1 }], ...x });
-    for (const [x, campo] of [[{ email: 'ana@' }, 'email'], [{ zip: '35001' }, 'zip'], [{ zip: '99999' }, 'zip'], [{ address: '' }, 'address'], [{ last: ' ' }, 'name'], [{ terms: false }, 'terms']]) {
+    for (const [x, campo] of [[{ email: 'ana@' }, 'email'], [{ zip: '53001' }, 'zip'], [{ zip: '00100' }, 'zip'], [{ zip: '99999' }, 'zip'], [{ address: '' }, 'address'], [{ last: ' ' }, 'name'], [{ terms: false }, 'terms']]) {
       const r = await con(x);
       assert.deepEqual([r.s, r.d.campo], [400, campo]);
     }
     for (const lineas of [[], [{ slug: 'gc-003', qty: -1 }], [{ slug: 'gc-003', qty: 1.5 }], [{ slug: 'no', qty: 1 }], [{ slug: 'gc-003', qty: 11 }]]) assert.equal((await con({ lineas })).s, 400);
     assert.equal(await quedan('gc-003'), 4);
+  });
+  await prueba('envío: el precio sale del código postal y se cambia en la gestión', async () => {
+    const envio = async (zip, qty) => {
+      const r = await post('pedido', { ...cliente, zip, lineas: [{ slug: 'gc-003', qty }] });
+      assert.equal(r.s, 200);
+      const n = Number(sesiones.get(r.d.sesion).d['shipping_options[0][shipping_rate_data][fixed_amount][amount]']);
+      const x = sesiones.get(r.d.sesion); x.status = 'expired'; await avisar('checkout.session.expired', x);
+      return n;
+    };
+    for (const [zip, n] of [['28001', 495], ['07001', 795], ['35001', 1495], ['38001', 1495], ['51001', 1495], ['52001', 1495]]) assert.equal(await envio(zip, 1), n);
+    const base = { peninsula: [495, 495], baleares: [795, 795], canarias: [1495, 1495], ceuta: [1495, 1495] };
+    assert.equal((await g('envios', { ...base, ceuta: [1495] })).s, 400);
+    assert.equal((await g('envios', { ...base, ceuta: [-5, 1] })).s, 400);
+    await g('envios', { ...base, peninsula: [495, 700] });
+    ip++;
+    assert.equal((await post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 2 }] })).s, 409); // el cliente veía el precio viejo
+    await g('envios', base);
+  });
+  await prueba('precios: valen en la web al momento, y tu coste no sale de la gestión', async () => {
+    assert.equal((await g('precios', { linea: 'zenit', pvp: 6900, antes: 6000, coste: 1234 })).s, 400);
+    assert.equal((await g('precios', { linea: 'zenit', pvp: null, antes: null, coste: null })).s, 400);
+    assert.equal((await g('precios', { linea: 'zenit', pvp: 5900, antes: 6900, coste: 1234 })).s, 200);
+    const e = (await get('estado')).d;
+    assert.deepEqual(e.precios.zenit, { pvp: 5900, antes: 6900 });
+    assert.ok(!JSON.stringify(e).includes('1234'));
+    assert.equal((await post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 1 }] })).s, 409);
+    await g('precios', { linea: 'zenit', pvp: 6900, antes: null, coste: null });
   });
   await prueba('sin stock: no vende y no reserva a medias', async () => {
     const r = await post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 1 }, { slug: 'gc-002', qty: 1 }] });
@@ -166,10 +205,10 @@ export async function todo() {
     await avisar('checkout.session.completed', s);
     const p = (await get(`pedido?s=${s1}`)).d;
     id = p.id;
-    assert.deepEqual([p.estado, p.total, p.email], ['pagado', 16700, 'a•••@prueba.test']);
+    assert.deepEqual([p.estado, p.total, p.email], ['pagado', 17195, 'a•••@prueba.test']);
     const suyos = correos.filter((c) => c.k.startsWith(id));
     assert.deepEqual(suyos.map((c) => c.to[0]).sort(), ['ana@prueba.test', 'jefe@prueba.test']);
-    assert.match(suyos[0].text, /167,00/);
+    assert.match(suyos[0].text, /Envío: 4,95[\s\S]*171,95/);
     assert.equal(await quedan('gc-001'), 1);
     assert.equal(await avisar('checkout.session.expired', s), 200); // tarde y fuera de orden: no cambia nada
     assert.equal(await quedan('gc-001'), 1);
@@ -219,7 +258,7 @@ export async function todo() {
     await avisar('charge.refunded', { payment_intent: 'pi_1', amount_refunded: 4900 });
     const p = async () => (await get('gestion/datos', { cookie: galleta })).d.pedidos.find((x) => x.id === id);
     assert.deepEqual([(await p()).estado, (await p()).devuelto], ['enviado', 4900]);
-    await avisar('charge.refunded', { payment_intent: 'pi_1', amount_refunded: 16700 });
+    await avisar('charge.refunded', { payment_intent: 'pi_1', amount_refunded: 17195 });
     assert.equal((await p()).estado, 'devuelto');
   });
   await prueba('formularios: se guardan, avisan y paran robots', async () => {
@@ -264,87 +303,162 @@ export async function todo() {
     for (let i = 0; i < 14; i++) rs.push((await post('pedido', { ...cliente, lineas: [] })).s);
     assert.ok(rs.includes(429));
   });
-  // --- Tiendas en depósito
-  let t1, t2, llave;
-  const alm = async () => Object.fromEntries((await get('gestion/datos', { cookie: galleta })).d.stock.map((s) => [s.code, s.unidades]));
-  const pon = async (code, unidades) => g('stock', { code, unidades, antes: (await alm())[code] });
+  // --- Tiendas
+  let t1, t2, llave, llave2;
+  const alm = async () => Object.fromEntries((await get('gestion/datos', { cookie: galleta })).d.stock.map((x) => [x.code, x.unidades]));
+  const pon = async (code, n) => g('stock', { code, motivo: 'corregir', cantidad: n, antes: (await alm())[code] });
   const de = (r, id) => r.d.tiendas.find((t) => t.id === id);
   const s = (ruta, datos, c = llave) => post(`tiendas/${ruta}`, datos, c ? { cookie: c } : {});
-  const llega = async (email) => { await post('tiendas/codigo', { email }); return correos.findLast((c) => [c.to].flat().includes(email)).subject.slice(0, 6); };
+  const yo = async (c = llave) => (await get('tiendas/datos', { cookie: c })).d.tienda;
+  const hay = (t, code) => t.deposito.find((l) => l.code === code)?.qty ?? 0;
+  const derivar = (email, clave) => pbkdf2Sync(clave, `gochio:${email}`, 600000, 32, 'sha256').toString('hex');
+  const llaveDe = (r) => new URL(r.d.enlace).searchParams.get('llave');
   await prueba('fichas de tienda: solo con contraseña, y un email no sirve para dos', async () => {
     assert.equal((await get('gestion/tiendas')).s, 401);
-    assert.equal((await post('gestion/tienda-guardar', { nombre: 'X' })).s, 401);
-    assert.equal((await g('tienda-guardar', { nombre: '' })).s, 400);
-    t1 = (await g('tienda-guardar', { nombre: 'Uno', email: 'Uno@prueba.test', recargo: true, plazo: '30', notas: 'secreto' })).d.id;
-    t2 = (await g('tienda-guardar', { nombre: 'Dos', email: 'dos@prueba.test' })).d.id;
-    assert.equal((await g('tienda-guardar', { nombre: 'Tres', email: 'uno@prueba.test' })).s, 409);
+    assert.equal((await post('gestion/tienda-guardar', { nombre: 'X', tipo: 'compra' })).s, 401);
+    for (const x of [{ nombre: '', tipo: 'compra' }, { nombre: 'X' }, { nombre: 'X', tipo: 'compra', descuento: '100' }]) assert.equal((await g('tienda-guardar', x)).s, 400);
+    t1 = (await g('tienda-guardar', { nombre: 'Uno', tipo: 'deposito', email: 'Uno@prueba.test', recargo: true, plazo: '30', notas: 'secreto' })).d.id;
+    t2 = (await g('tienda-guardar', { nombre: 'Dos', tipo: 'compra', descuento: '50', email: 'dos@prueba.test' })).d.id;
+    assert.equal((await g('tienda-guardar', { nombre: 'Tres', tipo: 'compra', email: 'uno@prueba.test' })).s, 409);
   });
-  await prueba('dejar gafas: baja el almacén y no deja más de las que hay', async () => {
-    await pon('GC-007', 10); await pon('GC-003', 5);
-    const r = await g('entregar', { tienda: t1, lineas: { 'GC-007': 6, 'GC-003': 5 } });
-    assert.match(r.d.numero, /^ALB-\d{4}-0001$/);
-    assert.equal((await alm())['GC-007'], 4);
-    assert.equal(await quedan('gc-003'), 0);
-    assert.equal((await g('entregar', { tienda: t2, lineas: { 'GC-007': 1, 'GC-003': 1 } })).s, 409);
-    assert.equal((await alm())['GC-007'], 4); // no se queda a medias
-    assert.equal((await g('entregar', { tienda: t2, lineas: { 'GC-007': 1.5 } })).s, 400);
-    assert.equal((await g('entregar', { tienda: t1, tipo: 'devolucion', lineas: { 'GC-007': 1 } })).s, 200);
-    assert.equal((await alm())['GC-007'], 5);
-    assert.equal((await g('entregar', { tienda: t1, tipo: 'devolucion', lineas: { 'GC-007': 6 } })).s, 409);
-  });
-  await prueba('la tienda entra con un código, que caduca a los cinco fallos', async () => {
-    assert.equal((await get('tiendas/datos')).s, 401);
-    assert.equal((await post('tiendas/codigo', { email: 'nadie@prueba.test' })).s, 200);
-    let n = await llega('uno@prueba.test');
-    const mal = n === '000000' ? '111111' : '000000';
-    for (let i = 0; i < 5; i++) assert.equal((await s('entrar', { email: 'uno@prueba.test', codigo: mal }, null)).s, 401);
-    assert.equal((await s('entrar', { email: 'uno@prueba.test', codigo: n }, null)).s, 401);
-    n = await llega('uno@prueba.test');
-    const r = await s('entrar', { email: 'uno@prueba.test', codigo: n }, null);
-    assert.equal(r.s, 200);
+  await prueba('acceso: la tienda pone su contraseña con un enlace de un solo uso', async () => {
+    const clave = derivar('uno@prueba.test', 'una frase mía');
+    assert.equal((await s('entrar', { email: 'uno@prueba.test', clave }, null)).s, 401); // aún no tiene
+    const viejo = llaveDe(await g('acceso', { tienda: t1 }));
+    const l = llaveDe(await g('acceso', { tienda: t1 }));
+    assert.equal((await s('invitacion', { llave: viejo }, null)).s, 404); // el último enlace anula el anterior
+    assert.equal((await s('invitacion', { llave: l }, null)).d.email, 'uno@prueba.test');
+    assert.equal((await s('poner-clave', { llave: l, clave: 'corta' }, null)).s, 400);
+    const r = await s('poner-clave', { llave: l, clave }, null);
+    assert.match(r.h.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
     llave = r.h.get('set-cookie').split(';')[0];
-    assert.equal((await s('entrar', { email: 'uno@prueba.test', codigo: n }, null)).s, 401); // de un solo uso
+    assert.equal((await s('poner-clave', { llave: l, clave }, null)).s, 404);
+    const db = base();
+    assert.ok(!JSON.stringify(db.prepare('SELECT * FROM tiendas').all()).includes(clave)); // no se guarda tal cual
+    db.close();
+    assert.equal((await s('entrar', { email: 'UNO@prueba.test ', clave }, null)).s, 200);
+    assert.equal((await s('entrar', { email: 'uno@prueba.test', clave: derivar('uno@prueba.test', 'otra') }, null)).s, 401);
+    assert.equal((await s('olvidada', { email: 'nadie@prueba.test' }, null)).s, 200); // no dice si existe
+    const dos = await s('poner-clave', { llave: llaveDe(await g('acceso', { tienda: t2 })), clave: derivar('dos@prueba.test', 'clave de dos') }, null);
+    llave2 = dos.h.get('set-cookie').split(';')[0];
+  });
+  await prueba('cambiar la contraseña cierra las sesiones abiertas, y adivinarla se frena', async () => {
+    const vieja = llave;
+    await s('olvidada', { email: 'uno@prueba.test' }, null);
+    const c = correos.findLast((x) => [x.to].flat().includes('uno@prueba.test'));
+    const l = /llave=(\w+)/.exec(c.text)[1];
+    llave = (await s('poner-clave', { llave: l, clave: derivar('uno@prueba.test', 'nueva clave') }, null)).h.get('set-cookie').split(';')[0];
+    assert.equal((await get('tiendas/datos', { cookie: vieja })).s, 401);
+    assert.equal((await get('tiendas/datos', { cookie: llave })).s, 200);
+    const rs = [];
+    for (let i = 0; i < 12; i++) { ip++; rs.push((await s('entrar', { email: 'uno@prueba.test', clave: '0'.repeat(64) }, null)).s); }
+    assert.ok(rs.includes(429)); // aunque cambie de conexión
   });
   await prueba('la tienda ve solo lo suyo, nunca tus notas ni la gestión', async () => {
     const r = await get('tiendas/datos', { cookie: llave });
     assert.equal(r.d.tienda.nombre, 'Uno');
-    assert.ok(!JSON.stringify(r.d).includes('secreto') && !JSON.stringify(r.d).includes('Dos'));
+    assert.ok(!/secreto|Dos|clave"/.test(JSON.stringify(r.d)));
     assert.equal((await get('gestion/datos', { cookie: llave })).s, 401);
     assert.equal((await get('tiendas/datos', { cookie: llave.replace(t1, t2) })).s, 401);
-    const otro = (await g('entregar', { tienda: t2, lineas: { 'GC-007': 1 } })).d.tiendas.find((t) => t.id === t2).albaranes[0];
-    await s('confirmar', { id: otro.id });
-    assert.equal(de(await get('gestion/tiendas', { cookie: galleta }), t2).albaranes[0].confirmado, null);
-    const mio = r.d.tienda.albaranes[0].id;
-    assert.ok((await s('confirmar', { id: mio })).d.tienda.albaranes[0].confirmado);
   });
-  await prueba('recuento: se factura solo lo vendido, con IVA y recargo', async () => {
-    assert.equal((await s('contar', { quedan: { 'GC-007': 3 } })).s, 400); // falta una referencia
-    assert.equal((await s('contar', { quedan: { 'GC-007': 9, 'GC-003': 5 } })).s, 400);
-    assert.equal((await s('contar', { quedan: { 'GC-007': 3, 'GC-003': 4 } })).s, 200);
-    assert.equal((await s('contar', { quedan: { 'GC-007': 3, 'GC-003': 4 } })).s, 409);
-    let r = de(await get('gestion/tiendas', { cookie: galleta }), t1);
-    assert.equal(r.deposito.find((l) => l.code === 'GC-007').qty, 5); // hasta que lo aceptas no cambia
-    const id = r.recuentos[0].id;
-    r = de(await g('recuento-aceptar', { id }), t1);
-    assert.equal(r.deposito.find((l) => l.code === 'GC-007').qty, 3);
-    assert.equal(r.recuentos[0].total, null); // sin precios no se inventa
-    assert.equal((await g('facturado', { id, numero: 'F-1' })).s, 409);
-    assert.equal((await g('precios', { air: 1000, alba: -1, zenit: 2000 })).s, 400);
-    r = de(await g('precios', { air: 1000, alba: 3000, zenit: 2000 }), t1);
-    assert.deepEqual([r.recuentos[0].base, r.recuentos[0].iva, r.recuentos[0].re, r.recuentos[0].total], [8000, 1680, 416, 10096]);
-    r = de(await g('facturado', { id, numero: 'F-1' }), t1);
-    assert.equal(r.recuentos[0].vence - r.recuentos[0].facturado, 30 * 86400);
-    assert.equal((await g('facturado', { id, numero: 'F-2' })).s, 409);
-    r = de(await g('precios', { air: 1, alba: 1, zenit: 1 }), t1);
-    assert.equal(r.recuentos[0].total, 10096); // lo facturado no cambia
-    assert.ok(de(await g('cobrado', { id }), t1).recuentos[0].cobrado);
-    assert.equal((await alm())['GC-007'], 4); // vender en tienda no toca el almacén
-  });
-  await prueba('la tienda pide gafas y te llega; una tienda dada de baja ya no entra', async () => {
+  await prueba('depósito: pide, sale con albarán, y cuenta cuando la tienda lo recibe', async () => {
+    await pon('GC-007', 10); await pon('GC-003', 5);
     assert.equal((await s('pedir', { lineas: {} })).s, 400);
-    assert.equal((await s('pedir', { lineas: { 'GC-001': 2 }, nota: 'pronto' })).s, 200);
-    assert.equal((await get('gestion/datos', { cookie: galleta })).d.mensajes[0].tipo, 'reposicion');
-    await g('tienda-guardar', { id: t1, nombre: 'Uno', email: 'uno@prueba.test', activa: false });
+    assert.equal((await s('pedir', { lineas: { 'GC-007': 1.5 } })).s, 400);
+    assert.equal((await s('pedir', { lineas: { 'GC-007': 1, 'GC-003': 6 } })).s, 409);
+    assert.equal((await alm())['GC-007'], 10); // no se queda a medias
+    const { pedido } = (await s('pedir', { lineas: { 'GC-007': 6, 'GC-003': 5 }, nota: 'pronto' })).d;
+    const a = (await get('gestion/datos', { cookie: galleta })).d.stock;
+    assert.deepEqual(a.filter((x) => ['GC-003', 'GC-007'].includes(x.code)).map((x) => [x.unidades, x.reservadas >= 5]), [[4, true], [0, true]]); // en el orden del catálogo: ALBA antes que ZENIT
+    assert.equal(await quedan('gc-003'), 0); // la web ya no las vende
+    assert.equal((await s('recibido', { id: pedido })).s, 409); // aún no ha salido
+    const p = de(await g('tienda-enviar', { id: pedido, seguimiento: 'X1' }), t1).pedidos[0];
+    assert.match(p.albaran, /^ALB-\d{4}-0001$/);
+    assert.equal((await g('tienda-enviar', { id: pedido })).s, 409);
+    assert.equal(hay(await yo(), 'GC-007'), 0);
+    assert.equal((await s('recibido', { id: pedido }, llave2)).s, 409); // otra tienda no puede
+    await s('recibido', { id: pedido });
+    assert.equal(hay(await yo(), 'GC-007'), 6);
+    assert.equal((await g('tienda-anular', { id: pedido })).s, 409);
+    const otro = (await s('pedir', { lineas: { 'GC-007': 2 } })).d.pedido;
+    await g('tienda-anular', { id: otro });
+    assert.equal((await alm())['GC-007'], 4);
+    assert.equal((await g('tienda-recoger', { tienda: t1, lineas: { 'GC-007': 7 } })).s, 409);
+    await g('tienda-recoger', { tienda: t1, lineas: { 'GC-007': 1 } });
+    assert.deepEqual([hay(await yo(), 'GC-007'), (await alm())['GC-007']], [5, 5]);
+  });
+  await prueba('«He vendido 1»: resta, se deshace y nunca baja de cero', async () => {
+    const v = (await s('vendida', { code: 'GC-007' })).d;
+    assert.deepEqual([hay(v.tienda, 'GC-007'), v.tienda.vendidas.uds], [4, 1]);
+    assert.equal((await s('deshacer', { id: v.venta }, llave2)).s, 409);
+    assert.equal(hay((await s('deshacer', { id: v.venta })).d.tienda, 'GC-007'), 5);
+    assert.equal((await s('vendida', { code: 'GC-001' })).s, 409);
+    const rs = await Promise.all(Array.from({ length: 7 }, () => s('vendida', { code: 'GC-003' })));
+    assert.equal(rs.filter((r) => r.s === 200).length, 5);
+    for (const r of rs.filter((x) => x.s === 200).slice(1)) await s('deshacer', { id: r.d.venta });
+    assert.equal(hay(await yo(), 'GC-003'), 4);
+    assert.equal((await alm())['GC-007'], 5); // vender en la tienda no toca tu almacén
+  });
+  await prueba('revisión: compara lo que debería haber con lo que hay, y las dudas las decides tú', async () => {
+    const debe = { 'GC-003': 4, 'GC-007': 5 };
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4 } })).s, 400); // falta contar una
+    assert.equal((await s('revisar', { debe: { ...debe, 'GC-007': 9 }, hay: debe })).s, 409); // miraba números viejos
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4, 'GC-007': 3 } })).s, 400); // no dice qué pasó
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 6, 'GC-007': 5 } })).s, 409); // hay más de las posibles
+    const r = await s('revisar', { debe, hay: { 'GC-003': 3, 'GC-007': 3 }, motivos: { 'GC-003': 'vendidas', 'GC-007': 'nose' } });
+    assert.deepEqual([r.s, r.d.dudas, r.d.tienda.revisiones[0].uds], [200, true, 2]);
+    const id = r.d.tienda.revisiones[0].id;
+    assert.equal((await g('facturar', { id, numero: 'F-1' })).s, 409); // antes, decidir
+    const x = de(await g('dudas', { id, cobrar: true }), t1);
+    assert.deepEqual([hay(x, 'GC-007'), x.revisiones[0].uds, x.revisiones[0].total], [3, 4, null]); // sin descuento no se inventa
+    assert.equal((await g('dudas', { id, cobrar: true })).s, 409);
+    assert.equal((await g('facturar', { id, numero: 'F-1' })).s, 409);
+    const ficha = { id: t1, nombre: 'Uno', tipo: 'deposito', email: 'uno@prueba.test', recargo: true, plazo: '30' };
+    const y = de(await g('tienda-guardar', { ...ficha, descuento: '40' }), t1).revisiones[0];
+    // ZENIT 69 € → 57,02 sin IVA → 34,21. ALBA 79 € → 65,29 → 39,17. Dos de cada.
+    assert.deepEqual([y.base, y.iva, y.re, y.total], [14676, 3082, 763, 18521]);
+    const PDF = Buffer.from('%PDF-1.4 prueba').toString('base64');
+    assert.equal((await g('facturar', { id, numero: 'F-1', pdf: 'PHNjcmlwdD4=' })).s, 400);
+    const f = de(await g('facturar', { id, numero: 'F-1', pdf: PDF }), t1).revisiones[0];
+    assert.equal(f.vence - f.facturado, 30 * 86400);
+    assert.equal((await g('facturar', { id, numero: 'F-2' })).s, 409);
+    await g('tienda-guardar', { ...ficha, descuento: '10' });
+    const z = await yo();
+    assert.equal(z.revisiones[0].total, 18521); // lo facturado no cambia
+    assert.deepEqual([(await get(`tiendas/factura?ref=${id}`, { cookie: llave })).t, (await get(`tiendas/factura?ref=${id}`, { cookie: llave2 })).s, (await get(`gestion/factura?ref=${id}`, { cookie: galleta })).t], ['application/pdf', 404, 'application/pdf']);
+    assert.ok(de(await g('cobrado', { id }), t1).revisiones[0].cobrado);
+  });
+  await prueba('todo cuadra: sin ventas no hay factura; y el aviso de los 15 días sale una vez', async () => {
+    const debe = { 'GC-003': 3, 'GC-007': 3 };
+    const r = await s('revisar', { debe, hay: debe });
+    assert.equal(r.d.tienda.revisiones[0].uds, 0);
+    assert.equal((await g('facturar', { id: r.d.tienda.revisiones[0].id, numero: 'F-9' })).s, 409);
+    const db = base();
+    db.exec(`UPDATE revisiones SET creado = creado - 16 * 86400`);
+    db.close();
+    await cron(); await cron();
+    assert.equal(correos.filter((c) => c.subject === 'Toca revisar tus gafas GOCHIO').length, 1);
+  });
+  await prueba('compra directa: pide, se factura el pedido, sin stock ni revisiones', async () => {
+    const r = await s('pedir', { lineas: { 'GC-007': 2 } }, llave2);
+    const p = r.d.tienda.pedidos[0];
+    assert.deepEqual([p.lineas[0].precio, p.base, p.re], [3264, 6528, 0]); // 79 / 1,21 a la mitad
+    assert.equal((await alm())['GC-007'], 3);
+    await g('tienda-enviar', { id: p.id });
+    const x = (await s('recibido', { id: p.id }, llave2)).d.tienda;
+    assert.deepEqual([x.deposito, x.revisar, x.pedidos[0].albaran.endsWith('-0003')], [[], null, true]);
+    assert.equal((await s('vendida', { code: 'GC-007' }, llave2)).s, 400);
+    assert.equal((await s('revisar', { debe: {}, hay: {} }, llave2)).s, 409);
+    await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuento: '20', email: 'dos@prueba.test' });
+    assert.equal((await yo(llave2)).pedidos[0].base, 6528); // el precio quedó fijado al pedir
+    assert.equal((await g('facturar', { id: p.id, numero: 'F-1' })).s, 409); // número repetido
+    assert.equal(de(await g('facturar', { id: p.id, numero: 'F-2' }), t2).pedidos[0].factura, 'F-2');
+    assert.equal((await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'compra', email: 'uno@prueba.test' })).s, 409); // aún tiene depósito
+  });
+  await prueba('cambiar el email o dar de baja la tienda le cierra la puerta', async () => {
+    await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuento: '20', email: 'otro@prueba.test' });
+    assert.equal((await get('tiendas/datos', { cookie: llave2 })).s, 401);
+    await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'deposito', email: 'uno@prueba.test', activa: false });
     assert.equal((await get('tiendas/datos', { cookie: llave })).s, 401);
   });
   await prueba('cerrar la venta', async () => {

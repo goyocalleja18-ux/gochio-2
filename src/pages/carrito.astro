@@ -43,12 +43,12 @@ import { mediosDePago, venta, dato } from '../data/legal';
         <h2 id="sum-h" class="title">Resumen</h2>
         <dl>
           <div><dt>Subtotal</dt><dd class="num" data-co-sub></dd></div>
-          <div><dt>Envío</dt><dd>Gratis</dd></div>
-          <div class="tot"><dt>Total <small class="muted">IVA incluido</small></dt><dd class="num" data-co-total></dd></div>
+          <div><dt>Envío <small class="muted" data-co-zona></small></dt><dd class="num" data-co-envio></dd></div>
+          <div class="tot"><dt>Total <small class="muted" data-co-nota>IVA incluido</small></dt><dd class="num" data-co-total></dd></div>
           <div class="vat"><dt>De los que IVA (21 %)</dt><dd class="num" data-co-vat></dd></div>
         </dl>
         <ul class="sum-perks">
-          <li><Icon name="truck" /> Envío gratis, siempre</li>
+          <li><Icon name="truck" /> Precio del envío según tu dirección</li>
           <li><Icon name="return" /> 14 días para devolverlas</li>
           <li><Icon name="shield" /> 3 años de garantía legal</li>
         </ul>
@@ -58,13 +58,17 @@ import { mediosDePago, venta, dato } from '../data/legal';
 </Base>
 
 <script>
-  import { read, renderLines, total, eur, item } from '../scripts/cart';
+  import { read, renderLines, total, count, eur, item, ponerPrecios } from '../scripts/cart';
+  import { ZONAS, costeEnvio, enviosBase, minimo, zonaDe } from '../data/envio';
   import { enviar, estadoTienda, ir, parametros } from '../scripts/api';
   const list = document.querySelector<HTMLElement>('[data-co-lines]')!;
   const empty = document.querySelector<HTMLElement>('[data-co-empty]')!;
   const form = document.querySelector<HTMLFormElement>('[data-co-form]')!;
   const sum = document.querySelector<HTMLElement>('[data-co-sum]')!;
   const msg = document.querySelector<HTMLElement>('[data-co-msg]')!;
+  const cp = form.querySelector<HTMLInputElement>('#co-zip')!;
+  let envios = enviosBase;
+  let cobro = 0; // en céntimos: lo que el cliente está viendo, y lo único que se le puede cobrar
   const paint = () => {
     const lines = read();
     const has = lines.length > 0;
@@ -72,10 +76,18 @@ import { mediosDePago, venta, dato } from '../data/legal';
     empty.hidden = has;
     form.hidden = !has;
     sum.hidden = !has;
-    const t = total(lines);
-    document.querySelector('[data-co-sub]')!.textContent = eur(t);
+    // El envío sale del código postal: hasta que no está, no se da un total como definitivo.
+    const zona = zonaDe(cp.value.trim());
+    const gafas = Math.round(total(lines) * 100);
+    const envio = zona ? costeEnvio(envios, zona, count(lines)) : null;
+    cobro = gafas + (envio ?? 0);
+    const t = cobro / 100;
+    document.querySelector('[data-co-envio]')!.textContent = envio === null ? `desde ${eur(minimo(envios) / 100)}` : eur(envio / 100);
+    document.querySelector('[data-co-zona]')!.textContent = zona ? ZONAS.find((z) => z.id === zona)!.nombre : 'Pon tu código postal';
+    document.querySelector('[data-co-nota]')!.textContent = zona ? 'IVA incluido' : 'IVA incluido, sin envío';
+    document.querySelector('[data-co-sub]')!.textContent = eur(gafas / 100);
     document.querySelector('[data-co-total]')!.textContent = eur(t);
-    document.querySelector('[data-co-total-btn]')!.textContent = eur(t);
+    document.querySelector('[data-co-total-btn]')!.textContent = zona ? eur(t) : `${eur(t)} + envío`;
     document.querySelector('[data-co-vat]')!.textContent = eur(Math.round((t - t / 1.21) * 100) / 100);
   };
   const aviso = document.querySelector<HTMLElement>('[data-co-aviso]')!;
@@ -102,11 +114,15 @@ import { mediosDePago, venta, dato } from '../data/legal';
     const d = JSON.parse(sessionStorage.getItem(GUARDA) || '{}');
     form.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])').forEach((i) => { if (d[i.name]) i.value = d[i.name]; });
   } catch { /* sin almacenamiento */ }
+  cp.addEventListener('input', paint);
+  paint();
 
   const cargar = () => estadoTienda().then((e) => {
     abierta = e.tienda === 'abierta';
     prueba = e.prueba;
     stock = e.stock;
+    if (e.envios) envios = e.envios;
+    if (e.precios) ponerPrecios(e.precios); else paint();
     if (!abierta) avisar('La venta online todavía no está abierta. Guardamos tu cesta en este navegador.');
     revisar();
   });
@@ -139,7 +155,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
     pagar.disabled = true;
     msg.dataset.state = '';
     msg.textContent = 'Abriendo el pago seguro…';
-    const r = await enviar('pedido', { ...d, terms: true, lineas: read(), anterior });
+    const r = await enviar('pedido', { ...d, terms: true, lineas: read(), total: cobro, anterior });
     if (r.ok && r.data.url) {
       try { if (r.data.sesion) sessionStorage.setItem('gochio-pago', r.data.sesion); } catch { /* sin almacenamiento */ }
       ir(r.data.url);
@@ -150,7 +166,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
     fallo(r.data.error);
     const campo = r.data.campo && form.querySelector<HTMLInputElement>(`[name="${r.data.campo}"]`);
     if (campo) { campo.setAttribute('aria-invalid', 'true'); campo.focus(); }
-    if (r.data.agotadas || r.data.cerrada) cargar();
+    if (r.data.agotadas || r.data.cerrada || r.data.precio) cargar();
   });
   // Si vuelve con el botón «atrás», la página puede venir congelada: se reactiva.
   window.addEventListener('pageshow', (e) => { if (e.persisted) { enviando = false; msg.textContent = ''; paint(); cargar(); } });

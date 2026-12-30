@@ -1,4 +1,5 @@
 ---
+import Pvp from './Pvp.astro';
 import { families, euro, type FamilyId } from '../data/coleccion';
 interface Props { current?: FamilyId }
 const { current } = Astro.props;
@@ -21,7 +22,7 @@ const { current } = Astro.props;
           <tr><th scope="row">Categoría</th>{families.map((f) => <td class:list={['num', { cur: f.id === current }]}>{f.category}</td>)}</tr>
           <tr><th scope="row">Para qué sí</th>{families.map((f) => <td class:list={{ cur: f.id === current }}>{f.yes.slice(0, 3).join(' · ')}</td>)}</tr>
           <tr><th scope="row">Para qué no</th>{families.map((f) => <td class:list={{ cur: f.id === current }}>{f.careful[0]}</td>)}</tr>
-          <tr><th scope="row">Precio</th>{families.map((f) => <td class:list={['num', 'price', { cur: f.id === current }]}>{euro(f.price)}</td>)}</tr>
+          <tr><th scope="row">Precio</th>{families.map((f) => <td class:list={['num', 'price', { cur: f.id === current }]}><Pvp linea={f.id} /></td>)}</tr>
         </tbody>
       </table>
     </div>

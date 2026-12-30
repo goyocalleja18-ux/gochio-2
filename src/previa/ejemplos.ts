@@ -1,8 +1,11 @@
 // SOLO VISTA PREVIA. Datos inventados y marcados como ejemplo. Se crean usando el servidor de verdad.
 import type { Database } from 'sql.js';
+import { derivar } from '../scripts/clave';
+import { enviosBase, costeEnvio } from '../data/envio';
+import { familyById, products } from '../data/coleccion';
 type Llamar = (ruta: string, datos?: unknown) => Promise<Response>;
 
-export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) => void) {
+export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) => void, CLAVE_EJEMPLO: string) {
   const ok = async (ruta: string, datos: unknown) => {
     const r = await llamar(`/api/${ruta}`, datos);
     const d = await r.json();
@@ -10,32 +13,48 @@ export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) 
     return d;
   };
   const DIA = 86400;
-  const stock: Record<string, number> = { 'GC-001': 60, 'GC-002': 40, 'GC-003': 90, 'GC-004': 50, 'GC-005': 45, 'GC-006': 55, 'GC-007': 70, 'GC-008': 65 };
-  for (const [code, unidades] of Object.entries(stock)) await ok('gestion/stock', { code, unidades, antes: 0 });
+  const ahora = Math.floor(Date.now() / 1000);
+  // Las fechas se atrasan para que el ejemplo tenga recorrido.
+  const atrasar = (id: string, dias: number) => db.run('UPDATE pedidos_tienda SET creado = ?1 - 86400, enviado = ?1, recibido = CASE WHEN recibido IS NULL THEN NULL ELSE ?1 END WHERE id = ?2', [ahora - dias * DIA, id]);
+  const stock: Record<string, number> = { 'GC-001': 100, 'GC-002': 80, 'GC-003': 110, 'GC-004': 70, 'GC-005': 75, 'GC-006': 55, 'GC-007': 90, 'GC-008': 80 };
+  for (const [code, cantidad] of Object.entries(stock)) await ok('gestion/stock', { code, cantidad, motivo: 'llegan' });
   await ok('gestion/tienda', { abrir: true });
 
-  const tienda = async (n: number, o: Record<string, unknown>) =>
-    (await ok('gestion/tienda-guardar', { razon: `Razón social de ejemplo ${n}`, nif: 'NIF de ejemplo', direccion: 'Calle de ejemplo 1', cp: '00000', contacto: 'Persona de ejemplo', email: `tienda${n}@ejemplo.invalid`, telefono: '000 000 000', horario: 'Lunes a sábado (ejemplo)', plazo: '', ...o })).id as string;
-  const t1 = await tienda(1, { nombre: 'Ejemplo · Tienda de bicis', ciudad: 'Girona', recargo: false, notas: 'Nota interna de ejemplo: solo la ves tú.' });
-  const t2 = await tienda(2, { nombre: 'Ejemplo · Óptica', ciudad: 'Madrid', recargo: true });
-  const t3 = await tienda(3, { nombre: 'Ejemplo · Surf shop', ciudad: 'San Sebastián', recargo: false });
+  const tienda = async (n: number, o: Record<string, unknown>) => {
+    const email = `tienda${n}@ejemplo.invalid`;
+    const { id } = await ok('gestion/tienda-guardar', { razon: `Razón social de ejemplo ${n}`, nif: 'NIF de ejemplo', direccion: 'Calle de ejemplo 1', cp: '00000', contacto: 'Persona de ejemplo', email, telefono: '000 000 000', horario: 'Lunes a sábado (ejemplo)', plazo: '30', ...o });
+    if (n < 3) {
+      const { enlace } = await ok('gestion/acceso', { tienda: id });
+      await ok('tiendas/poner-clave', { llave: new URL(enlace).searchParams.get('llave'), clave: await derivar(email, CLAVE_EJEMPLO) });
+    }
+    return id as string;
+  };
+  const t1 = await tienda(1, { nombre: 'Ejemplo · Tienda de bicis', ciudad: 'Girona', tipo: 'deposito', descuento: '40', recargo: false, notas: 'Nota de ejemplo: solo la ves tú.' });
+  const t2 = await tienda(2, { nombre: 'Ejemplo · Óptica', ciudad: 'Madrid', tipo: 'compra', descuento: '45', recargo: true });
+  await tienda(3, { nombre: 'Ejemplo · Surf shop', ciudad: 'San Sebastián', tipo: 'deposito', descuento: '', recargo: false });
 
-  await ok('gestion/entregar', { tienda: t1, lineas: { 'GC-001': 4, 'GC-003': 6, 'GC-007': 4, 'GC-008': 4 } });
-  await ok('gestion/entregar', { tienda: t2, lineas: { 'GC-002': 3, 'GC-003': 5, 'GC-005': 4 } });
-  await ok('gestion/contar', { tienda: t1, quedan: { 'GC-001': 3, 'GC-003': 2, 'GC-007': 2, 'GC-008': 3 } });
-  // Las fechas se atrasan para que el ejemplo tenga recorrido.
-  const ahora = Math.floor(Date.now() / 1000);
-  db.run('UPDATE albaranes SET creado = ?, confirmado = ? WHERE tienda = ?', [ahora - 36 * DIA, ahora - 35 * DIA, t1]);
-  db.run('UPDATE albaranes SET creado = ?, confirmado = ? WHERE tienda = ?', [ahora - 17 * DIA, ahora - 17 * DIA, t2]);
-  db.run('UPDATE recuentos SET creado = ? WHERE tienda = ?', [ahora - 20 * DIA, t1]);
-  await ok('gestion/entregar', { tienda: t1, lineas: { 'GC-003': 4, 'GC-007': 2 }, nota: 'Reposición (ejemplo)' });
-  await ok('gestion/entregar', { tienda: t3, lineas: { 'GC-004': 4, 'GC-005': 3, 'GC-006': 5 } });
+  // Depósito: recibió 18, a los 15 días revisó y ahora le vuelve a tocar.
+  const a = (await ok('gestion/tienda-pedido', { tienda: t1, entregado: true, lineas: { 'GC-001': 4, 'GC-003': 6, 'GC-007': 4, 'GC-008': 4 } })).pedido;
+  atrasar(a, 32);
+  const debe = { 'GC-001': 4, 'GC-003': 6, 'GC-007': 4, 'GC-008': 4 };
+  const { tiendas } = await ok('gestion/tienda-revisar', { tienda: t1, debe, hay: { 'GC-001': 3, 'GC-003': 3, 'GC-007': 2, 'GC-008': 4 }, motivos: { 'GC-001': 'vendidas', 'GC-003': 'vendidas', 'GC-007': 'vendidas' } });
+  db.run('UPDATE revisiones SET creado = ? WHERE id = ?', [ahora - 16 * DIA, tiendas.find((t: { id: string }) => t.id === t1).revisiones[0].id]);
+  const b = (await ok('gestion/tienda-pedido', { tienda: t1, lineas: { 'GC-003': 4, 'GC-006': 3 }, nota: 'Reposición (ejemplo)' })).pedido;
+  await ok('gestion/tienda-enviar', { id: b, seguimiento: 'Seguimiento de ejemplo' });
+  atrasar(b, 1);
+
+  // Compra directa: un pedido entregado y facturado, y otro por enviar.
+  const c = (await ok('gestion/tienda-pedido', { tienda: t2, entregado: true, lineas: { 'GC-002': 5, 'GC-005': 5, 'GC-007': 5 } })).pedido;
+  atrasar(c, 12);
+  await ok('gestion/facturar', { id: c, numero: 'EJEMPLO-1', pdf: null });
+  await ok('gestion/tienda-pedido', { tienda: t2, lineas: { 'GC-003': 6, 'GC-008': 4 }, nota: 'Mejor por la mañana (ejemplo)' });
 
   // Compras de ejemplo en la web
   const cliente = { email: 'cliente@ejemplo.invalid', name: 'Cliente', last: 'de Ejemplo', address: 'Calle de ejemplo 2', zip: '28001', city: 'Madrid', phone: '000000000', terms: true };
   const compras = [[{ slug: 'gc-007', qty: 1 }], [{ slug: 'gc-003', qty: 1 }, { slug: 'gc-001', qty: 1 }]];
   for (const [i, lineas] of compras.entries()) {
-    const { sesion } = await ok('pedido', { ...cliente, lineas });
+    const total = lineas.reduce((n, l) => n + l.qty * familyById(products.find((p) => p.slug === l.slug)!.family).price * 100, costeEnvio(enviosBase, 'peninsula', lineas.length));
+    const { sesion } = await ok('pedido', { ...cliente, lineas, total });
     pagar(sesion);
     const p = await (await llamar(`/api/pedido?s=${sesion}`)).json();
     if (i === 0) {

@@ -5,10 +5,12 @@ import { ajuste, limitar } from './base';
 import { apuntar, correoListo, enviarPendientes } from './correo';
 import { ErrorStripe, caducarSesion, crearSesion, esPrueba, leerAviso, leerSesion, type Sesion } from './stripe';
 import { familyById, products } from '../src/data/coleccion';
-import { cpServido, dato, faltaTitular, faltaVenta, titular, venta } from '../src/data/legal';
+import { dato, faltaTitular, faltaVenta, titular, venta } from '../src/data/legal';
+import { costeEnvio, zonaDe } from '../src/data/envio';
+import { leerEnvios, leerPrecios } from './productos';
 
 export interface Pedido {
-  id: string; creado: number; estado: 'pendiente' | 'pagado' | 'enviado' | 'caducado' | 'devuelto'; total: number; prueba: number;
+  id: string; creado: number; estado: 'pendiente' | 'pagado' | 'enviado' | 'caducado' | 'devuelto'; total: number; envio: number; prueba: number;
   email: string; nombre: string; direccion: string; cp: string; ciudad: string; telefono: string;
   sesion: string | null; pago: string | null; pagado: number | null; enviado: number | null; seguimiento: string | null; devuelto: number;
 }
@@ -34,11 +36,14 @@ export async function estado(env: Env) {
   const abre = await abierta(env);
   const { results } = await env.DB.prepare('SELECT code, unidades FROM stock').all<{ code: string; unidades: number }>();
   const u = new Map(results.map((r) => [r.code, r.unidades]));
+  const [precios, envios] = await Promise.all([leerPrecios(env), leerEnvios(env)]);
   // Al público solo le decimos hasta 10: el stock exacto no se enseña.
   return json({
     tienda: abre ? 'abierta' : 'cerrada',
     prueba: abre && esPrueba(env),
     stock: Object.fromEntries(products.map((p) => [p.slug, Math.min(MAX, u.get(p.code) ?? 0)])),
+    precios: Object.fromEntries(Object.entries(precios).map(([k, { pvp, antes }]) => [k, { pvp, antes }])), // el coste no sale de la gestión
+    envios,
   });
 }
 
@@ -73,7 +78,10 @@ export async function crear(env: Env, req: Request, cuerpo: Record<string, unkno
   if (c.direccion.length < 5) throw new Aviso(400, 'Falta la dirección completa.', { campo: 'address' });
   if (!c.ciudad) throw new Aviso(400, 'Falta la población.', { campo: 'city' });
   if (!/^\d{5}$/.test(c.cp)) throw new Aviso(400, 'El código postal tiene que tener 5 números.', { campo: 'zip' });
-  if (!cpServido(c.cp)) throw new Aviso(400, 'Por ahora solo enviamos a la Península y Baleares.', { campo: 'zip' });
+  const zona = zonaDe(c.cp);
+  if (!zona) throw new Aviso(400, 'Ese código postal no existe. Solo enviamos dentro de España.', { campo: 'zip' });
+  // Canarias, Ceuta y Melilla no llevan IVA y tienen aduana: sin el visto bueno de la gestoría no se vende allí de verdad.
+  if ((zona === 'canarias' || zona === 'ceuta') && !venta.fueraIvaRevisado && !esPrueba(env)) throw new Aviso(400, 'Todavía no enviamos a Canarias, Ceuta ni Melilla.', { campo: 'zip' });
   if (cuerpo.terms !== true) throw new Aviso(400, 'Falta aceptar las condiciones de venta.', { campo: 'terms' });
 
   // Si vuelve atrás desde el pago, se suelta su reserva anterior antes de hacer otra.
@@ -82,18 +90,22 @@ export async function crear(env: Env, req: Request, cuerpo: Record<string, unkno
     if (previo && (await cerrarSesion(env, previo)) === 'pagado') return json({ url: `/pedido/gracias?s=${cuerpo.anterior}` });
   }
 
+  const [precios, envios] = await Promise.all([leerPrecios(env), leerEnvios(env)]);
   const lineas = [...cant].map(([code, qty]) => {
     const p = products.find((x) => x.code === code)!;
-    return { p, code, qty, precio: familyById(p.family).price * 100 };
+    return { p, code, qty, precio: precios[p.family].pvp };
   });
-  const total = lineas.reduce((n, l) => n + l.precio * l.qty, 0);
+  const envio = costeEnvio(envios, zona, uds);
+  const total = lineas.reduce((n, l) => n + l.precio * l.qty, 0) + envio;
+  // Se cobra lo que el cliente ha visto: si el precio ha cambiado mientras tanto, se le enseña el nuevo.
+  if (cuerpo.total !== total) throw new Aviso(409, `El precio ha cambiado: ahora son ${euros(total)}, envío incluido. Revísalo y vuelve a pulsar.`, { precio: true });
   const id = `GO-${codigo(8)}`;
   const t = ahora();
   try {
     // Todo o nada: si una gafa no tiene stock, no se guarda nada.
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO pedidos (id, creado, estado, total, prueba, email, nombre, direccion, cp, ciudad, telefono) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
-        id, t, 'pendiente', total, esPrueba(env) ? 1 : 0, c.email, c.nombre, c.direccion, c.cp, c.ciudad, c.telefono,
+      env.DB.prepare('INSERT INTO pedidos (id, creado, estado, total, envio, prueba, email, nombre, direccion, cp, ciudad, telefono) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
+        id, t, 'pendiente', total, envio, esPrueba(env) ? 1 : 0, c.email, c.nombre, c.direccion, c.cp, c.ciudad, c.telefono,
       ),
       ...lineas.flatMap((l) => [
         env.DB.prepare('INSERT INTO lineas (pedido, code, nombre, qty, precio) VALUES (?, ?, ?, ?, ?)').bind(id, l.code, l.p.name, l.qty, l.precio),
@@ -121,6 +133,7 @@ export async function crear(env: Env, req: Request, cuerpo: Record<string, unkno
         quantity: l.qty,
         price_data: { currency: 'eur', unit_amount: l.precio, product_data: { name: l.p.name, description: `${familyById(l.p.family).lensShort} · ${l.p.code}` } },
       })),
+      ...(envio ? { shipping_options: [{ shipping_rate_data: { type: 'fixed_amount' as const, display_name: 'Envío a domicilio', fixed_amount: { amount: envio, currency: 'eur' } } }] } : {}),
       metadata: { pedido: id },
       payment_intent_data: {
         description: `Pedido ${id}`,
@@ -169,9 +182,11 @@ async function cobrar(env: Env, p: Pedido, s: Sesion, origen: string) {
     env.DB.prepare(`UPDATE stock SET unidades = MAX(0, unidades - (SELECT qty FROM lineas WHERE pedido = ?1 AND code = stock.code))
       WHERE code IN (SELECT code FROM lineas WHERE pedido = ?1) AND EXISTS (SELECT 1 FROM pedidos WHERE id = ?1 AND estado = 'caducado')`).bind(p.id),
     env.DB.prepare(`UPDATE pedidos SET estado = 'pagado', pagado = ?, pago = ? WHERE id = ? AND estado IN ('pendiente', 'caducado')`).bind(ahora(), pago, p.id),
+    // Historial de stock: solo la primera vez que se confirma el pago.
+    env.DB.prepare(`INSERT INTO movimientos (creado, code, cambio, motivo) SELECT ?1, code, -qty, 'Venta web ' || pedido FROM lineas WHERE pedido = ?2 AND NOT EXISTS (SELECT 1 FROM movimientos WHERE motivo = 'Venta web ' || ?2)`).bind(ahora(), p.id),
     apuntar(env, {
       clave: `${p.id}:confirmacion`, para: p.email, asunto: `${aviso}Pedido ${p.id} confirmado`,
-      texto: `${p.prueba ? 'Esto es una prueba: no se ha cobrado nada ni se enviará ninguna gafa.\n\n' : ''}Hola, ${p.nombre}:\n\nHemos recibido tu pago. Tu pedido es el ${p.id}. Guarda este email: es la confirmación de tu compra.\n\n${detalle}\nEnvío: gratis\nTotal: ${euros(p.total)} (IVA del 21 % incluido: ${euros(iva)})\n\nEnviamos a:\n${envio}\n\nPreparación: ${dato(venta.preparacion, 'plazo pendiente')}. Entrega: ${dato(venta.entrega, 'plazo pendiente')}. Te escribiremos cuando salga.\n\nTienes 14 días naturales desde que las recibes para desistir sin dar explicaciones. Hazlo aquí con tu número de pedido: ${origen}/desistimiento\nCoste de la devolución: ${dato(venta.costeDevolucion, 'pendiente')}. Tienes también los 3 años de garantía legal.\n\nCondiciones de venta: ${origen}/legal/condiciones\nVende: ${vendedor()}`,
+      texto: `${p.prueba ? 'Esto es una prueba: no se ha cobrado nada ni se enviará ninguna gafa.\n\n' : ''}Hola, ${p.nombre}:\n\nHemos recibido tu pago. Tu pedido es el ${p.id}. Guarda este email: es la confirmación de tu compra.\n\n${detalle}\nEnvío: ${euros(p.envio)}\nTotal: ${euros(p.total)} (IVA del 21 % incluido: ${euros(iva)})\n\nEnviamos a:\n${envio}\n\nPreparación: ${dato(venta.preparacion, 'plazo pendiente')}. Entrega: ${dato(venta.entrega, 'plazo pendiente')}. Te escribiremos cuando salga.\n\nTienes 14 días naturales desde que las recibes para desistir sin dar explicaciones. Hazlo aquí con tu número de pedido: ${origen}/desistimiento\nCoste de la devolución: ${dato(venta.costeDevolucion, 'pendiente')}. Tienes también los 3 años de garantía legal.\n\nCondiciones de venta: ${origen}/legal/condiciones\nVende: ${vendedor()}`,
     }),
     ...(env.CORREO_AVISOS
       ? [apuntar(env, {
@@ -218,7 +233,7 @@ export async function consultar(env: Env, s: string, origen: string) {
     p = (await porSesion(env, s))!;
   }
   const ls = await lineasDe(env, p.id);
-  return json({ id: p.id, estado: p.estado, prueba: !!p.prueba, total: p.total, email: p.email.replace(/^(.).*(@.*)$/, '$1•••$2'), lineas: ls.map((l) => ({ nombre: l.nombre, qty: l.qty, importe: l.qty * l.precio })) });
+  return json({ id: p.id, estado: p.estado, prueba: !!p.prueba, total: p.total, envio: p.envio, email: p.email.replace(/^(.).*(@.*)$/, '$1•••$2'), lineas: ls.map((l) => ({ nombre: l.nombre, qty: l.qty, importe: l.qty * l.precio })) });
 }
 
 /** Avisos de Stripe. Si algo falla devolvemos error y Stripe lo repite. */

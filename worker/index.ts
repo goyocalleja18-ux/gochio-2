@@ -5,7 +5,7 @@ import { ajuste, preparar } from './base';
 import { aviso, consultar, crear, estado, mantenimiento } from './pedidos';
 import { desistir, formulario } from './formularios';
 import { gestion } from './gestion';
-import { zonaTiendas } from './tiendas';
+import { pdfTienda, recordar, zonaTiendas } from './tiendas';
 
 async function atender(req: Request, env: Env) {
   const url = new URL(req.url);
@@ -16,13 +16,14 @@ async function atender(req: Request, env: Env) {
   if (req.method === 'GET') {
     if (ruta === 'estado') return estado(env);
     if (ruta === 'pedido') return consultar(env, url.searchParams.get('s') ?? '', url.origin);
-    if (ruta.startsWith('gestion/')) return gestion(env, req, ruta.slice(8), {}, url.origin);
-    if (ruta === 'tiendas/datos') return zonaTiendas(env, req, 'datos', {});
+    if (ruta.startsWith('gestion/')) return gestion(env, req, ruta.slice(8), Object.fromEntries(url.searchParams), url.origin);
+    if (ruta === 'tiendas/datos') return zonaTiendas(env, req, 'datos', {}, url.origin);
+    if (ruta === 'tiendas/factura') return pdfTienda(env, req, url.searchParams.get('ref') ?? '');
   }
   if (req.method === 'POST') {
     // Solo peticiones hechas desde nuestra propia web.
     if (req.headers.get('origin') !== url.origin) throw new Aviso(403, 'Petición no permitida.');
-    if (Number(req.headers.get('content-length') ?? 0) > 20000) throw new Aviso(413, 'El mensaje es demasiado largo.');
+    if (Number(req.headers.get('content-length') ?? 0) > (ruta === 'gestion/facturar' ? 2_000_000 : 20000)) throw new Aviso(413, 'El mensaje es demasiado largo.');
     const cuerpo = await req.json<Record<string, unknown>>().catch(() => null);
     if (!cuerpo || typeof cuerpo !== 'object') throw new Aviso(400, 'No hemos entendido la petición.');
     if (ruta === 'pedido') {
@@ -33,7 +34,7 @@ async function atender(req: Request, env: Env) {
     if (ruta === 'formulario') return formulario(env, req, cuerpo);
     if (ruta === 'desistimiento') return desistir(env, req, cuerpo);
     if (ruta.startsWith('gestion/')) return gestion(env, req, ruta.slice(8), cuerpo, url.origin);
-    if (ruta.startsWith('tiendas/')) return zonaTiendas(env, req, ruta.slice(8), cuerpo);
+    if (ruta.startsWith('tiendas/')) return zonaTiendas(env, req, ruta.slice(8), cuerpo, url.origin);
   }
   throw new Aviso(404, 'No existe.');
 }
@@ -51,6 +52,8 @@ export default {
   },
   async scheduled(_c, env) {
     await preparar(env);
-    await mantenimiento(env, (await ajuste(env, 'origen')) ?? 'https://gochio.com');
+    const origen = (await ajuste(env, 'origen')) ?? 'https://gochio.com';
+    await recordar(env, origen);
+    await mantenimiento(env, origen);
   },
 } satisfies ExportedHandler<Env>;

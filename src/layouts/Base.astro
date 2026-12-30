@@ -1,4 +1,5 @@
 ---
+import Pvp from '../components/Pvp.astro';
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
 import Icon from '../components/Icon.astro';
@@ -7,6 +8,7 @@ import { getImage } from 'astro:assets';
 import { families, products, euro, familyById } from '../data/coleccion';
 import { gafas } from '../data/imagenes';
 import { indexable } from '../data/legal';
+import { envioDesde } from '../data/envio';
 const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
 
 interface Props {
@@ -31,7 +33,7 @@ const catalog = await Promise.all(
   products.map(async (p) => {
     const f = familyById(p.family);
     const img = await getImage({ src: gafas[p.slug], width: 240, format: 'webp' });
-    return { slug: p.slug, name: p.name, family: f.name, lens: `${f.lensShort} · ${f.category}`, price: f.price, thumb: img.src, url: `/gafas/${p.slug}` };
+    return { slug: p.slug, name: p.name, family: f.name, linea: f.id, lens: `${f.lensShort} · ${f.category}`, price: f.price, thumb: img.src, url: `/gafas/${p.slug}` };
   }),
 );
 const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${title} · GOCHIO`;
@@ -82,7 +84,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
               <li>
                 <a href={`/${f.id}`}>
                   <span class="display">{f.name}</span>
-                  <span class="meta">{f.lensShort} · {f.category} · {euro(f.price)}</span>
+                  <span class="meta">{f.lensShort} · {f.category} · <Pvp linea={f.id} /></span>
                 </a>
               </li>
             ))}
@@ -111,8 +113,8 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
         </div>
         <ul class="cart-lines" data-cart-lines></ul>
         <div class="cart-foot" data-cart-foot hidden>
-          <p class="cart-ship"><Icon name="truck" /> Envío gratis · 14 días para devolverlas</p>
-          <div class="cart-total"><span>Total <small class="muted">(IVA incluido)</small></span><strong class="num" data-cart-total>0 €</strong></div>
+          <p class="cart-ship"><Icon name="truck" /> Envío desde <span data-envio-min>{envioDesde}</span> · 14 días para devolverlas</p>
+          <div class="cart-total"><span>Total <small class="muted">(IVA incluido, sin envío)</small></span><strong class="num" data-cart-total>0 €</strong></div>
           <a class="btn cart-go" href="/carrito">Tramitar pedido <Icon name="arrow" /></a>
           <button class="link cart-more" type="button" data-cart-close>Seguir mirando</button>
         </div>
@@ -162,7 +164,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
           </nav>
         </div>
         <ul class="ftr-promise" aria-label="Lo que va con cada par">
-          <li><Icon name="truck" /> Envío gratis siempre</li>
+          <li><Icon name="truck" /> Envío a domicilio desde <span data-envio-min>{envioDesde}</span></li>
           <li><Icon name="return" /> 14 días para devolverlas</li>
           <li><Icon name="shield" /> 3 años de garantía legal</li>
         </ul>

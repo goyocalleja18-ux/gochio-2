@@ -11,6 +11,7 @@ import Icon from '../../components/Icon.astro';
         <p class="muted">Número de pedido</p>
         <p class="title num gr-id" data-id></p>
         <ul data-lineas></ul>
+        <p class="gr-env"><span>Envío</span><span class="num" data-envio></span></p>
         <p class="gr-tot"><span>Total <small class="muted">IVA incluido</small></span><strong class="num" data-total></strong></p>
       </div>
       <div class="cluster" data-fin hidden>
@@ -35,6 +36,7 @@ import Icon from '../../components/Icon.astro';
       if (r.ok) {
         const d = r.data;
         $('[data-id]').textContent = d.id;
+        $('[data-envio]').textContent = eur(d.envio / 100);
         $('[data-total]').textContent = eur(d.total / 100);
         $('[data-lineas]').replaceChildren(...d.lineas.map((l: { nombre: string; qty: number; importe: number }) => {
           const li = document.createElement('li');
@@ -60,6 +62,7 @@ import Icon from '../../components/Icon.astro';
   })();
 </script>
 <style>
+  .gr-env { display: flex; justify-content: space-between; margin: .6rem 0 0; }
   .gr { display: grid; gap: 1.5rem; max-width: 44rem; justify-items: start; }
   .gr-h { font-size: var(--step-4); outline: none; }
   .gr-box { width: 100%; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.5rem; }

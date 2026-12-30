@@ -1,4 +1,5 @@
 ---
+import { ZONAS, enEuros, enviosBase } from '../../data/envio';
 import Base from '../../layouts/Base.astro';
 
 // Borradores de textos legales a partir del briefing. Lo pendiente va entre corchetes.
@@ -9,7 +10,8 @@ const NIF = dato(titular.nif, 'NIF');
 const DIR = dato(titular.direccion, 'dirección de actividad');
 const MAIL = dato(titular.email, 'email de contacto');
 const TEL = dato(titular.telefono, 'teléfono');
-const ZONA = dato(venta.zona, 'España peninsular y Baleares');
+const ZONA = dato(venta.zona, 'zona de envío');
+const ENVIOS = ZONAS.map(({ id, nombre }) => { const [a, b] = enviosBase[id]; return `${nombre}, ${enEuros(a)}${a === b ? '' : ` (${enEuros(b)} si son dos gafas o más)`}`; }).join('; ');
 const PREP = dato(venta.preparacion, '24–48 h laborables');
 const ENT = dato(venta.entrega, '2–4 días laborables');
 const COSTE = dato(venta.costeDevolucion, 'el cliente / GOCHIO');
@@ -28,7 +30,7 @@ const docs: Record<string, { title: string; sections: { h: string; p: string[] }
     title: 'Condiciones de venta',
     sections: [
       { h: 'Vendedor y ámbito', p: [`Vende ${T}, autónomo, con la marca GOCHIO. NIF ${NIF}. Ventas a consumidores en ${ZONA}.`] },
-      { h: 'Precios y pago', p: [`Precios en euros, IVA (21 %) incluido. Envío gratis en todos los pedidos. Medios de pago: ${mediosDePago.join(', ')}. El contrato se perfecciona con el email de confirmación del pedido.`] },
+      { h: 'Precios y pago', p: [`Precios en euros, IVA (21 %) incluido. El envío se paga aparte: ${ENVIOS}. Antes de pagar ves el total con el envío incluido. Medios de pago: ${mediosDePago.join(', ')}. El contrato se perfecciona con el email de confirmación del pedido.`] },
       { h: 'Envío', p: [`Preparación en ${PREP} y entrega en ${ENT}. Recibirás el número de seguimiento por email.`] },
       { h: 'Desistimiento', p: [`Tienes 14 días naturales desde la entrega para desistir sin dar explicaciones (arts. 102 y siguientes del TRLGDCU). Puedes hacerlo con el botón «Desistir del contrato aquí» o con el modelo de formulario. Te devolvemos el dinero por el mismo medio de pago en 14 días como máximo, incluido el envío estándar. Coste de la devolución: ${COSTE}.`, 'Puedes probarte las gafas como en una tienda. Si se usan más de lo necesario, se puede descontar la pérdida de valor.'] },
       { h: 'Modelo de formulario de desistimiento', p: [`A la atención de ${T} (GOCHIO), ${DIR}, ${MAIL}: por la presente le comunico que desisto de mi contrato de venta del siguiente bien: [modelo], pedido el [fecha] / recibido el [fecha]. Nombre, dirección, firma (solo en papel) y fecha.`] },
@@ -40,7 +42,7 @@ const docs: Record<string, { title: string; sections: { h: string; p: string[] }
   'envios-y-devoluciones': {
     title: 'Envíos y devoluciones',
     sections: [
-      { h: 'Envíos', p: [`Envío gratis siempre, sin importe mínimo. Zona: ${ZONA}. Preparación en ${PREP} y entrega en ${ENT}, con número de seguimiento por email.`] },
+      { h: 'Envíos', p: [`Enviamos a ${ZONA}. Precio por pedido, con IVA: ${ENVIOS}. La web lo calcula con tu código postal y lo ves antes de pagar. Preparación en ${PREP} y entrega en ${ENT}, con número de seguimiento por email.`] },
       { h: 'Devoluciones', p: [`14 días naturales desde la entrega, sin dar explicaciones. Devuélvelas con su funda y su caja. Puedes probarlas como en una tienda; si se usan más de lo necesario, se puede descontar la pérdida de valor. Reembolso por el mismo medio en 14 días como máximo. Coste de la devolución: ${COSTE}.`] },
       { h: 'Compras en tienda física', p: ['Los cambios por desistimiento siguen la política de cada tienda. La garantía legal se aplica igual.'] },
     ],

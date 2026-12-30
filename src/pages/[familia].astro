@@ -1,4 +1,5 @@
 ---
+import Pvp from '../components/Pvp.astro';
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
@@ -14,7 +15,7 @@ const { f } = Astro.props as { f: Family };
 const items = productsOf(f.id);
 const dark = false;
 ---
-<Base title={`${f.name} · ${f.lensShort}`} description={`${f.name}: lente ${f.lensShort.toLowerCase()}, ${f.category}. ${f.line} ${euro(f.price)} con IVA, envío gratis.`} darkTop={dark}>
+<Base title={`${f.name} · ${f.lensShort}`} description={`${f.name}: lente ${f.lensShort.toLowerCase()}, ${f.category}. ${f.line} ${euro(f.price)} con IVA.`} darkTop={dark}>
   <section class:list={['fhero', `fhero-${f.id}`, { dusk: dark }]} aria-labelledby="fh">
     <div class="wrap">
       <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">{f.hourLabel} · {f.light}</span></div>
@@ -25,7 +26,7 @@ const dark = false;
           <dl class="specs">
             <div><dt>Lente</dt><dd>{f.lensShort}</dd></div>
             <div><dt>Categoría</dt><dd class="num">{f.category}</dd></div>
-            <div><dt>Precio</dt><dd class="num">{euro(f.price)} <span class="muted">IVA incl.</span></dd></div>
+            <div><dt>Precio</dt><dd class="num"><Pvp linea={f.id} /> <span class="muted">IVA incl.</span></dd></div>
           </dl>
           <div class="cluster">
             <a class="btn" href="#colores">Ver colores</a>
@@ -67,7 +68,7 @@ const dark = false;
               <div class:list={['color-img', { mid: midStage.has(p.slug) }]}><Image src={gafas[p.slug]} alt={`${p.name}: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`} widths={[400, 700, 1000]} sizes="(min-width: 900px) 40vw, 90vw" loading="lazy" /></div>
               <div class="color-txt">
                 <h3 class="title">{p.name}</h3>
-                <p class="num color-price">{euro(f.price)}</p>
+                <p class="num color-price"><Pvp linea={f.id} /></p>
               </div>
               <p class="muted">{p.story}</p>
               <span class="link arrow">Ver {p.name}</span>

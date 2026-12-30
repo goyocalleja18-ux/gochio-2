@@ -2,6 +2,7 @@
 // En la vista previa el mismo servidor corre dentro del navegador, con datos de ejemplo.
 export const PREVIA = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
 import type { D } from './ui';
+import type { Envios } from '../data/envio';
 const SIN_RED = 'No hay conexión con la tienda. Prueba otra vez en un momento.';
 
 const pedir = async (ruta: string, init?: { method: string; body: string }): Promise<Response> =>
@@ -29,7 +30,7 @@ export async function leer(ruta: string): Promise<{ ok: boolean; status: number;
   }
 }
 
-export interface Estado { tienda: 'abierta' | 'cerrada'; prueba: boolean; stock: Record<string, number> }
+export interface Estado { tienda: 'abierta' | 'cerrada'; prueba: boolean; stock: Record<string, number>; precios?: Record<string, { pvp: number; antes: number | null }>; envios?: Envios }
 /** Si el servidor no contesta, la tienda se trata como cerrada: nunca se ofrece algo que no se puede comprar. */
 export async function estadoTienda(): Promise<Estado> {
   const r = await leer('estado');

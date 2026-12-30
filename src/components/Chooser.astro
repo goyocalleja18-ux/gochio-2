@@ -1,4 +1,5 @@
 ---
+import Pvp from './Pvp.astro';
 import { Image } from 'astro:assets';
 import { activities, familyById, productsOf, euro } from '../data/coleccion';
 import { gafas } from '../data/imagenes';
@@ -31,7 +32,7 @@ const H = level;
                 <p class="answer-name"><span class="display" data-family-name>{f.name}</span> <span class="meta">{f.lensShort} · {f.category}</span></p>
                 <p>{a.why}</p>
                 <p class="answer-care"><strong>Ten en cuenta.</strong> {a.careful}</p>
-                <a class="btn" href={`/${f.id}`}>Ver {f.name} · {euro(f.price)}</a>
+                <a class="btn" href={`/${f.id}`}>Ver {f.name} · <Pvp linea={f.id} /></a>
               </div>
             );
           })}

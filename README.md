@@ -13,12 +13,13 @@ npm run publicar       # publica en Cloudflare (pedir permiso antes)
 
 ## Dónde está cada cosa
 
-- `src/data/coleccion.ts`: nombres y precios. El servidor cobra con estos precios, nunca con los del navegador.
+- `src/data/coleccion.ts`: nombres y PVP de partida. El PVP se cambia después en `/gestion` y manda el del servidor (`worker/productos.ts`), nunca el del navegador.
+- `src/data/envio.ts`: zonas y precios de envío de partida, editables en `/gestion`. Los precios están pendientes de confirmar; Canarias, Ceuta y Melilla, pendientes de la gestoría.
 - `src/data/legal.ts`: titular, plazos, zona de envío y fabricante. `null` = pendiente. Mientras falte algo no se puede abrir la venta con claves reales, y sin los datos del titular la web lleva `noindex`.
 - `worker/pedidos.ts`: cesta → reserva de stock (31 min) → Stripe Checkout → aviso de Stripe → pedido pagado y emails.
 - `worker/formularios.ts`: contacto, distribuidores, empresas, novedades y desistimiento con acuse.
-- `worker/gestion.ts` y `/gestion`: pedidos, stock, mensajes, abrir y cerrar la venta.
-- `worker/tiendas.ts`: tiendas en depósito (fichas, albaranes, recuentos, precios, qué facturar) dentro de `/gestion`, y `/profesionales`, donde cada tienda entra con su email y un código. No emite facturas: calcula la cuenta y guarda el número, el vencimiento y si está cobrada.
+- `worker/gestion.ts` y `/gestion`: pedidos web y pedidos de tienda por separado, stock y precios, tiendas, mensajes y ajustes (envío, abrir y cerrar la venta).
+- `worker/tiendas.ts` y `/profesionales`: cada tienda entra con su email y su contraseña, que crea con un enlace de invitación de un solo uso (`src/scripts/clave.ts`). Hay dos tipos: en depósito (stock, ventas, revisión cada 15 días) y de compra directa (pedidos y facturas). El albarán se hace solo al enviar. No emite facturas: calcula la cuenta y guarda el número, el vencimiento y si está cobrada.
 - La base de datos se crea sola. Una tarea cada 10 minutos suelta reservas olvidadas y reintenta emails.
 
 ## Ajustes en Cloudflare (Settings → Variables and Secrets)

@@ -27,7 +27,7 @@ The definitive website of GOCHIO, a Spanish sports sunglasses brand launching it
 ## Operating Context
 
 - Collection 2027 (final range, owner's update of 22/12/2026; MAREA and CUMBRE are no longer used anywhere): 3 lines, 8 references by code. AIR 49 € (GC-001 Black, GC-002 White), ZENIT 69 € (GC-003 Full Black, GC-004 Sunset (provisional name), GC-005 Full White, GC-006 Ocean (provisional name)), ALBA 79 € (GC-007 Arctic Ice, GC-008 Military Olive). Prices with VAT, same online and in shop (shop sets final price; GOCHIO gives recommended price).
-- Free shipping always, no minimum; 14 days to return; "3 años de garantía legal" (always worded as legal guarantee, never as own perk).
+- Shipping is PAID by destination (owner, 30/12/2026: gives shops an advantage), shown before payment, never "free"; proposed prices in src/data/envio.ts, editable in /gestion; 14 days to return; "3 años de garantía legal" (always worded as legal guarantee, never as own perk).
 - Only confirmed shop: MT Bikes, Carrer de Sant Joan 79, 08230 Matadepera (Barcelona). Tel. 937 470 474, WhatsApp 681 020 460. L–V 10:00–13:00 y 17:00–20:30, S 10:00–13:30.
 - Forms: sent to our own server (/api/formulario). In the preview build they are simulated.
 - Source of truth: Claude Doc "GOCHIO: briefing para la nueva web".

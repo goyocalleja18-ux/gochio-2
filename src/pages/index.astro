@@ -1,4 +1,5 @@
 ---
+import Pvp from '../components/Pvp.astro';
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
@@ -84,7 +85,7 @@ const pos = (hhmm: string) => {
             <a class="fam-link" href={`/${f.id}`}>
               <div class="fam-top">
                 <h3 class="display h3">{f.name}</h3>
-                <p class="fam-price num">{euro(f.price)}</p>
+                <p class="fam-price num"><Pvp linea={f.id} /></p>
               </div>
               <p class="fam-meta meta">{f.lensShort} · {f.category} · {f.light}</p>
               <p class="fam-line">{f.line}</p>

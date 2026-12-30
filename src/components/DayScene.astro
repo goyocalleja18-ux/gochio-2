@@ -1,4 +1,5 @@
 ---
+import Pvp from './Pvp.astro';
 // «Un día, tres luces»: una sola escena fija mientras bajas. Con un poco de scroll el sol
 // sube por el cielo y cambia la gafa y el texto (AIR → ALBA → ZENIT). La animación se
 // reproduce entera sola; el scroll solo decide en qué luz estás. Sin JavaScript se ven las
@@ -71,7 +72,7 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
             <h2 id={`h-${f.id}`} class="display dt-h">{f.problem}</h2>
             <p class="lead dt-lead">{f.explanation}</p>
             <div class="dt-answer">
-              <p class="dt-fam"><span class="display">{f.name}</span><span class="meta">{f.lensShort} · {f.category} · {euro(f.price)}</span></p>
+              <p class="dt-fam"><span class="display">{f.name}</span><span class="meta">{f.lensShort} · {f.category} · <Pvp linea={f.id} /></span></p>
               <a class="link arrow" href={`/${f.id}`}>Ver {f.name}</a>
             </div>
           </article>

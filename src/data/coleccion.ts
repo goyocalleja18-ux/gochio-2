@@ -228,7 +228,7 @@ export const demoShops: Shop[] = !previa ? [] : [
 ];
 
 export const promise = [
-  { title: 'Envío gratis', detail: 'Siempre, sin importe mínimo.' },
+  { title: 'Envío a domicilio', detail: 'Ves el precio en la cesta, antes de pagar.' },
   { title: '14 días', detail: 'Para devolverlas, sin dar explicaciones.' },
   { title: '3 años de garantía legal', detail: 'Contra defectos de fabricación.' },
 ];

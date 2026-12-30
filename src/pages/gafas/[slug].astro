@@ -1,6 +1,8 @@
 ---
+import Pvp from '../../components/Pvp.astro';
 import Waitlist from '../../components/Waitlist.astro';
 import { dato, fabricante, mediosDePago, venta } from '../../data/legal';
+import { envioDesde } from '../../data/envio';
 import LensSim from '../../components/LensSim.astro';
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
@@ -56,7 +58,7 @@ const lensText: Record<string, string> = {
   zenit: 'Lente polarizada de categoría 3: además de oscurecer, corta el reflejo que rebota en el agua, el asfalto o la nieve. Ves con más contraste y entornas menos los ojos.',
 };
 ---
-<Base title={p.name} description={`${p.name}. ${p.story} ${f.lensShort}, ${f.category}. ${euro(f.price)} con IVA, envío gratis.`}>
+<Base title={p.name} description={`${p.name}. ${p.story} ${f.lensShort}, ${f.category}. ${euro(f.price)} con IVA.`}>
   <article class="pdp">
     <div class="wrap pdp-grid">
       <!-- Galería -->
@@ -89,7 +91,7 @@ const lensText: Record<string, string> = {
         <h1 class="display buy-h">{p.name}</h1>
         <p class="buy-meta meta">{f.lensShort} · {f.category} · {f.light} · <span class="num">{p.code}</span></p>
         {p.provisional && <p class="small muted">Nombre de color provisional <span class="pending">[nombre definitivo pendiente]</span></p>}
-        <p class="price num">{euro(f.price)} <span class="price-note">IVA incluido · Envío gratis</span></p>
+        <p class="price num"><s class="antes" data-antes={f.id} hidden></s> <Pvp linea={f.id} /> <span class="price-note">IVA incluido · Envío desde <span data-envio-min>{envioDesde}</span></span></p>
         <p class="buy-story">{p.story}</p>
 
         <div class="swatches" role="group" aria-label="Colores">
@@ -109,7 +111,7 @@ const lensText: Record<string, string> = {
           <p class="label">Lente</p>
           <ul>
             {families.map((x) => (
-              <li><a class="lp" href={x.id === f.id ? undefined : `/${x.id}`} aria-current={x.id === f.id ? 'true' : undefined}><strong>{x.name}</strong><span>{x.lensShort}</span><span class="num">{euro(x.price)}</span></a></li>
+              <li><a class="lp" href={x.id === f.id ? undefined : `/${x.id}`} aria-current={x.id === f.id ? 'true' : undefined}><strong>{x.name}</strong><span>{x.lensShort}</span><span class="num"><Pvp linea={x.id} /></span></a></li>
             ))}
           </ul>
         </div>
@@ -129,7 +131,7 @@ const lensText: Record<string, string> = {
         </div>
 
         <ul class="perks">
-          <li><Icon name="truck" /> <span><strong>Envío gratis</strong>, siempre, sin importe mínimo. Entrega en <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span></span></li>
+          <li><Icon name="truck" /> <span><strong>Envío a domicilio desde <span data-envio-min>{envioDesde}</span></strong>, según dónde vivas. Entrega en <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span></span></li>
           <li><Icon name="return" /> <span><strong>14 días</strong> para devolverlas, sin dar explicaciones</span></li>
           <li><Icon name="shield" /> <span><strong>3 años de garantía legal</strong> contra defectos de fabricación</span></li>
           <li><Icon name="card" /> <span>Pago seguro: {mediosDePago.join(', ')}</span></li>
@@ -149,7 +151,7 @@ const lensText: Record<string, string> = {
   <!-- Barra fija en móvil -->
   <div class="sticky-buy" data-sticky-buy aria-hidden="true">
     <div class="wrap sticky-in">
-      <div><p class="sb-n">{p.name}</p><p class="sb-p num">{euro(f.price)}</p></div>
+      <div><p class="sb-n">{p.name}</p><p class="sb-p num"><Pvp linea={f.id} /></p></div>
       <button class="btn" type="button" data-add={p.slug} tabindex="-1"><Icon name="bag" /> Añadir</button>
     </div>
   </div>
@@ -240,7 +242,7 @@ const lensText: Record<string, string> = {
         </details>
         <details>
           <summary>Envíos y devoluciones</summary>
-          <p>Envío gratis siempre, sin importe mínimo. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones. Plazo de entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span>.</p>
+          <p>El envío a domicilio cuesta desde <span data-envio-min>{envioDesde}</span> según tu dirección, y ves el precio en la cesta antes de pagar. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones. Plazo de entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span>.</p>
           <a class="link arrow" href="/legal/envios-y-devoluciones">Envíos y devoluciones</a>
         </details>
         <details>
@@ -278,7 +280,7 @@ const lensText: Record<string, string> = {
                   <p class="hourmark"><span class="t num">{x.hour}</span><span class="l">{x.light}</span></p>
                   <h3 class="display h3">{x.name}</h3>
                   <p class="muted">{x.line}</p>
-                  <p class="num"><strong>{euro(x.price)}</strong> · {productsOf(x.id).length} colores</p>
+                  <p class="num"><strong><Pvp linea={x.id} /></strong> · {productsOf(x.id).length} colores</p>
                 </div>
               </a>
             </li>
@@ -355,6 +357,7 @@ const lensText: Record<string, string> = {
 </script>
 
 <style>
+  .antes { font-weight: 500; font-size: .7em; color: var(--ink-3); }
   .pdp { padding-block: clamp(1rem, .5rem + 2vw, 2.5rem) var(--section); }
   .pdp-grid > * { min-width: 0; }
   .pdp-grid { display: grid; gap: clamp(2rem, 1rem + 3vw, 4rem); }

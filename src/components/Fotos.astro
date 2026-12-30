@@ -1,0 +1,8 @@
+---
+// Miniaturas de cada modelo para las páginas privadas (las lee src/scripts/ui.ts).
+import { getImage } from 'astro:assets';
+import { products } from '../data/coleccion';
+import { gafas } from '../data/imagenes';
+const fotos = await Promise.all(products.map(async (p) => ({ code: p.code, thumb: (await getImage({ src: gafas[p.slug], width: 240, format: 'webp' })).src })));
+---
+<script type="application/json" id="fotos" set:html={JSON.stringify(fotos)} />

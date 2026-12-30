@@ -5,6 +5,7 @@ export interface CatalogItem {
   slug: string;
   name: string;
   family: string;
+  linea: string;
   lens: string;
   price: number;
   thumb: string;
@@ -24,6 +25,12 @@ try {
 }
 
 export const item = (slug: string) => catalog[slug];
+
+/** Precios de la gestión (en céntimos): si han cambiado, la cesta los usa. */
+export function ponerPrecios(p: Record<string, { pvp: number }>) {
+  for (const it of Object.values(catalog)) if (p[it.linea]) it.price = p[it.linea].pvp / 100;
+  window.dispatchEvent(new CustomEvent('cart:change'));
+}
 
 export function read(): Line[] {
   try {
