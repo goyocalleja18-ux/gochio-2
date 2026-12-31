@@ -355,7 +355,7 @@ function acceso(x: D): Node {
   return el('div', 'card', el('div', 'card-h', el('h2', '', 'Su acceso'), chapa(x.conClave ? 'Ya tiene contraseña' : 'Todavía no ha entrado', x.conClave ? 'ok' : 'warn')),
     el('p', '', x.email ? `Le llega un enlace a ${x.email}, pone la contraseña que quiera y ya entra siempre con ella.` : 'Pon antes su email en los datos de la tienda.'),
     !e && crear,
-    e && el('p', '', PREVIA ? 'En la web publicada le llega por email. También puedes copiarlo y mandárselo por WhatsApp:' : e.salio ? 'Enviado por email. Si lo prefieres, cópialo y mándaselo por WhatsApp:' : 'Los emails todavía no están conectados. Copia el enlace y mándaselo por WhatsApp:'),
+    e && el('p', '', PREVIA ? 'En la web publicada le llega por email. También puedes copiarlo y mandárselo por WhatsApp:' : e.salio ? 'Enviado por email. Si lo prefieres, cópialo y mándaselo por WhatsApp:' : d.correo ? 'El email no ha podido salir. Copia el enlace y mándaselo tú:' : 'Los emails todavía no están conectados. Copia el enlace y mándaselo tú, por ejemplo por WhatsApp:'),
     !PREVIA && x.activa && el('div', 'p-fila', boton('Ver lo que ve la tienda', async () => { const r = await enviar('gestion/ver-como', { tienda: x.id }); if (r.ok) ir('/profesionales'); else msg(r.data.error, true); }, 'btn btn-ghost', 'user')),
     !PREVIA && x.activa && el('p', 'p-ayuda', 'Entras en su zona durante una hora. Ojo: lo que apuntes o pidas allí cuenta de verdad.'),
     e && caja, e && el('div', 'p-fila', boton('Copiar enlace', () => copiar(e.url), 'btn'), PREVIA && boton('Abrirlo como la tienda', () => ir(e.url.replace(/^https:\/\/[^/]+/, '')))));
@@ -498,7 +498,11 @@ function ajustes(): Hijo[] {
       el('p', '', d.abierta ? (d.prueba ? 'Se puede comprar en modo de prueba. No se cobra nada.' : 'La gente puede comprar y pagar de verdad.') : 'La web se ve, pero en vez de comprar sale «Avísame».'),
       d.falta.length > 0 && el('ul', '', ...d.falta.map((f: string) => el('li', '', `Falta: ${f}`))), b),
     d.faltaFicha.length > 0 && el('div', 'card', el('div', 'card-h', el('h2', '', 'Datos que la web no enseña todavía')), el('p', '', 'Están escondidos hasta que los confirmes. Pásamelos por el chat y los pongo.'), el('ul', '', ...d.faltaFicha.map((f: string) => el('li', '', `· ${f[0].toUpperCase()}${f.slice(1)}`)))),
-    el('p', 'p-ayuda', !d.correo ? 'Los emails no están conectados todavía. Los mensajes se guardan aquí igualmente.' : d.correosPendientes ? `${d.correosPendientes} emails sin salir. Se reintenta cada 10 minutos.` : 'Emails al día.')];
+    h2('Emails'),
+    el('div', 'card', el('div', 'card-h', el('h2', '', d.correo ? 'Conectados' : 'Sin conectar'), d.correosPendientes > 0 && chapa(`${d.correosPendientes} sin salir`, 'warn')),
+      el('p', '', !d.correo ? 'Falta la clave de Resend en Cloudflare. Hasta entonces no sale ningún email: a las tiendas mándales tú el enlace desde su ficha.' : d.correosPendientes ? 'Se vuelven a intentar cada 10 minutos.' : 'Todo ha salido.'),
+      d.correo && d.correoError && el('p', 'p-ayuda', `Lo que responde Resend: ${d.correoError}`),
+      d.correo && boton('Mandarme un email de prueba', () => hacer('correo-prueba', {}, (r) => `Enviado a ${r.para}. Mira también en «Spam».`), 'btn', 'mail'))];
 }
 
 $('[data-login]').addEventListener('submit', async (e) => {

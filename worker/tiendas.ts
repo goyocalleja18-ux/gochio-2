@@ -240,6 +240,8 @@ async function invitar(env: Env, t: Tienda, origen: string, motivo: 'alta' | 'ol
   const nueva = motivo === 'alta' || !t.clave;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO invitaciones (tienda, llave, caduca) VALUES (?1, ?2, ?3) ON CONFLICT (tienda) DO UPDATE SET llave = ?2, caduca = ?3').bind(t.id, await sha(llave), ahora() + 7 * DIA),
+    // Solo sirve el último enlace: los que no llegaron a salir ya no salen.
+    env.DB.prepare('DELETE FROM correos WHERE enviado IS NULL AND substr(clave, 1, ?1) = ?2').bind(`acceso:${t.id}:`.length, `acceso:${t.id}:`),
     apuntar(env, { clave: `acceso:${t.id}:${codigo(8)}`, para: t.email, asunto: nueva ? 'Tu acceso de tienda GOCHIO' : 'Pon una contraseña nueva en GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\n${nueva ? 'Ya tienes tu zona de tienda en GOCHIO.' : 'Has pedido cambiar tu contraseña.'} Entra y pon la contraseña que quieras.\n\n[${nueva ? 'Crear mi contraseña' : 'Cambiar mi contraseña'}] ${enlace}\n\nEl enlace sirve durante 7 días. Después entrarás siempre con este email y tu contraseña.${motivo === 'olvido' ? '\n\nSi no lo has pedido tú, no hagas nada.' : ''}` }),
   ]);
   await enviarPendientes(env);
@@ -258,7 +260,7 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
   if (ruta === 'tienda-guardar') extra.id = await guardarTienda(env, cat, c);
   else if (ruta === 'acceso') {
     extra.enlace = await invitar(env, await leerTienda(env, c.tienda), origen, 'alta');
-    extra.enviado = correoListo(env);
+    extra.enviado = correoListo(env) && !(await env.DB.prepare('SELECT 1 FROM correos WHERE enviado IS NULL AND substr(clave, 1, ?1) = ?2').bind(`acceso:${String(c.tienda)}:`.length, `acceso:${String(c.tienda)}:`).first());
   } else if (ruta === 'tienda-pedido') {
     const t = await leerTienda(env, c.tienda);
     const qs = cantidades(cat, c.lineas);
@@ -479,6 +481,8 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
   }
   if (ruta === 'olvidada') {
     await limitar(env, req, 'olvidada', 4, 900);
+    // Igual para cualquier email: no se promete un enlace que no puede salir.
+    if (!correoListo(env)) throw new Aviso(503, 'Ahora mismo no podemos mandarte el enlace por email. Pídeselo a GOCHIO y te lo manda por otro lado.');
     const t = await porEmail(env, c.email);
     if (t) await invitar(env, t, origen, 'olvido');
     return json({ ok: true }); // no decimos si el email existe

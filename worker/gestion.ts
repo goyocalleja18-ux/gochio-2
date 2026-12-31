@@ -1,5 +1,5 @@
 import type { Env } from './entorno';
-import { Aviso, ahora, hmac, igual, json } from './entorno';
+import { Aviso, ahora, codigo, hmac, igual, json } from './entorno';
 import { ajuste, limitar } from './base';
 import { faltaFicha } from '../src/data/ficha';
 import { apuntar, correoListo, enviarPendientes } from './correo';
@@ -60,6 +60,15 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
     await { stock: ajustarStock, precios: guardarPrecio, envios: guardarEnvios, otra: guardarOtra, casa: guardarCasa }[ruta](env, cuerpo);
     return datos(env);
   }
+  if (ruta === 'correo-prueba') {
+    if (!correoListo(env)) throw new Aviso(409, 'Los emails todavía no están conectados: falta la clave de Resend en Cloudflare.');
+    const clave = `prueba:${codigo(8)}`;
+    await apuntar(env, { clave, para: env.CORREO_AVISOS!, asunto: 'Los emails de GOCHIO funcionan', texto: 'Si lees esto, los emails de tu web ya salen bien.' }).run();
+    await enviarPendientes(env);
+    const r = await env.DB.prepare('SELECT enviado, error FROM correos WHERE clave = ?').bind(clave).first<{ enviado: number | null; error: string | null }>();
+    if (!r?.enviado) { await env.DB.prepare('DELETE FROM correos WHERE clave = ?').bind(clave).run(); throw new Aviso(409, `Resend no lo ha aceptado: ${r?.error ?? 'hay otros emails delante, prueba en 10 minutos'}`); }
+    return datos(env, { para: env.CORREO_AVISOS });
+  }
   if (ruta === 'producto') return datos(env, { code: await guardarProducto(env, cuerpo) });
   if (ruta === 'enviado') {
     const p = await env.DB.prepare('SELECT * FROM pedidos WHERE id = ?').bind(String(cuerpo.id)).first<Pedido>();
@@ -92,7 +101,7 @@ async function datos(env: Env, extra: Record<string, unknown> = {}) {
     q('SELECT * FROM desistimientos ORDER BY creado DESC LIMIT 100'),
     q(`SELECT * FROM mensajes WHERE tipo <> 'novedades' ORDER BY creado DESC LIMIT 100`),
     env.DB.prepare(`SELECT count(DISTINCT email) AS n FROM mensajes WHERE tipo = 'novedades'`).first<{ n: number }>(),
-    env.DB.prepare('SELECT count(*) AS n FROM correos WHERE enviado IS NULL').first<{ n: number }>(),
+    env.DB.prepare('SELECT count(*) AS n, max(error) AS error FROM correos WHERE enviado IS NULL').first<{ n: number; error: string | null }>(),
     ajuste(env, 'tienda'),
     q(`SELECT para, asunto, texto, creado, enviado FROM correos WHERE clave NOT LIKE 'acceso:%' ORDER BY creado DESC, rowid DESC LIMIT 40`),
     q('SELECT creado, code, cambio, motivo FROM movimientos ORDER BY id DESC LIMIT 300'),
@@ -112,7 +121,7 @@ async function datos(env: Env, extra: Record<string, unknown> = {}) {
     prueba: esPrueba(env),
     falta, faltaFicha,
     correo: correoListo(env),
-    correosPendientes: fallos?.n ?? 0,
+    correosPendientes: fallos?.n ?? 0, correoError: fallos?.error ?? null,
     precios, envios, otra, casa, movimientos,
     stock: cat.map(({ name, ...p }) => ({ ...p, nombre: name, reservadas: reservadas.find((r) => r.code === p.code)?.q ?? 0, unidades: stock.find((s) => s.code === p.code)?.unidades ?? 0 })),
     pedidos: pedidos.map((p) => ({ ...p, lineas: lineas.filter((l) => l.pedido === p.id) })),

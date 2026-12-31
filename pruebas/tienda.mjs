@@ -282,6 +282,10 @@ export async function todo() {
     await cron();
     assert.ok(correos.some((c) => c.reply_to === 'club@prueba.test'));
   });
+  await prueba('email de prueba: dice la verdad, salga o no', async () => {
+    const r = await g('correo-prueba', {});
+    assert.deepEqual([r.s, correos.at(-1).subject], [200, 'Los emails de GOCHIO funcionan']);
+  });
   await prueba('repaso automático: suelta reservas olvidadas y borra datos viejos', async () => {
     const r = await post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 2 }] });
     assert.equal(await quedan('gc-003'), 0);
