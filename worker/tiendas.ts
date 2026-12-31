@@ -1,4 +1,5 @@
-// Tiendas. Dos formas de trabajar, una por tienda:
+// Tiendas. Dos formas de trabajar, una por pedido. `tiendas.tipo` dice cómo va el próximo: la primera tanda en depósito y después, compra.
+// Los productos marcados «siempre en depósito» no gastan la tanda.
 //  · depósito: las gafas siguen siendo de GOCHIO; la tienda apunta lo que vende y cada 15 días se revisa y se factura.
 //  · compra: la tienda compra en firme; se factura el pedido y ya no se sigue su stock.
 // Esta web hace la cuenta; la factura legal la emite el programa de facturación y aquí se sube y se apunta su número.
@@ -25,11 +26,13 @@ export const ESQUEMA_TIENDAS = [
   // Una revisión con dudas por tienda y por empresa que factura.
   `DROP INDEX IF EXISTS revision_dudas`,
   `CREATE UNIQUE INDEX IF NOT EXISTS revision_dudas_emisor ON revisiones (tienda, COALESCE(json_extract(detalle, '$.emisor'), 0)) WHERE estado = 'dudas'`,
+  // Porcentaje de la tienda en compra directa. El de depósito está en `tiendas.descuento`.
+  `CREATE TABLE IF NOT EXISTS condiciones (tienda TEXT PRIMARY KEY, compra INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS facturas_pdf (ref TEXT PRIMARY KEY, pdf TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS invitaciones (tienda TEXT PRIMARY KEY, llave TEXT NOT NULL, caduca INTEGER NOT NULL)`,
 ];
 
-export interface Tienda { id: string; creado: number; activa: number; tipo: 'deposito' | 'compra'; descuento: number | null; nombre: string; razon: string; nif: string; recargo: number; direccion: string; cp: string; ciudad: string; contacto: string; email: string; telefono: string; horario: string; plazo: number | null; notas: string; clave: string | null }
+export interface Tienda { id: string; creado: number; activa: number; tipo: 'deposito' | 'compra'; descuento: number | null; compra: number; nombre: string; razon: string; nif: string; recargo: number; direccion: string; cp: string; ciudad: string; contacto: string; email: string; telefono: string; horario: string; plazo: number | null; notas: string; clave: string | null }
 interface Factura { factura: string | null; facturado: number | null; vence: number | null; cobrado: number | null }
 interface PedidoT extends Factura { id: string; tienda: string; clase: 'pedido' | 'devolucion'; tipo: Tienda['tipo']; estado: 'nuevo' | 'enviado' | 'recibido' | 'anulado'; por: string; creado: number; enviado: number | null; recibido: number | null; seguimiento: string; nota: string; ano: number | null; n: number | null }
 interface Revision extends Factura { id: string; tienda: string; creado: number; por: string; estado: 'dudas' | 'ok'; detalle: string; precios: string | null }
@@ -38,14 +41,19 @@ type Quien = 'tienda' | 'gochio';
 
 const DIA = 86400;
 export const CADA = 15 * DIA;
+/** Lo que se queda la tienda en compra directa si no se pone otra cosa (35 %). */
+const COMPRA = 3500;
+const TIENDA = `SELECT t.*, COALESCE(c.compra, ${COMPRA}) AS compra FROM tiendas t LEFT JOIN condiciones c ON c.tienda = t.id`;
 const anoDe = (s: number) => Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Europe/Madrid' }).format(new Date(s * 1000)));
 const lista = (cat: Catalogo, c: Cants) => Object.entries(c).map(([k, q]) => `${q} × ${articulo(cat, k).name} (${k})`).join('\n');
 
-/** Separa por empresa que factura: un albarán o una cuenta nunca mezcla las dos. */
-function porEmisor<T>(cat: Catalogo, c: Record<string, T>): Record<string, T>[] {
-  const g: [Record<string, T>, Record<string, T>] = [{}, {}];
-  for (const [k, v] of Object.entries(c)) g[articulo(cat, k).emisor ? 1 : 0][k] = v;
-  return g.filter((x) => Object.keys(x).length);
+type Tipo = Tienda['tipo'];
+const modo = (t: Pick<Tienda, 'tipo'>, p: Articulo): Tipo => (p.siempre ? 'deposito' : t.tipo);
+/** Separa por empresa que factura (y por lo que se pida): un albarán o una cuenta nunca mezcla las dos. */
+function porEmisor<T>(cat: Catalogo, c: Record<string, T>, y: (p: Articulo) => string = () => ''): Record<string, T>[] {
+  const g: Record<string, Record<string, T>> = {};
+  for (const [k, v] of Object.entries(c)) { const p = articulo(cat, k); (g[`${p.emisor ? 1 : 0}${y(p)}`] ??= {})[k] = v; }
+  return Object.values(g);
 }
 
 /** Cantidades enteras por código GC, en el orden del catálogo. */
@@ -88,7 +96,7 @@ function cuenta(cat: Catalogo, c: Cants, precioDe: (code: string) => number | nu
 async function resumen(env: Env, cat: Catalogo, solo?: string) {
   const q = <T>(sql: string) => env.DB.prepare(sql).bind(solo ?? null).all<T>().then((r) => r.results);
   const [ts, ps, ls, vs, rs, dep, pdfs] = await Promise.all([
-    q<Tienda>('SELECT * FROM tiendas WHERE ?1 IS NULL OR id = ?1 ORDER BY activa DESC, nombre'),
+    q<Tienda>(`${TIENDA} WHERE ?1 IS NULL OR t.id = ?1 ORDER BY activa DESC, nombre`),
     q<PedidoT>('SELECT * FROM pedidos_tienda WHERE ?1 IS NULL OR tienda = ?1 ORDER BY creado DESC, rowid DESC LIMIT 600'),
     q<{ pedido: string; code: string; qty: number; precio: number | null }>('SELECT * FROM pt_lineas WHERE pedido IN (SELECT id FROM pedidos_tienda WHERE ?1 IS NULL OR tienda = ?1)'),
     q<{ tienda: string; code: string; qty: number; clase: string; revision: string | null }>('SELECT tienda, code, SUM(qty) AS qty, clase, revision FROM ventas WHERE ?1 IS NULL OR tienda = ?1 GROUP BY tienda, code, clase, revision'),
@@ -98,6 +106,7 @@ async function resumen(env: Env, cat: Catalogo, solo?: string) {
   ]);
   return ts.map(({ clave, ...t }) => {
     const de = (code: string) => precioTienda(articulo(cat, code), t.descuento);
+    const compra = (code: string) => precioTienda(articulo(cat, code), t.compra);
     const suma = (rev: string | null) => {
       const c: Cants = {};
       for (const v of vs) if (v.tienda === t.id && v.revision === rev && v.clase === 'venta') c[v.code] = (c[v.code] ?? 0) + v.qty;
@@ -107,7 +116,7 @@ async function resumen(env: Env, cat: Catalogo, solo?: string) {
       const mias = ls.filter((l) => l.pedido === p.id);
       return {
         ...p, albaran: p.n ? `ALB-${p.ano}-${String(p.n).padStart(4, '0')}` : null, pdf: pdfs.some((x) => x.ref === p.id),
-        ...cuenta(cat, Object.fromEntries(mias.map((l) => [l.code, l.qty])), (c) => mias.find((l) => l.code === c)!.precio ?? de(c), !!t.recargo),
+        ...cuenta(cat, Object.fromEntries(mias.map((l) => [l.code, l.qty])), (c) => mias.find((l) => l.code === c)!.precio ?? (p.tipo === 'compra' ? compra(c) : de(c)), !!t.recargo),
       };
     });
     const revisiones = rs.filter((r) => r.tienda === t.id).map(({ precios: fijos, ...r }) => {
@@ -120,34 +129,40 @@ async function resumen(env: Env, cat: Catalogo, solo?: string) {
     const vendidas = cuenta(cat, suma(null), de, !!t.recargo);
     return {
       ...t, conClave: !!clave, pedidos, revisiones, deposito: dp, vendidas,
-      revisar: t.tipo === 'deposito' && desde && (dp.length || vendidas.uds) ? desde + CADA : null,
-      precios: Object.fromEntries(cat.map((p) => [p.code, de(p.code)])),
+      revisar: desde && (dp.length || vendidas.uds) ? desde + CADA : null,
+      // Precio y forma de cada modelo en su próximo pedido, y el precio de lo que tiene en depósito.
+      modos: Object.fromEntries(cat.map((p) => [p.code, modo(t, p)])),
+      precios: Object.fromEntries(cat.map((p) => [p.code, modo(t, p) === 'compra' ? compra(p.code) : de(p.code)])),
+      preciosDep: Object.fromEntries(cat.map((p) => [p.code, de(p.code)])),
+      preciosCompra: Object.fromEntries(cat.map((p) => [p.code, compra(p.code)])),
     };
   });
 }
 
 const leerTienda = async (env: Env, id: unknown) => {
-  const t = await env.DB.prepare('SELECT * FROM tiendas WHERE id = ?').bind(String(id)).first<Tienda>();
+  const t = await env.DB.prepare(`${TIENDA} WHERE t.id = ?`).bind(String(id)).first<Tienda>();
   if (!t) throw new Aviso(404, 'No encontramos esa tienda.');
   return t;
 };
 
 /** Crea un pedido (uno por empresa que factura) y reserva las gafas. Con `entregado` sale ya con albarán y recibido (entrega en mano).
  *  Con `previo` apunta gafas que la tienda ya tenía de antes: ni albarán nuevo ni cambio en el almacén. */
-async function pedir(env: Env, cat: Catalogo, t: Tienda, c: Cants, nota: string, por: Quien, entregado = false, previo = false) {
+async function pedir(env: Env, cat: Catalogo, t: Tienda, c: Cants, nota: string, por: Quien, { entregado = false, previo = false, tipo }: { entregado?: boolean; previo?: boolean; tipo?: Tipo } = {}) {
   if (!Object.keys(c).length) throw new Aviso(400, 'Pon cuántas gafas de cada una.');
-  if (previo && t.tipo !== 'deposito') throw new Aviso(409, 'Solo se apuntan gafas de antes en las tiendas en depósito.');
-  const grupos = porEmisor(cat, c).map((g) => ({ id: `PT-${codigo(6)}`, g }));
+  const como = (p: Articulo): Tipo => (previo ? 'deposito' : tipo ?? modo(t, p));
+  const grupos = porEmisor(cat, c, como).map((g) => ({ id: `PT-${codigo(6)}`, g, tipo: como(articulo(cat, Object.keys(g)[0])) }));
+  // La tanda de prueba es una: al pedirla, los siguientes pedidos ya son de compra.
+  const gasta = !previo && t.tipo === 'deposito' && Object.keys(c).some((k) => !articulo(cat, k).siempre && como(articulo(cat, k)) === 'deposito');
   try {
-    await env.DB.batch(grupos.flatMap(({ id, g }) => [
-      env.DB.prepare(`INSERT INTO pedidos_tienda (id, tienda, clase, tipo, estado, por, creado, nota) VALUES (?, ?, 'pedido', ?, 'nuevo', ?, ?, ?)`).bind(id, t.id, t.tipo, por, ahora(), nota),
+    await env.DB.batch([...(gasta ? [env.DB.prepare(`UPDATE tiendas SET tipo = 'compra' WHERE id = ?`).bind(t.id)] : []), ...grupos.flatMap(({ id, g, tipo }) => [
+      env.DB.prepare(`INSERT INTO pedidos_tienda (id, tienda, clase, tipo, estado, por, creado, nota) VALUES (?, ?, 'pedido', ?, 'nuevo', ?, ?, ?)`).bind(id, t.id, tipo, por, ahora(), nota),
       ...Object.entries(g).flatMap(([k, q]) => [
         // En compra directa el precio queda fijado al pedir. En depósito, al facturar.
-        env.DB.prepare('INSERT INTO pt_lineas (pedido, code, qty, precio) VALUES (?, ?, ?, ?)').bind(id, k, q, t.tipo === 'compra' ? precioTienda(articulo(cat, k), t.descuento) : null),
+        env.DB.prepare('INSERT INTO pt_lineas (pedido, code, qty, precio) VALUES (?, ?, ?, ?)').bind(id, k, q, tipo === 'compra' ? precioTienda(articulo(cat, k), t.compra) : null),
         ...(previo ? [] : mover(env, k, -q, `Pedido de ${t.nombre}`)),
       ]),
       ...(previo ? [env.DB.prepare(`UPDATE pedidos_tienda SET estado = 'recibido', recibido = ? WHERE id = ?`).bind(ahora(), id)] : entregado ? salir(env, id, '', true) : []),
-    ]));
+    ])]);
   } catch (e) {
     if (!/CHECK/i.test(String(e))) throw e;
     const { results } = await env.DB.prepare('SELECT code, unidades FROM stock').all<{ code: string; unidades: number }>();
@@ -167,7 +182,6 @@ const MOTIVOS = ['rota', 'perdida', 'devuelta', 'nose'];
 /** Revisión de 15 días: la tienda cuenta lo que le queda y lo que falta se da por vendido.
  *  Lo que diga en `aparte` ({ código: { n, motivo } }) no cuenta como venta hasta que lo decida GOCHIO. */
 async function revisar(env: Env, cat: Catalogo, t: Tienda, c: Record<string, unknown>, por: Quien) {
-  if (t.tipo !== 'deposito') throw new Aviso(409, 'Esta tienda compra las gafas: no tiene revisión.');
   if (await env.DB.prepare(`SELECT 1 FROM pedidos_tienda WHERE tienda = ? AND estado = 'enviado' AND tipo = 'deposito'`).bind(t.id).first()) throw new Aviso(409, 'Hay un envío en camino. Confirma antes si ha llegado.');
   const debe = await deposito(env, cat, t.id);
   const visto = cantidades(cat, c.debe, true);
@@ -242,7 +256,7 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
   } else if (ruta === 'tienda-pedido') {
     const t = await leerTienda(env, c.tienda);
     const qs = cantidades(cat, c.lineas);
-    extra.pedido = await pedir(env, cat, t, qs, texto(c.nota, 300), 'gochio', c.entregado === true, c.previo === true);
+    extra.pedido = await pedir(env, cat, t, qs, texto(c.nota, 300), 'gochio', { entregado: c.entregado === true, previo: c.previo === true, tipo: c.tipo === 'deposito' || c.tipo === 'compra' ? c.tipo : undefined });
     if (c.entregado === true && c.previo !== true) await avisarTienda(t, `${extra.pedido}:entrega`, 'Gafas GOCHIO entregadas', `Te hemos entregado:\n${lista(cat, qs)}`);
   } else if (ruta === 'tienda-enviar') {
     const p = await env.DB.prepare(`SELECT * FROM pedidos_tienda WHERE id = ? AND estado = 'nuevo'`).bind(String(c.id)).first<PedidoT>();
@@ -269,7 +283,11 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
     const { results } = await env.DB.prepare('SELECT code, qty FROM pt_lineas WHERE pedido = ?').bind(String(c.id)).all<{ code: string; qty: number }>();
     const r = await env.DB.prepare(`UPDATE pedidos_tienda SET estado = 'anulado' WHERE id = ? AND estado = 'nuevo'`).bind(String(c.id)).run();
     if (!p || !r.meta.changes) throw new Aviso(409, 'Ese pedido ya ha salido o ya estaba anulado.');
-    await env.DB.batch(results.flatMap((l) => mover(env, l.code, l.qty, `Pedido ${p.id} anulado`)));
+    await env.DB.batch([
+      ...results.flatMap((l) => mover(env, l.code, l.qty, `Pedido ${p.id} anulado`)),
+      // Si era su tanda en depósito, la recupera.
+      ...(p.tipo === 'deposito' && results.some((l) => !articulo(cat, l.code).siempre) ? [env.DB.prepare(`UPDATE tiendas SET tipo = 'deposito' WHERE id = ?`).bind(p.tienda)] : []),
+    ]);
     await avisarTienda(await leerTienda(env, p.tienda), `${p.id}:anulado`, `Pedido ${p.id} anulado`, `Hemos anulado tu pedido ${p.id}. Si tienes dudas, responde a este email.`);
   } else if (ruta === 'tienda-recibido') await recibir(env, String(c.id));
   else if (ruta === 'tienda-recoger') {
@@ -326,18 +344,18 @@ async function guardarTienda(env: Env, cat: Catalogo, c: Record<string, unknown>
   const plazo = num(c.plazo);
   if (plazo !== null && (!Number.isInteger(plazo) || plazo < 0 || plazo > 365)) throw new Aviso(400, 'Los días para pagar tienen que ser un número entero.');
   const d = num(c.descuento);
-  if (d !== null && !(d >= 0 && d < 100)) throw new Aviso(400, 'El porcentaje va de 0 a 99, por ejemplo 25.');
+  const dc = num(c.descuentoCompra) ?? COMPRA / 100;
+  if ([d ?? 0, dc].some((x) => !(x >= 0 && x <= 50))) throw new Aviso(400, 'Lo que se queda la tienda va de 0 a 50 %. Por ejemplo, 25 en depósito y 35 si compra.');
   const previa = c.id ? await leerTienda(env, c.id) : null;
   const id = previa?.id ?? `T-${codigo(6)}`;
   // El email es la llave de entrada: no puede servir para dos tiendas.
   if (email && (await env.DB.prepare('SELECT 1 FROM tiendas WHERE email = ? AND id <> ?').bind(email, id).first())) throw new Aviso(409, 'Ese email ya lo usa otra tienda.');
-  if (previa && previa.tipo !== tipo && (Object.keys(await deposito(env, cat, id)).length || (await env.DB.prepare(`SELECT 1 FROM pedidos_tienda WHERE tienda = ? AND estado IN ('nuevo', 'enviado')`).bind(id).first())))
-    throw new Aviso(409, 'Para cambiar la forma de trabajar, antes no puede tener gafas en depósito ni pedidos a medias.');
   const campos = 'nombre, razon, nif, direccion, cp, ciudad, contacto, telefono, horario, email, notas, plazo, recargo, activa, tipo, descuento, clave'.split(', ');
   // La contraseña va unida al email: si cambia, la tienda pone otra.
   const vals = [v.nombre, v.razon, v.nif, v.direccion, v.cp, v.ciudad, v.contacto, v.telefono, v.horario, email, notas, plazo, c.recargo ? 1 : 0, c.activa === false ? 0 : 1, tipo, d === null ? null : Math.round(d * 100), previa?.email === email ? previa.clave : null];
   if (previa) await env.DB.prepare(`UPDATE tiendas SET ${campos.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...vals, id).run();
   else await env.DB.prepare(`INSERT INTO tiendas (${campos.join(', ')}, id, creado) VALUES (${campos.map(() => '?').join(', ')}, ?, ?)`).bind(...vals, id, ahora()).run();
+  await env.DB.prepare('INSERT INTO condiciones (tienda, compra) VALUES (?1, ?2) ON CONFLICT (tienda) DO UPDATE SET compra = ?2').bind(id, Math.round(dc * 100)).run();
   return id;
 }
 
@@ -435,7 +453,7 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
   if (ruta === 'salir') return json({ ok: true }, 200, { 'set-cookie': galleta('', 0) });
   if (ruta === 'recibido') await recibir(env, String(c.id), t.id);
   else if (ruta === 'vendida') {
-    if (t.tipo !== 'deposito' || !cat.some((p) => p.code === c.code)) throw new Aviso(400, 'No encontramos esa gafa.');
+    if (!cat.some((p) => p.code === c.code)) throw new Aviso(400, 'No encontramos esa gafa.');
     const id = `V-${codigo(10)}`;
     // Se comprueba y se apunta de una vez: dos toques seguidos no pueden dejarlo en negativo.
     const r = await env.DB.prepare(`INSERT INTO ventas (id, tienda, creado, code, qty) SELECT ?1, ?2, ?3, ?4, 1 WHERE (SELECT COALESCE(SUM(q), 0) FROM (${DEPOSITO}) WHERE tienda = ?2 AND code = ?4) > 0`).bind(id, t.id, ahora(), c.code).run();
@@ -452,7 +470,7 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     await limitar(env, req, 'pedir', 10, 3600);
     const qs = cantidades(paraTienda(cat, t.id), c.lineas);
     const nota = texto(c.nota, 300);
-    extra.pedido = await pedir(env, cat, t, qs, nota, 'tienda');
+    extra.pedido = await pedir(env, cat, await leerTienda(env, t.id), qs, nota, 'tienda');
     await avisarJefe(`${extra.pedido}:nuevo`, `Pedido de ${t.nombre}`, `${lista(cat, qs)}${nota ? `\nNota: ${nota}` : ''}\n\nEnviar a:\n${t.nombre}\n${t.direccion}\n${t.cp} ${t.ciudad}`);
   } else if (ruta !== 'datos') throw new Aviso(404, 'No existe.');
   const [[r], { results: stock }] = await Promise.all([resumen(env, cat, t.id), env.DB.prepare('SELECT code, unidades FROM stock').all<{ code: string; unidades: number }>()]);
@@ -460,7 +478,8 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
   // De los productos privados solo sale lo suyo: lo que puede pedir y lo que ya ha tenido.
   const pide = paraTienda(cat, t.id);
   const suyos = new Set([...pide.map((p) => p.code), ...r.deposito.map((l) => l.code), ...[...r.pedidos, ...r.revisiones, r.vendidas].flatMap((x) => x.lineas.map((l) => l.code))]);
-  mia.precios = Object.fromEntries(Object.entries(r.precios).filter(([k]) => suyos.has(k)));
+  const solo = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => suyos.has(k)));
+  Object.assign(mia, { precios: solo(r.precios), preciosDep: solo(r.preciosDep), preciosCompra: solo(r.preciosCompra), modos: solo(r.modos) });
   return json({
     tienda: mia,
     fotos: Object.fromEntries(cat.filter((p) => p.foto && suyos.has(p.code)).map((p) => [p.code, p.foto])),

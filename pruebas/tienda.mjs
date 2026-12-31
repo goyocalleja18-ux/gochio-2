@@ -316,9 +316,9 @@ export async function todo() {
   await prueba('fichas de tienda: solo con contraseña, y un email no sirve para dos', async () => {
     assert.equal((await get('gestion/tiendas')).s, 401);
     assert.equal((await post('gestion/tienda-guardar', { nombre: 'X', tipo: 'compra' })).s, 401);
-    for (const x of [{ nombre: '', tipo: 'compra' }, { nombre: 'X' }, { nombre: 'X', tipo: 'compra', descuento: '100' }]) assert.equal((await g('tienda-guardar', x)).s, 400);
+    for (const x of [{ nombre: '', tipo: 'compra' }, { nombre: 'X' }, { nombre: 'X', tipo: 'compra', descuentoCompra: '100' }]) assert.equal((await g('tienda-guardar', x)).s, 400);
     t1 = (await g('tienda-guardar', { nombre: 'Uno', tipo: 'deposito', email: 'Uno@prueba.test', recargo: true, plazo: '30', notas: 'secreto' })).d.id;
-    t2 = (await g('tienda-guardar', { nombre: 'Dos', tipo: 'compra', descuento: '50', email: 'dos@prueba.test' })).d.id;
+    t2 = (await g('tienda-guardar', { nombre: 'Dos', tipo: 'compra', descuentoCompra: '50', email: 'dos@prueba.test' })).d.id;
     assert.equal((await g('tienda-guardar', { nombre: 'Tres', tipo: 'compra', email: 'uno@prueba.test' })).s, 409);
   });
   await prueba('acceso: la tienda pone su contraseña con un enlace de un solo uso', async () => {
@@ -453,13 +453,13 @@ export async function todo() {
     await g('tienda-enviar', { id: p.id });
     const x = (await s('recibido', { id: p.id }, llave2)).d.tienda;
     assert.deepEqual([x.deposito, x.revisar, x.pedidos[0].albaran.endsWith('-0003')], [[], null, true]);
-    assert.equal((await s('vendida', { code: 'GC-007' }, llave2)).s, 400);
+    assert.equal((await s('vendida', { code: 'GC-007' }, llave2)).s, 409);
     assert.equal((await s('revisar', { debe: {}, hay: {} }, llave2)).s, 409);
-    await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuento: '20', email: 'dos@prueba.test' });
+    await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuentoCompra: '20', email: 'dos@prueba.test' });
     assert.equal((await yo(llave2)).pedidos[0].base, 6528); // el precio quedó fijado al pedir
     assert.equal((await g('facturar', { id: p.id, numero: 'F-1' })).s, 409); // número repetido
     assert.equal(de(await g('facturar', { id: p.id, numero: 'F-2' }), t2).pedidos[0].factura, 'F-2');
-    assert.equal((await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'compra', email: 'uno@prueba.test' })).s, 409); // aún tiene depósito
+    assert.equal((await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'compra', email: 'uno@prueba.test' })).s, 200); // aunque tenga depósito: el próximo pedido será compra
   });
   await prueba('productos añadidos: solo en la gestión y en la tienda elegida, nunca en la web', async () => {
     const foto = 'data:image/jpeg;base64,AAAA';
@@ -526,8 +526,32 @@ export async function todo() {
     assert.deepEqual(rs.find((q) => q.emisor).lineas.map((l) => [l.code, l.qty]), [[a, 1], [b, 1]]);
     assert.equal(r.vendidas.uds, 0);
   });
+  await prueba('primera tanda en depósito y después compra; lo de «siempre en depósito» no la gasta', async () => {
+    await pon('GC-001', 20);
+    const f = { nombre: 'Cinco', tipo: 'deposito', descuento: '25', email: 'cinco@prueba.test' };
+    assert.equal((await g('tienda-guardar', { ...f, descuento: '70' })).s, 400);
+    assert.equal((await g('tienda-guardar', { ...f, descuentoCompra: '51' })).s, 400);
+    const t5 = (await g('tienda-guardar', f)).d.id;
+    const code = (await g('producto', { nombre: 'Fija', pvp: 5000, cantidad: 9, siempre: true, tiendas: [t5] })).d.code;
+    const c5 = (await g('ver-como', { tienda: t5 })).h.get('set-cookie').split(';')[0];
+    ip++;
+    assert.equal((await s('pedir', { lineas: { [code]: 1 } }, c5)).d.tienda.tipo, 'deposito'); // no gasta la tanda
+    const uno = (await s('pedir', { lineas: { 'GC-001': 2 } }, c5)).d;
+    assert.deepEqual([uno.tienda.pedidos[0].tipo, uno.tienda.tipo], ['deposito', 'compra']);
+    assert.equal(de(await g('tienda-anular', { id: uno.pedido }), t5).tipo, 'deposito'); // anulada: la recupera
+    await s('pedir', { lineas: { 'GC-001': 2 } }, c5);
+    // El siguiente se parte solo: lo fijo en depósito, lo demás comprado al 35 %.
+    const x = (await s('pedir', { lineas: { [code]: 1, 'GC-001': 3 } }, c5)).d.tienda;
+    const compra = x.pedidos.find((p) => p.tipo === 'compra');
+    assert.deepEqual([x.pedidos.slice(0, 2).map((p) => p.tipo).sort(), compra.uds, compra.base], [['compra', 'deposito'], 3, 3 * 2632]); // 49 / 1,21 × 0,65
+    assert.deepEqual([x.precios['GC-001'], x.preciosDep['GC-001'], x.modos[code]], [2632, 3037, 'deposito']);
+    // Tú puedes darle otra tanda a mano sin cambiar lo que toca después.
+    const y = de(await g('tienda-pedido', { tienda: t5, tipo: 'deposito', lineas: { 'GC-001': 1 }, entregado: true }), t5);
+    assert.deepEqual([y.pedidos[0].tipo, y.tipo, hay(y, 'GC-001')], ['deposito', 'compra', 1]);
+    assert.ok(y.revisar); // aunque ya compre, lo que tiene en depósito se revisa
+  });
   await prueba('cambiar el email o dar de baja la tienda le cierra la puerta', async () => {
-    await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuento: '20', email: 'otro@prueba.test' });
+    await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuentoCompra: '20', email: 'otro@prueba.test' });
     assert.equal((await get('tiendas/datos', { cookie: llave2 })).s, 401);
     await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'deposito', email: 'uno@prueba.test', activa: false });
     assert.equal((await get('tiendas/datos', { cookie: llave })).s, 401);
