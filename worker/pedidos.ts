@@ -191,7 +191,7 @@ async function cobrar(env: Env, p: Pedido, s: Sesion, origen: string) {
     ...(env.CORREO_AVISOS
       ? [apuntar(env, {
           clave: `${p.id}:aviso`, para: env.CORREO_AVISOS, responder: p.email, asunto: `${aviso}Pedido nuevo ${p.id}: ${euros(p.total)}`,
-          texto: `${tarde ? 'OJO: se pagó con la reserva ya caducada. Comprueba que quedan gafas antes de enviarlo.\n\n' : ''}${detalle}\nTotal: ${euros(p.total)}\n\nEnviar a:\n${envio}\n${p.email}\n\nVer pedidos: ${origen}/gestion`,
+          texto: `${tarde ? 'OJO: se pagó con la reserva ya caducada. Comprueba que quedan gafas antes de enviarlo.\n\n' : ''}${detalle}\nTotal: ${euros(p.total)}\n\nEnviar a:\n${envio}\n${p.email}\n\n[Ver el pedido] ${origen}/gestion`,
         })]
       : []),
   ]);

@@ -1,0 +1,12 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Waitlist from '../../components/Waitlist.astro';
+import { products } from '../../data/coleccion';
+---
+<Base title="La lista" description="Apúntate y te escribimos en cuanto haya gafas GOCHIO, para ti o para tu tienda.">
+  <PageHead mark="Pronto" label="La lista" title={['Sé de los', 'primeros.']} lead="Las GOCHIO están en camino. Déjanos tu email y te escribimos en cuanto haya, para ti o para tu tienda. No pagas nada ni te comprometes a nada." />
+  <section class="section-tight" aria-label="Apuntarme a la lista">
+    <div class="wrap"><Waitlist id="espera" modelos={products.map((p) => p.name)} /></div>
+  </section>
+</Base>

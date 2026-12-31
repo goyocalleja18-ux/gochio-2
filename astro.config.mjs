@@ -18,7 +18,7 @@ export default defineConfig({
       hooks: {
         'astro:build:done': ({ dir }) => {
           // El pago simulado solo existe en la vista previa.
-          for (const p of previa ? ['_headers'] : ['pago-simulado']) rmSync(new URL(p, dir), { recursive: true, force: true });
+          for (const p of previa ? ['_headers', '_redirects'] : ['pago-simulado']) rmSync(new URL(p, dir), { recursive: true, force: true });
         },
       },
     },

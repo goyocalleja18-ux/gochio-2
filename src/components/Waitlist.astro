@@ -5,6 +5,18 @@ const { id = 'wl', compact = false, model, dark = false, modelos } = Astro.props
 <form class:list={['wl', { 'wl-compact': compact }]} data-form data-done="Hecho. Te escribiremos solo cuando haya algo que contar." action="#" method="post">
   <input type="hidden" name="_tipo" value="novedades" />
   <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true" />
+  {modelos && (
+    <fieldset class="wl-soy">
+      <legend>¿Para quién son?</legend>
+      <label class="wl-op"><input type="radio" name="clase" value="particular" checked /><span>Para mí</span></label>
+      <label class="wl-op"><input type="radio" name="clase" value="tienda" /><span>Para mi tienda</span></label>
+    </fieldset>
+    <fieldset class="wl-tienda" data-para-tienda disabled hidden>
+      <legend class="sr-only">Tu tienda</legend>
+      <div class="field"><label for={`${id}-tienda`}>Nombre de la tienda</label><input id={`${id}-tienda`} class="input" name="tienda" required autocomplete="organization" /></div>
+      <div class="field"><label for={`${id}-ciudad`}>Ciudad <span class="muted">(opcional)</span></label><input id={`${id}-ciudad`} class="input" name="ciudad" autocomplete="address-level2" /></div>
+    </fieldset>
+  )}
   <div class="wl-row">
     <div class="field wl-email">
       <label for={`${id}-email`} class:list={[{ 'sr-only': compact }]}>Tu email</label>
@@ -12,7 +24,7 @@ const { id = 'wl', compact = false, model, dark = false, modelos } = Astro.props
     </div>
     {modelos && (
       <div class="field">
-        <label for={`${id}-modelo`}>¿Cuál quieres?</label>
+        <label for={`${id}-modelo`}>¿Cuál quieres? <span class="muted">(opcional)</span></label>
         <select id={`${id}-modelo`} class="input" name="modelo">
           <option value="">Todavía no lo sé</option>
           {modelos.map((m) => <option>{m}</option>)}
@@ -24,11 +36,32 @@ const { id = 'wl', compact = false, model, dark = false, modelos } = Astro.props
   </div>
   <label class="check">
     <input type="checkbox" name="consentimiento" value="si" required />
-    <span>{model ? `Avisadme por email cuando se puedan comprar las ${model} y con novedades de GOCHIO.` : 'Avisadme por email cuando se puedan comprar las GOCHIO y con novedades de la marca.'} Puedo darme de baja en cada email. He leído la <a href="/legal/privacidad">política de privacidad</a>.</span>
+    <span>{model ? `Avisadme por email cuando se puedan comprar las ${model} y con novedades de GOCHIO.` : 'Avisadme por email cuando haya gafas GOCHIO y con novedades de la marca.'} Puedo darme de baja en cada email. He leído la <a href="/legal/privacidad">política de privacidad</a>.</span>
   </label>
   <p class="form-msg" data-msg role="status" aria-live="polite"></p>
 </form>
+<script>
+  // Los campos de la tienda solo cuentan si son para una tienda.
+  document.querySelectorAll<HTMLFieldSetElement>('[data-para-tienda]').forEach((caja) => {
+    const form = caja.closest('form')!;
+    const mira = () => { caja.hidden = caja.disabled = new FormData(form).get('clase') !== 'tienda'; };
+    form.addEventListener('change', mira);
+    form.addEventListener('reset', () => setTimeout(mira));
+    mira();
+  });
+</script>
 <style>
+  .wl fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .wl legend { padding: 0; margin-bottom: .4rem; font-weight: 600; }
+  .wl-soy { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .wl-soy legend { float: left; width: 100%; }
+  .wl-op { position: relative; display: inline-flex; }
+  .wl-op input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .wl-op span { display: grid; place-items: center; min-height: 2.9rem; padding: 0 1.2rem; border: 1.5px solid var(--line); border-radius: 999px; font-weight: 600; }
+  .wl-op input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .wl-op input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .wl-tienda:not([hidden]) { display: grid; gap: .75rem; }
+  @media (min-width: 640px) { .wl-tienda:not([hidden]) { grid-template-columns: 1fr 1fr; } }
   .wl { display: grid; gap: .9rem; max-width: 40rem; }
   .wl-row { display: grid; gap: .75rem; align-items: end; }
   @media (min-width: 640px) {

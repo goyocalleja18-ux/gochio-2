@@ -254,7 +254,7 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
   const cat = await catalogo(env);
   const avisarTienda = async (t: Tienda, clave: string, asunto: string, cuerpo: string) => {
     if (!t.email || !t.activa) return;
-    await apuntar(env, { clave, para: t.email, asunto, texto: `Hola, ${t.contacto || t.nombre}:\n\n${cuerpo}\n\nEntra en tu zona: ${origen}/profesionales` }).run();
+    await apuntar(env, { clave, para: t.email, asunto, texto: `Hola, ${t.contacto || t.nombre}:\n\n${cuerpo}\n\n[Entrar en mi zona] ${origen}/profesionales` }).run();
     await enviarPendientes(env);
   };
   if (ruta === 'tienda-guardar') extra.id = await guardarTienda(env, cat, c);
@@ -282,7 +282,7 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
     const clave = `${p.id}:albaran:${codigo(6)}`;
     const pdf = leerPdf(c.pdf);
     if (pdf) await adjuntar(env, clave, `${p.albaran}.pdf`, pdf).run();
-    await apuntar(env, { clave, para: x.email, asunto: `Albarán ${p.albaran} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\n${textoAlbaran(p, x, await leerCasa(env))}\n\nLo tienes también en tu zona, en «Pedidos»: ${origen}/profesionales` }).run();
+    await apuntar(env, { clave, para: x.email, asunto: `Albarán ${p.albaran} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\n${textoAlbaran(p, x, await leerCasa(env))}\n\nLo tienes también en tu zona, en «Pedidos».\n\n[Entrar en mi zona] ${origen}/profesionales` }).run();
     await enviarPendientes(env);
   } else if (ruta === 'factura-email') {
     if (!correoListo(env)) throw new Aviso(409, 'Los emails todavía no están conectados. Descarga el PDF y mándaselo tú.');
@@ -294,7 +294,7 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
     if (!x.email) throw new Aviso(400, 'Pon antes el email de la tienda en su ficha.');
     const clave = `${f.id}:factura:${codigo(6)}`;
     await adjuntar(env, clave, `Factura-${f.factura}.pdf`, pdf).run();
-    await apuntar(env, { clave, para: x.email, asunto: `Factura ${f.factura} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\nTe mandamos la factura ${f.factura} en PDF.\n\nLa tienes también en tu zona, en «Facturas»: ${origen}/profesionales` }).run();
+    await apuntar(env, { clave, para: x.email, asunto: `Factura ${f.factura} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\nTe mandamos la factura ${f.factura} en PDF.\n\nLa tienes también en tu zona, en «Facturas».\n\n[Entrar en mi zona] ${origen}/profesionales` }).run();
     await enviarPendientes(env);
   } else if (ruta === 'ver-como') {
     // Abre la zona de la tienda en este navegador, una hora, sin saber ni tocar su contraseña.
@@ -507,7 +507,7 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
   if (!t) throw new Aviso(401, 'Entra con tu email y tu contraseña.');
   const avisarJefe = async (clave: string, asunto: string, cuerpo: string) => {
     if (!env.CORREO_AVISOS) return;
-    await apuntar(env, { clave, para: env.CORREO_AVISOS, responder: t.email, asunto, texto: `${cuerpo}\n\nMíralo en tu gestión: ${origen}/gestion` }).run();
+    await apuntar(env, { clave, para: env.CORREO_AVISOS, responder: t.email, asunto, texto: `${cuerpo}\n\n[Ver en mi gestión] ${origen}/gestion` }).run();
     await enviarPendientes(env);
   };
   if (ruta === 'mi-clave') {
@@ -542,6 +542,8 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     const qs = cantidades(paraTienda(cat, t.id), c.lineas);
     const nota = texto(c.nota, 300);
     extra.pedido = await pedir(env, cat, await leerTienda(env, t.id), qs, nota, 'tienda');
+    // A la tienda le queda por escrito lo que ha pedido. Sin precios: van en la factura.
+    await apuntar(env, { clave: `${extra.pedido}:recibido`, para: t.email, asunto: `Hemos recibido tu pedido ${extra.pedido}`, texto: `Hola, ${t.contacto || t.nombre}:\n\nYa tenemos tu pedido. Te escribimos cuando salga.\n\n${lista(cat, qs)}${nota ? `\nNota: ${nota}` : ''}\n\nLo enviamos a:\n${t.nombre}\n${t.direccion}\n${t.cp} ${t.ciudad}\n\n¿Hay algo mal? Responde a este email antes de que salga.\n\n[Ver mis pedidos] ${origen}/profesionales` }).run();
     await avisarJefe(`${extra.pedido}:nuevo`, `Pedido de ${t.nombre}`, `${lista(cat, qs)}${nota ? `\nNota: ${nota}` : ''}\n\nEnviar a:\n${t.nombre}\n${t.direccion}\n${t.cp} ${t.ciudad}`);
   } else if (ruta !== 'datos') throw new Aviso(404, 'No existe.');
   const [[r], { results: stock }] = await Promise.all([resumen(env, cat, t.id), env.DB.prepare('SELECT code, unidades FROM stock').all<{ code: string; unidades: number }>()]);
@@ -567,6 +569,10 @@ export async function pdfTienda(env: Env, req: Request, ref: string) {
   return verPdf(env, ref, t.id);
 }
 
+export const textoRevision = (nombre: string, origen: string, segundo: boolean, conClave: boolean) => ({
+  asunto: segundo ? 'Te falta revisar tus gafas GOCHIO' : 'Toca revisar tus gafas GOCHIO',
+  texto: `Hola, ${nombre}:\n\n${segundo ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${conClave ? '' : `\n\n¿Todavía no has puesto tu contraseña? Pulsa «He olvidado mi contraseña» y te mandamos un enlace a este email.`}`,
+});
 /** Recordatorio de la revisión: un email el día que toca, otro a los 3 días si no la ha hecho, y nada más hasta la siguiente. */
 const INSISTE = 3 * DIA;
 export async function recordar(env: Env, origen: string) {
@@ -579,8 +585,7 @@ export async function recordar(env: Env, origen: string) {
     const primero = await env.DB.prepare('SELECT enviado FROM correos WHERE clave = ?').bind(clave).first<{ enviado: number | null }>();
     if (primero && !(segundo && primero.enviado && s >= primero.enviado + INSISTE)) continue;
     await apuntar(env, {
-      clave: primero ? `${clave}:2` : clave, para: t.email, asunto: primero ? 'Te falta revisar tus gafas GOCHIO' : 'Toca revisar tus gafas GOCHIO',
-      texto: `Hola, ${t.contacto || t.nombre}:\n\n${primero ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${t.conClave ? '' : `\n\n¿Todavía no has puesto tu contraseña? Pulsa «He olvidado mi contraseña» y te mandamos un enlace a este email.`}`,
+      clave: primero ? `${clave}:2` : clave, para: t.email, ...textoRevision(t.contacto || t.nombre, origen, !!primero, !!t.conClave),
     }).run();
   }
 }

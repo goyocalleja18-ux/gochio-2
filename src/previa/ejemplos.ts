@@ -64,5 +64,6 @@ export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) 
     }
   }
   await ok('formulario', { _tipo: 'distribuidor', tienda: 'Tienda interesada (ejemplo)', contacto: 'Persona de ejemplo', telefono: '000 000 000', email: 'interesada@ejemplo.invalid', privacidad: 'aceptada' });
-  await ok('formulario', { _tipo: 'novedades', email: 'seguidor@ejemplo.invalid', consentimiento: 'si' });
+  await ok('formulario', { _tipo: 'novedades', email: 'seguidor@ejemplo.invalid', modelo: 'ALBA Arctic Ice', consentimiento: 'si' });
+  await ok('formulario', { _tipo: 'novedades', email: 'otra-tienda@ejemplo.invalid', clase: 'tienda', tienda: 'Ejemplo · Tienda de montaña', ciudad: 'Vielha', consentimiento: 'si' });
 }

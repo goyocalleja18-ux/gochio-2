@@ -2,17 +2,18 @@ import type { Env } from './entorno';
 import { Aviso, ahora, codigo, fecha, json } from './entorno';
 import { limitar } from './base';
 import { apuntar, enviarPendientes } from './correo';
+import { apuntarse } from './lista';
 import { esEmail, texto } from './pedidos';
 import { dato, titular, venta } from '../src/data/legal';
 
 const TIPOS: Record<string, string> = {
-  novedades: 'Lista de novedades',
+  novedades: 'La lista',
   contacto: 'Consulta',
   distribuidor: 'Solicitud de distribuidor',
   empresa: 'Empresas y clubes',
 };
 
-export async function formulario(env: Env, req: Request, cuerpo: Record<string, unknown>) {
+export async function formulario(env: Env, req: Request, cuerpo: Record<string, unknown>, origen: string) {
   await limitar(env, req, 'formulario', 8, 600);
   if (texto(cuerpo._gotcha, 50)) return json({ ok: true }); // robot: ni se guarda ni se le avisa
   const tipo = String(cuerpo._tipo);
@@ -29,8 +30,7 @@ export async function formulario(env: Env, req: Request, cuerpo: Record<string, 
   }
   const t = ahora();
   if (tipo === 'novedades') {
-    // Un email y modelo, una fila: apuntarse dos veces no lo duplica.
-    await env.DB.prepare('INSERT INTO mensajes (id, creado, tipo, email, datos) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING').bind(`N-${email}|${datos.modelo ?? ''}`, t, tipo, email, JSON.stringify(datos)).run();
+    await apuntarse(env, email, datos, origen);
     return json({ ok: true });
   }
   const id = `M-${codigo(8)}`;

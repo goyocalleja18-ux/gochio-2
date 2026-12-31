@@ -4,6 +4,7 @@ import { Aviso, json } from './entorno';
 import { ajuste, preparar } from './base';
 import { aviso, consultar, crear, estado, mantenimiento } from './pedidos';
 import { desistir, formulario } from './formularios';
+import { baja } from './lista';
 import { gestion } from './gestion';
 import { pdfTienda, recordar, zonaTiendas } from './tiendas';
 
@@ -12,6 +13,12 @@ async function atender(req: Request, env: Env) {
   const ruta = url.pathname.replace(/^\/api\//, '');
   await preparar(env);
   if (ruta === 'stripe' && req.method === 'POST') return aviso(env, req, url.origin);
+
+  // Botón «Cancelar suscripción» del propio programa de correo (RFC 8058): llega sin origen y no lleva sesión.
+  if (ruta === 'baja' && req.method === 'POST') {
+    await baja(env, url.searchParams.get('k') ?? '');
+    return json({ ok: true });
+  }
 
   if (req.method === 'GET') {
     if (ruta === 'estado') return estado(env);
@@ -31,7 +38,7 @@ async function atender(req: Request, env: Env) {
       await env.DB.prepare(`INSERT INTO ajustes (clave, valor) VALUES ('origen', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor WHERE valor <> excluded.valor`).bind(url.origin).run();
       return crear(env, req, cuerpo, url.origin);
     }
-    if (ruta === 'formulario') return formulario(env, req, cuerpo);
+    if (ruta === 'formulario') return formulario(env, req, cuerpo, url.origin);
     if (ruta === 'desistimiento') return desistir(env, req, cuerpo);
     if (ruta.startsWith('gestion/')) return gestion(env, req, ruta.slice(8), cuerpo, url.origin);
     if (ruta.startsWith('tiendas/')) return zonaTiendas(env, req, ruta.slice(8), cuerpo, url.origin);
