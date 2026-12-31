@@ -82,7 +82,7 @@ import photo from '../assets/fotos/mt-bikes.jpg';
 </Base>
 <style>
   .map-sec { padding-bottom: 1rem; }
-  .shop-list { display: grid; gap: 1.25rem; }
+  .shop-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .shop[data-on], .demo[data-on] { box-shadow: 0 0 0 2px var(--ink); }
   .demo-head { margin-top: 2rem; }
   .demo-head p { margin: .3rem 0 0; max-width: 60ch; }
@@ -91,12 +91,12 @@ import photo from '../assets/fotos/mt-bikes.jpg';
   .demo p { margin: 0; }
   .demo-tag { position: absolute; top: .8rem; right: .8rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .15rem .45rem; border-radius: 3px; background: var(--paper-3); }
   .demo-go { justify-self: start; margin-top: .5rem; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
-  .shop { display: grid; gap: 2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1rem, .5rem + 1.5vw, 1.5rem); }
+  .shop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1rem, .5rem + 1.5vw, 1.5rem); }
   @media (min-width: 900px) { .shop { grid-template-columns: .9fr 1.1fr; } }
   .shop-photo { border-radius: calc(var(--radius-lg) - 4px); overflow: hidden; aspect-ratio: 4 / 5; }
   @media (min-width: 900px) { .shop-photo { aspect-ratio: auto; } }
   .shop-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 75% 40%; }
-  .shop-body { display: grid; gap: 1rem; align-content: start; padding: clamp(.5rem, .25rem + 1vw, 1.25rem); }
+  .shop-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; padding: clamp(.5rem, .25rem + 1vw, 1.25rem); }
   .shop-body .meta { margin: 0; }
   .addr { display: flex; gap: .65rem; margin: 0; }
   .addr :global(svg) { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex: none; }
@@ -104,7 +104,7 @@ import photo from '../assets/fotos/mt-bikes.jpg';
   .hours th, .hours td { text-align: left; padding: .5rem 0; border-top: 1px solid var(--line); font-weight: 400; }
   .hours th { color: var(--ink-2); padding-right: 1rem; }
   .ask { display: grid; gap: .5rem; margin-top: .5rem; }
-  .ask-row { display: grid; gap: .5rem; }
+  .ask-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   @media (min-width: 560px) { .ask-row { grid-template-columns: 1fr auto; } }
   .small { font-size: var(--step--1); margin: 0; }
 </style>
