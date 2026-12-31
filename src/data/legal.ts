@@ -3,11 +3,13 @@
 // No inventar nada: rellenar solo con lo que confirme el titular.
 
 export const titular = {
-  nombre: null as string | null, // nombre y apellidos, o empresa
+  nombre: null as string | null, // nombre y apellidos como en el DNI: falta que lo confirme por escrito
   nif: null as string | null,
   direccion: null as string | null, // calle, código postal y población
-  email: null as string | null,
-  telefono: null as string | null,
+  // 31/12/2026: email actual de la empresa, hasta que exista uno del dominio.
+  email: 'gochio2025@gmail.com' as string | null,
+  // Solo llamadas y SMS: este número no tiene WhatsApp. No enlazarlo a WhatsApp.
+  telefono: '635 66 56 44' as string | null,
 };
 
 export const venta = {
@@ -15,15 +17,18 @@ export const venta = {
   zona: 'toda España' as string | null,
   /** Canarias, Ceuta y Melilla están fuera del IVA: precio y aduana, por revisar con la gestoría. Sin `true` no se vende allí de verdad. */
   fueraIvaRevisado: false,
-  preparacion: null as string | null, // «24–48 h laborables»
-  entrega: null as string | null, // «2–4 días laborables»
-  /** Quién paga la devolución: «el cliente» o «GOCHIO». */
-  costeDevolucion: null as string | null,
+  preparacion: '1 o 2 días laborables' as string | null,
+  entrega: '1 o 2 días laborables desde que sale' as string | null, // confirmado el 31/12/2026
+  /** Quién paga la devolución. «El cliente» solo vale si se le avisa antes de comprar (art. 108.1 TRLGDCU): está en la cesta, la ficha y las condiciones. */
+  costeDevolucion: 'el cliente' as string | null,
 };
 
-/** Fabricante o responsable en la UE: hay que enseñarlo en cada ficha. */
+/**
+ * Fabricante: hay que enseñarlo en cada ficha (art. 19 Reglamento UE 2023/988).
+ * Quien vende gafas con su propia marca cuenta como fabricante (art. 12 Reglamento UE 2016/425), así que es el titular, no la fábrica.
+ */
 export const fabricante = {
-  datos: null as string | null, // nombre, dirección postal y email
+  datos: (titular.nombre && titular.direccion && titular.email ? `${titular.nombre} (GOCHIO), ${titular.direccion}, ${titular.email}` : null) as string | null,
   advertencias: null as string | null,
 };
 

@@ -9,11 +9,11 @@ const faqs = [
   { q: '¿Puedo conducir con mis GOCHIO?', a: 'Depende de la lente, según la norma EN ISO 12312-1. Lo indicamos en la ficha de cada gafa y en la tarjeta de la caja. Para conducir al anochecer o de noche no sirve ninguna gafa de sol.' },
   { q: '¿Qué cubre la garantía de 3 años?', a: 'Es la garantía legal contra defectos de fabricación. No cubre desgaste, golpes ni mal uso. Si compraste online, escríbenos con tu número de pedido y una foto. Si compraste en tienda, ve con el ticket y la tienda lo tramita con nosotros.', link: { href: '/legal/garantia', label: 'Garantía' } },
   { q: '¿Cómo limpio las lentes sin dañarlas?', a: 'Con agua templada, jabón neutro y una microfibra. Nada de alcohol, amoníaco, papel ni camiseta. Y no las dejes al sol en el salpicadero.' },
-  { q: '¿Dónde puedo devolverlas o cambiarlas?', a: 'Si las compraste online, tienes 14 días desde la entrega para devolverlas sin dar explicaciones. Si las compraste en una tienda, sigues la política de esa tienda; la garantía se aplica igual.', link: { href: '/legal/envios-y-devoluciones', label: 'Envíos y devoluciones' } },
+  { q: '¿Dónde puedo devolverlas o cambiarlas?', a: 'Si las compraste online, tienes 14 días desde la entrega para devolverlas sin dar explicaciones; el envío de vuelta lo pagas tú, salvo que tengan un defecto. Si las compraste en una tienda, sigues la política de esa tienda; la garantía se aplica igual.', link: { href: '/legal/envios-y-devoluciones', label: 'Envíos y devoluciones' } },
 ];
 ---
 <Base title="Ayuda" description="Preguntas frecuentes sobre las lentes, la garantía, las devoluciones y el cuidado de tus GOCHIO.">
-  <PageHead mark="?" label="Ayuda" title={['¿En qué', 'te ayudamos?']} />
+  <PageHead mark="?" label="Ayuda" title={['Ayuda.']} />
   <section class="section-tight" aria-labelledby="faq-h">
     <div class="wrap">
       <h2 id="faq-h" class="sr-only">Preguntas frecuentes</h2>
@@ -34,9 +34,9 @@ const faqs = [
         <dl class="contact" data-reveal>
           <div><dt>Email</dt><dd><a href={`mailto:${titular.email ?? 'gochio2025@gmail.com'}`}>{titular.email ?? 'gochio2025@gmail.com'}</a>{!titular.email && <span class="muted"> (provisional)</span>}</dd></div>
           <div><dt>Pedidos y devoluciones</dt><dd>El mismo email, con tu número de pedido</dd></div>
-          <div><dt>Teléfono</dt><dd><span class:list={{ pending: !titular.telefono }}>{dato(titular.telefono, 'teléfono de atención')}</span></dd></div>
+          <div><dt>Teléfono</dt><dd>{titular.telefono ? <><a href={`tel:+34${titular.telefono.replace(/\s/g, '')}`}>{titular.telefono}</a> <span class="muted">(llamadas y SMS)</span></> : <span class="pending">[teléfono de atención]</span>}</dd></div>
           <div><dt>Dirección postal</dt><dd><span class:list={{ pending: !titular.direccion }}>{dato(titular.direccion, 'dirección de actividad')}</span></dd></div>
-          <div><dt>Reclamaciones</dt><dd>Por correo postal, teléfono o email. Respondemos en 15 días como máximo. Hay hojas de reclamaciones a tu disposición. <span class="pending">[entidad de resolución de conflictos]</span></dd></div>
+          <div><dt>Reclamaciones</dt><dd>Por correo postal, teléfono o email. Respondemos en 15 días como máximo. Hay hojas de reclamaciones a tu disposición.</dd></div>
         </dl>
         <a class="btn btn-ghost" href="/desistimiento">Desistir del contrato aquí</a>
       </div>

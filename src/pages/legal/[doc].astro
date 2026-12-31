@@ -12,45 +12,53 @@ const MAIL = dato(titular.email, 'email de contacto');
 const TEL = dato(titular.telefono, 'teléfono');
 const ZONA = dato(venta.zona, 'zona de envío');
 const ENVIOS = ZONAS.map(({ id, nombre }) => { const [a, b] = enviosBase[id]; return `${nombre}, ${enEuros(a)}${a === b ? '' : ` (${enEuros(b)} si son dos gafas o más)`}`; }).join('; ');
-const PREP = dato(venta.preparacion, '24–48 h laborables');
-const ENT = dato(venta.entrega, '2–4 días laborables');
+const PREP = dato(venta.preparacion, 'plazo de preparación');
+const ENT = dato(venta.entrega, 'plazo de entrega');
 const COSTE = dato(venta.costeDevolucion, 'el cliente / GOCHIO');
 const FAB = dato(fabricante.datos, 'nombre, dirección postal y email');
+const COSTE_TXT = `Quién paga la vuelta: ${COSTE === 'el cliente' ? 'tú. El coste directo de enviarnos las gafas corre de tu cuenta' : COSTE}. Tienes 14 días naturales desde que nos avisas para enviarlas. Si las gafas llegan con un defecto o te mandamos otras por error, la vuelta la pagamos nosotros.`;
+const GARANTIA = 'Tienes 3 años de garantía legal desde la entrega. Si las gafas tienen un defecto, puedes elegir entre repararlas o cambiarlas, salvo que una de las dos sea imposible o desproporcionada; si no se arregla, puedes pedir una rebaja del precio o la devolución del dinero. Para ti es gratis, también los envíos. No cubre el desgaste normal, los golpes ni el mal uso.';
 const docs: Record<string, { title: string; sections: { h: string; p: string[] }[] }> = {
   'aviso-legal': {
     title: 'Aviso legal',
     sections: [
-      { h: 'Titular', p: [`${T}, autónomo, que opera con la marca GOCHIO. NIF: ${NIF}. Dirección: ${DIR}. Email: ${MAIL}. Teléfono: ${TEL}.`, 'Este aviso cumple el artículo 10 de la Ley 34/2002 (LSSI-CE).'] },
+      { h: 'Titular', p: [`${T}, autónomo, que opera con la marca GOCHIO. NIF: ${NIF}. Dirección: ${DIR}. Email: ${MAIL}. Teléfono: ${TEL}.`, 'Por teléfono atendemos llamadas y SMS. Este aviso cumple el artículo 10 de la Ley 34/2002 (LSSI-CE).'] },
       { h: 'Propiedad intelectual', p: ['La marca GOCHIO, la corona, los nombres de los modelos (AIR, ALBA, ZENIT y sus colores), los diseños, las fotos y los textos de esta web pertenecen a su titular. No se pueden copiar ni usar sin permiso.'] },
       { h: 'Precios', p: ['Los precios de la web incluyen IVA. En las tiendas físicas son un precio de venta recomendado: el precio final lo fija cada tienda.'] },
-      { h: 'Zona de distribuidores', p: ['El acceso es personal. Precios, stock y facturas son información confidencial. [Condiciones de uso de la zona de distribuidores]'] },
+      { h: 'Zona de distribuidores', p: ['El acceso es personal. Precios, stock y facturas son información confidencial de cada tienda.'] },
     ],
   },
   condiciones: {
     title: 'Condiciones de venta',
     sections: [
-      { h: 'Vendedor y ámbito', p: [`Vende ${T}, autónomo, con la marca GOCHIO. NIF ${NIF}. Ventas a consumidores en ${ZONA}.`] },
-      { h: 'Precios y pago', p: [`Precios en euros, IVA (21 %) incluido. El envío se paga aparte: ${ENVIOS}. Antes de pagar ves el total con el envío incluido. Medios de pago: ${mediosDePago.join(', ')}. El contrato se perfecciona con el email de confirmación del pedido.`] },
-      { h: 'Envío', p: [`Preparación en ${PREP} y entrega en ${ENT}. Recibirás el número de seguimiento por email.`] },
-      { h: 'Desistimiento', p: [`Tienes 14 días naturales desde la entrega para desistir sin dar explicaciones (arts. 102 y siguientes del TRLGDCU). Puedes hacerlo con el botón «Desistir del contrato aquí» o con el modelo de formulario. Te devolvemos el dinero por el mismo medio de pago en 14 días como máximo, incluido el envío estándar. Coste de la devolución: ${COSTE}.`, 'Puedes probarte las gafas como en una tienda. Si se usan más de lo necesario, se puede descontar la pérdida de valor.'] },
+      { h: 'Vendedor y ámbito', p: [`Vende ${T}, autónomo, con la marca GOCHIO. NIF ${NIF}. Dirección: ${DIR}. Email: ${MAIL}. Teléfono: ${TEL}. Ventas a consumidores en ${ZONA}.`, 'Mientras la venta online esté cerrada, esta web solo informa y recoge la lista de espera: apuntarse no es una compra, no obliga a nada y no reserva unidades.'] },
+      { h: 'Precios y pago', p: [`Precios en euros, IVA (21 %) incluido. El envío se paga aparte: ${ENVIOS}. Antes de pagar ves el total con el envío incluido. Medios de pago: ${mediosDePago.join(', ')}. El contrato se cierra cuando recibes el email de confirmación del pedido.`, 'Para comprar: eliges tus gafas, revisas la cesta, escribes tus datos y pagas. Antes de pagar puedes corregir cualquier dato. El contrato se hace en español y te mandamos las condiciones por email.'] },
+      { h: 'Envío', p: [`Preparación en ${PREP} y entrega en ${ENT} en la Península. A Baleares, Canarias, Ceuta y Melilla el transporte puede tardar más. Recibirás el número de seguimiento por email.`, 'Si no llega en plazo, escríbenos: acordaremos uno nuevo y, si tampoco se cumple, puedes anular la compra y te devolvemos todo el dinero. Hasta que lo recibes, el riesgo de pérdida o daño es nuestro.'] },
+      { h: 'Desistimiento: 14 días para devolverlas', p: [
+        'Tienes 14 días naturales, desde el día en que recibes las gafas, para desistir de la compra sin dar explicaciones (arts. 102 a 108 del texto refundido de la Ley de Consumidores). Basta con que nos avises dentro de ese plazo.',
+        `Cómo avisar: con el botón «Desistir del contrato aquí», que está en el menú y al pie de todas las páginas; con el modelo de formulario de abajo; o con cualquier mensaje claro a ${MAIL} o a ${DIR}. Si usas el botón, te mandamos un acuse por email con la fecha y la hora.`,
+        'Qué te devolvemos: todo lo que pagaste, incluido el envío de ida, por el mismo medio de pago y en 14 días naturales como máximo desde que nos avisas. Podemos esperar a recibir las gafas, o a que nos enseñes el justificante de envío, antes de devolverte el dinero.',
+        COSTE_TXT,
+        'Puedes sacarlas y probártelas como en una tienda. Si se usan más de lo necesario para comprobar cómo son, podemos descontar la pérdida de valor.',
+      ] },
       { h: 'Modelo de formulario de desistimiento', p: [`A la atención de ${T} (GOCHIO), ${DIR}, ${MAIL}: por la presente le comunico que desisto de mi contrato de venta del siguiente bien: [modelo], pedido el [fecha] / recibido el [fecha]. Nombre, dirección, firma (solo en papel) y fecha.`] },
-      { h: 'Garantía', p: ['3 años de garantía legal de conformidad. No cubre desgaste, golpes ni mal uso.'] },
+      { h: 'Garantía', p: [GARANTIA] },
       { h: 'Seguridad del producto', p: [`Las gafas de sol son EPI de categoría I (Reglamento UE 2016/425), conformes con EN ISO 12312-1. Fabricante: ${FAB}.`] },
-      { h: 'Reclamaciones y ley aplicable', p: ['Puedes reclamar por correo postal, teléfono o email; respondemos en 15 días como máximo. Hay hojas de reclamaciones a tu disposición. Entidad de resolución alternativa de conflictos: [pendiente]. Se aplica la ley española; son competentes los juzgados del domicilio del consumidor.'] },
+      { h: 'Reclamaciones y ley aplicable', p: ['Puedes reclamar por correo postal, teléfono o email; respondemos en 15 días como máximo. Hay hojas de reclamaciones a tu disposición. Si no llegamos a un acuerdo, puedes acudir a la oficina de consumo de tu municipio o de tu comunidad autónoma. Se aplica la ley española; son competentes los juzgados del domicilio del consumidor.'] },
     ],
   },
   'envios-y-devoluciones': {
     title: 'Envíos y devoluciones',
     sections: [
-      { h: 'Envíos', p: [`Enviamos a ${ZONA}. Precio por pedido, con IVA: ${ENVIOS}. La web lo calcula con tu código postal y lo ves antes de pagar. Preparación en ${PREP} y entrega en ${ENT}, con número de seguimiento por email.`] },
-      { h: 'Devoluciones', p: [`14 días naturales desde la entrega, sin dar explicaciones. Devuélvelas con su funda y su caja. Puedes probarlas como en una tienda; si se usan más de lo necesario, se puede descontar la pérdida de valor. Reembolso por el mismo medio en 14 días como máximo. Coste de la devolución: ${COSTE}.`] },
+      { h: 'Envíos', p: [`Enviamos a ${ZONA}. Precio por pedido, con IVA: ${ENVIOS}. La web lo calcula con tu código postal y lo ves antes de pagar. Preparación en ${PREP} y entrega en ${ENT} en la Península; a Baleares, Canarias, Ceuta y Melilla puede tardar más. Te mandamos el número de seguimiento por email.`] },
+      { h: 'Devoluciones', p: ['Tienes 14 días naturales desde que las recibes, sin dar explicaciones. Avísanos con el botón «Desistir del contrato aquí» y envíanoslas en los 14 días siguientes, mejor con su funda y su caja.', COSTE_TXT, 'Te devolvemos todo lo que pagaste, incluido el envío de ida, por el mismo medio de pago y en 14 días como máximo desde que nos avisas. Podemos esperar a recibir las gafas o el justificante de envío. Puedes probarlas como en una tienda; si se usan más de lo necesario, podemos descontar la pérdida de valor.'] },
       { h: 'Compras en tienda física', p: ['Los cambios por desistimiento siguen la política de cada tienda. La garantía legal se aplica igual.'] },
     ],
   },
   garantia: {
     title: 'Garantía',
     sections: [
-      { h: '3 años de garantía legal', p: ['Todas las GOCHIO tienen la garantía legal de conformidad de 3 años contra defectos de fabricación. No cubre desgaste, golpes ni mal uso.'] },
+      { h: '3 años de garantía legal', p: [GARANTIA] },
       { h: 'Cómo usarla', p: [`Compra online: escríbenos a ${MAIL} con tu número de pedido y una foto. Compra en tienda: ve con el ticket y la tienda lo tramita con GOCHIO.`] },
     ],
   },
@@ -58,16 +66,16 @@ const docs: Record<string, { title: string; sections: { h: string; p: string[] }
     title: 'Privacidad',
     sections: [
       { h: 'Responsable', p: [`${T} (GOCHIO), NIF ${NIF}, ${DIR}, ${MAIL}.`] },
-      { h: 'Qué datos tratamos y para qué', p: ['Compras (gestionar el pedido; contrato). Lista de novedades (avisarte de la venta y de novedades; tu consentimiento, que puedes retirar en cada email). Solicitudes de distribuidores y de empresas (responderte; medidas precontractuales). Consultas y garantías (atenderte). Navegación (ver Cookies).'] },
-      { h: 'Plazos y derechos', p: [`Los datos de compras que no se terminan de pagar se borran a los 7 días. Los de compras pagadas se guardan el tiempo que exige la ley [plazo a confirmar con la gestoría]. Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad en ${MAIL}, y reclamar ante la AEPD.`] },
-      { h: 'Quién nos ayuda', p: ['Usamos proveedores que tratan datos por encargo nuestro: Stripe (cobros), Cloudflare (alojamiento y base de datos) y Resend (envío de emails). Los datos de tu tarjeta los recibe solo Stripe. [Revisar con la gestoría contratos de encargado y transferencias internacionales.]'] },
+      { h: 'Qué datos tratamos y para qué', p: ['Compras (gestionar el pedido; contrato). Lista de espera y novedades (avisarte cuando se puedan comprar las gafas y contarte novedades; tu consentimiento, que puedes retirar en cada email o escribiéndonos). Solicitudes de distribuidores y de empresas (responderte; medidas precontractuales). Consultas y garantías (atenderte). Navegación (ver Cookies).'] },
+      { h: 'Plazos y derechos', p: [`Los datos de compras que no se terminan de pagar se borran a los 7 días. Los de compras pagadas se guardan 6 años, porque lo exige el Código de Comercio. Tu email de la lista de espera, hasta que te des de baja. Las consultas, el tiempo necesario para atenderlas y un año más como máximo. Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad en ${MAIL}, y reclamar ante la AEPD.`] },
+      { h: 'Quién nos ayuda', p: ['Usamos proveedores que tratan datos por encargo nuestro: Stripe (cobros), Cloudflare (alojamiento y base de datos) y Resend (envío de emails). Los datos de tu tarjeta los recibe solo Stripe. Pueden tratar datos fuera de la Unión Europea, con las garantías que exige el Reglamento General de Protección de Datos. No vendemos tus datos ni los cedemos a nadie más, salvo obligación legal y a la empresa de transporte que lleva tu pedido.'] },
     ],
   },
   cookies: {
     title: 'Cookies',
     sections: [
       { h: 'Qué usamos ahora', p: ['Esta versión de la web no usa cookies de analítica ni de publicidad, ni mapas incrustados. Tu navegador guarda la cesta y, mientras compras, los datos de envío, solo para que la compra funcione. Al pagar pasas a la página de Stripe, que usa sus propias cookies. Los botones «Cómo llegar» abren Google Maps en otra pestaña.'] },
-      { h: 'Si cambia', p: ['Si se añaden analítica, píxeles o mapas, se pedirá tu permiso antes, con «Aceptar» y «Rechazar» al mismo nivel, y habrá un enlace permanente «Configurar cookies». La elección se renovará cada 12 meses. [Tabla real de cookies cuando existan]'] },
+      { h: 'Si cambia', p: ['Si se añaden analítica, píxeles o mapas, se pedirá tu permiso antes, con «Aceptar» y «Rechazar» al mismo nivel, y habrá un enlace permanente «Configurar cookies». La elección se renovará cada 12 meses.'] },
     ],
   },
 };

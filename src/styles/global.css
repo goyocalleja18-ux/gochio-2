@@ -220,7 +220,7 @@ ul, ol { margin: 0; padding: 0; }
   .js [data-reveal='right'] { transform: translate3d(60px, 0, 0); }
   .js [data-reveal].in { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
 
-  .js .lines > * { display: block; overflow: hidden; }
+  .js .lines > * { display: block; overflow: hidden; padding-top: .14em; margin-top: -.14em; }
   .js .lines > * > span { display: block; transform: translate3d(0, 105%, 0); transition: transform 1150ms var(--ease-out); transition-delay: calc(var(--i, 0) * 85ms); }
   .js .lines.in > * > span { transform: none; }
 }

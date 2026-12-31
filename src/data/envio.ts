@@ -1,6 +1,6 @@
 // Envío: el precio depende de la dirección y de si va una gafa o más. Con IVA, en céntimos.
 // Son los precios de partida; los que valen se cambian en /gestion → Ajustes.
-// Propuestos el 30/12/2026 y pendientes de que el titular los confirme.
+// Confirmados por el titular el 31/12/2026.
 export type Zona = 'peninsula' | 'baleares' | 'canarias' | 'ceuta';
 export type Envios = Record<Zona, [una: number, varias: number]>;
 export const ZONAS: { id: Zona; nombre: string }[] = [

@@ -55,6 +55,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
   <body>
     <a class="skip" href="#main">Saltar al contenido</a>
     {previa && <BarraPrevia aqui={path.startsWith('/profesionales') ? 'tiendas' : 'web'} />}
+    {!privada && !path.startsWith('/profesionales') && !path.startsWith('/lista-de-espera') && <a class="espera" href="/lista-de-espera">Las GOCHIO llegan pronto. <strong>Apúntate a la lista de espera</strong></a>}
     <header class:list={['hdr', { 'hdr-dark': darkTop }]} data-header>
       <div class="hdr-in wrap">
         <a class="hdr-logo" href="/" aria-label="GOCHIO, inicio"><Logo label={false} /></a>
@@ -188,6 +189,9 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
 </html>
 
 <style>
+  .espera { display: block; padding: .6rem var(--gutter); background: var(--ink); color: var(--paper); font-size: .86rem; text-align: center; text-decoration: none; }
+  .espera strong { text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
+  :global(html[data-tienda='abierta']) .espera { display: none; }
   .hdr {
     position: sticky; top: 0; z-index: 50;
     color: var(--ink);

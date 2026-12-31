@@ -32,7 +32,7 @@ import { mediosDePago, venta, dato } from '../data/legal';
             <Icon name="lock" />
             <p>Pagas en la página segura de Stripe. GOCHIO no ve ni guarda los datos de tu tarjeta. <strong>{mediosDePago.join(' · ')}</strong></p>
           </div>
-          <p class="note muted">Preparación: <span class:list={{ pending: !venta.preparacion }}>{dato(venta.preparacion, 'plazo')}</span>. Entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo')}</span>. Tienes 14 días para desistir: <a href="/desistimiento">cómo hacerlo</a>.</p>
+          <p class="note muted">Preparación: <span class:list={{ pending: !venta.preparacion }}>{dato(venta.preparacion, 'plazo')}</span>. Entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo')}</span>. Tienes 14 días para devolverlas y el envío de vuelta lo pagas tú: <a href="/desistimiento">cómo hacerlo</a>.</p>
           <label class="check"><input type="checkbox" name="terms" required /> <span>He leído y acepto las <a href="/legal/condiciones" target="_blank" rel="noopener">condiciones de venta</a> y la <a href="/legal/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
           <button class="btn co-pay" type="submit"><Icon name="lock" /> <span>Ir al pago · <span data-co-total-btn></span></span></button>
           <p class="form-msg" role="status" data-co-msg></p>
