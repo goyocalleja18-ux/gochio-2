@@ -455,6 +455,45 @@ export async function todo() {
     assert.equal(de(await g('facturar', { id: p.id, numero: 'F-2' }), t2).pedidos[0].factura, 'F-2');
     assert.equal((await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'compra', email: 'uno@prueba.test' })).s, 409); // aún tiene depósito
   });
+  await prueba('productos añadidos: solo en la gestión y en la tienda elegida, nunca en la web', async () => {
+    const foto = 'data:image/jpeg;base64,AAAA';
+    for (const x of [{ pvp: 5000 }, { nombre: 'X' }, { nombre: 'X', pvp: 50 }, { nombre: 'X', pvp: 5000, foto: 'data:image/svg+xml;base64,AAAA' }, { nombre: 'X', pvp: 5000, cantidad: 1.5 }]) assert.equal((await g('producto', x)).s, 400);
+    assert.equal((await post('gestion/producto', { nombre: 'X', pvp: 5000 })).s, 401);
+    const r = await g('producto', { nombre: 'Del año pasado', pvp: 5000, coste: 1234, foto, tiendas: [t2, 'T-NOEXIS'], cantidad: 8 });
+    assert.equal(r.s, 200);
+    const code = r.d.code;
+    assert.deepEqual([r.d.stock.at(-1).nombre, r.d.stock.at(-1).unidades, r.d.stock.at(-1).tiendas], ['Del año pasado', 8, [t2]]);
+    // En la web: ni aparece ni se puede comprar.
+    assert.ok(!JSON.stringify((await get('estado')).d).toLowerCase().includes(code.toLowerCase()));
+    ip++;
+    assert.equal((await post('pedido', { ...cliente, total: 5495, lineas: [{ slug: code.toLowerCase(), qty: 1 }] })).s, 400);
+    // La tienda elegida lo ve, sin tu coste. La otra no lo ve ni lo puede pedir.
+    const dos = (await get('tiendas/datos', { cookie: llave2 })).d;
+    assert.ok(dos.productos.some((p) => p.code === code && p.pvp === 5000) && dos.fotos[code] === foto && !JSON.stringify(dos).includes('1234'));
+    assert.ok(!JSON.stringify((await get('tiendas/datos', { cookie: llave })).d).includes(code));
+    ip++;
+    assert.equal((await s('pedir', { lineas: { [code]: 1 } })).s, 400);
+    // Autónomo en depósito que se queda el 25 %: de 50 € paga 30,99 + IVA = 37,50.
+    const t3 = (await g('tienda-guardar', { nombre: 'Bicis', razon: 'Nombre Apellido', nif: '00000000T', tipo: 'deposito', descuento: '25', email: 'bicis@prueba.test' })).d.id;
+    await g('tienda-pedido', { tienda: t3, lineas: { [code]: 3 }, entregado: true });
+    assert.equal((await alm())[code], 5);
+    const rev = de(await g('tienda-revisar', { tienda: t3, debe: { [code]: 3 }, hay: { [code]: 1 }, motivos: { [code]: 'vendidas' } }), t3).revisiones[0];
+    assert.deepEqual([rev.lineas[0].precio, rev.base, rev.total], [3099, 6198, 7500]);
+    // El albarán se manda por email con los datos del autónomo.
+    const p = de(await get('gestion/tiendas', { cookie: galleta }), t3).pedidos[0];
+    assert.equal((await g('albaran-email', { id: p.id })).s, 200);
+    const c = correos.findLast((x) => [x.to].flat().includes('bicis@prueba.test'));
+    assert.ok(c.subject.includes(p.albaran) && c.text.includes('Nombre Apellido · DNI/NIF 00000000T') && c.text.includes('3 × Del año pasado'));
+    // Ver lo que ve la tienda, aunque aún no tenga contraseña. Solo desde la gestión.
+    assert.equal((await post('gestion/ver-como', { tienda: t3 })).s, 401);
+    const como = (await g('ver-como', { tienda: t3 })).h.get('set-cookie').split(';')[0];
+    assert.equal((await yo(como)).nombre, 'Bicis');
+    assert.equal((await get('gestion/datos', { cookie: como })).s, 401);
+    // Retirado: ya no se puede pedir, pero lo que queda en depósito sigue contando.
+    await g('producto', { code, nombre: 'Del año pasado', pvp: 6000, tiendas: [t2, t3], activo: false });
+    const x = (await get('tiendas/datos', { cookie: como })).d;
+    assert.ok(!x.productos.some((y) => y.code === code) && hay(x.tienda, code) === 1 && x.fotos[code] === foto);
+  });
   await prueba('cambiar el email o dar de baja la tienda le cierra la puerta', async () => {
     await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuento: '20', email: 'otro@prueba.test' });
     assert.equal((await get('tiendas/datos', { cookie: llave2 })).s, 401);

@@ -1,5 +1,5 @@
 import { PREVIA, enviar, ir, leer } from './api';
-import { $, albaran, boton, campo, casilla, chapa, contador, cuando, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, resumido, tabla, uds, type D, type Hijo } from './ui';
+import { $, albaran, albaranTexto, boton, campo, casilla, chapa, contador, cuando, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, ponerFotos, resumido, tabla, uds, type D, type Hijo } from './ui';
 import { ZONAS, enEuros as enTexto } from '../data/envio';
 
 let d: D = {};
@@ -7,7 +7,7 @@ let t: D[] = [];
 let vista = 'inicio';
 let ficha: string | null = null; // tienda o modelo abierto; 'nueva' para crear una tienda
 let hechos = false; // en pedidos: por enviar / enviados
-const NAV: [string, string, string][] = [['inicio', 'Inicio', 'home'], ['web', 'Pedidos web', 'bag'], ['ptienda', 'Pedidos tienda', 'truck'], ['stock', 'Stock y precios', 'tag'], ['tiendas', 'Tiendas', 'store'], ['facturas', 'Facturas', 'doc'], ['mensajes', 'Mensajes', 'mail'], ['ajustes', 'Ajustes', 'gear']];
+const NAV: [string, string, string][] = [['inicio', 'Inicio', 'home'], ['web', 'Pedidos web', 'bag'], ['ptienda', 'Pedidos tienda', 'truck'], ['albaranes', 'Albaranes', 'doc'], ['stock', 'Stock y precios', 'tag'], ['tiendas', 'Tiendas', 'store'], ['facturas', 'Facturas', 'card'], ['mensajes', 'Mensajes', 'mail'], ['ajustes', 'Ajustes', 'gear']];
 
 let reloj = 0;
 const msg = (x: string, mal = false) => {
@@ -20,7 +20,7 @@ const msg = (x: string, mal = false) => {
 const entrar = (si: boolean) => { $('[data-login]').hidden = si; $('[data-panel]').hidden = !si; };
 async function cargar() {
   const [a, b] = await Promise.all([leer('gestion/datos'), leer('gestion/tiendas')]);
-  if (a.ok && b.ok) { d = a.data; t = b.data.tiendas; entrar(true); pintar(); return; }
+  if (a.ok && b.ok) { d = a.data; t = b.data.tiendas; ponerFotos(Object.fromEntries(d.stock.filter((s: D) => s.privado).map((s: D) => [s.code, s.foto]))); entrar(true); pintar(); return; }
   if (a.status === 401) { entrar(false); return; }
   entrar(!!d.stock);
   const e = a.data.error ?? b.data.error;
@@ -36,6 +36,7 @@ async function hacer(ruta: string, datos: D, bien: string | ((r: D) => string)):
     if (r.status === 401) { entrar(false); return null; }
     if (!r.ok) { if (r.status === 409 && ruta === 'stock') await cargar(); msg(r.data.error, true); return null; }
     if (ruta === 'tienda-guardar') ficha = r.data.id;
+    if (ruta === 'producto') ficha = r.data.code;
     await cargar();
     msg(typeof bien === 'string' ? bien : bien(r.data));
     return r.data;
@@ -73,12 +74,13 @@ const pendientes = () => [
   { va: 'facturas', n: facturables().filter((x) => !x.factura).length, x: 'Facturas de tiendas por hacer' },
   { va: 'mensajes', n: d.desistimientos.filter((x: D) => !x.hecho).length, x: 'Clientes que quieren devolver' },
   { va: 'mensajes', n: d.mensajes.filter((x: D) => !x.hecho).length, x: 'Mensajes sin contestar' },
-  { va: 'stock', n: d.stock.filter((s: D) => s.unidades <= 5).length, x: 'Modelos casi agotados', suave: true },
+  { va: 'stock', n: d.stock.filter((s: D) => s.activo && s.unidades <= 5).length, x: 'Modelos casi agotados', suave: true },
 ];
 
-const PINTAR: Record<string, () => Hijo[]> = { inicio, web, ptienda, stock: () => (ficha ? modelo() : stock()), tiendas: () => (ficha ? unaTienda() : tiendas()), facturas, mensajes, ajustes };
+const PINTAR: Record<string, () => Hijo[]> = { inicio, web, ptienda, albaranes, stock: () => (ficha === 'nuevo' ? productoNuevo() : ficha ? modelo() : stock()), tiendas: () => (ficha ? unaTienda() : tiendas()), facturas, mensajes, ajustes };
 function pintar() {
   const pend = pendientes().filter((p) => !p.suave);
+  $('[data-nav]').dataset.n = String(NAV.length);
   $('[data-nav]').replaceChildren(...NAV.map(([id, nombre, ico]) => {
     const n = pend.filter((p) => p.va === id).reduce((s, p) => s + p.n, 0);
     const b = boton(nombre, () => ve(id), '', ico);
@@ -99,7 +101,7 @@ function inicio(): Hijo[] {
     p.length ? el('ul', 'hacer', ...p.map((x) => { const b = boton('', () => ve(x.va)); b.className = ''; b.append(el('span', 'num', String(x.n)), el('span', '', x.x), icono('arrow')); return el('li', '', b); })) : el('p', '', 'No tienes nada pendiente.'),
     h2('Cómo vas'),
     el('div', 'kpis',
-      el('div', 'kpi', el('strong', 'num', String(d.stock.reduce((n: number, s: D) => n + s.unidades, 0))), 'gafas para vender'),
+      el('div', 'kpi', el('strong', 'num', String(deLaWeb().reduce((n: number, s: D) => n + s.unidades, 0))), 'gafas para vender'),
       el('div', 'kpi', el('strong', 'num', eur(mes.reduce((n: number, x: D) => n + x.total - x.devuelto, 0))), 'vendido en la web en 30 días'),
       el('div', 'kpi', el('strong', 'num', eur(cobrar.reduce((n, x) => n + (x.total ?? 0), 0))), 'por cobrar a tiendas')),
     !d.abierta && el('div', 'card', el('div', 'card-h', el('h2', '', 'La venta está cerrada')), el('p', '', 'La gente ve la web, pero en vez de comprar sale «Avísame».'), boton('Ir a Ajustes', () => ve('ajustes'))),
@@ -163,25 +165,82 @@ function pedidoT(p: D) {
     p.estado === 'nuevo' && x.horario && el('p', 'p-ayuda', `Horario: ${x.horario}`),
     p.estado === 'nuevo' && enviarBoton('tienda-enviar', p.id),
     el('p', 'p-ayuda', `${p.id} · ${dia(p.creado)}${p.albaran ? ` · Albarán ${p.albaran}` : ' · El albarán se hace solo al enviarlo'}${p.seguimiento ? ` · Seguimiento: ${p.seguimiento}` : ''}`),
-    el('div', 'p-fila', p.albaran && boton('Ver albarán', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc'), p.estado === 'enviado' && boton('Me dicen que ha llegado', () => hacer('tienda-recibido', { id: p.id }, 'Marcado como recibido.')), p.estado === 'nuevo' && anular));
+    el('div', 'p-fila', p.albaran && boton('Ver albarán', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc'), p.albaran && boton('Enviar albarán', () => ve('albaranes')), p.estado === 'enviado' && boton('Me dicen que ha llegado', () => hacer('tienda-recibido', { id: p.id }, 'Marcado como recibido.')), p.estado === 'nuevo' && anular));
+}
+
+// ---------- Albaranes ----------
+function albaranes(): Hijo[] {
+  const ls = conTienda((p) => p.albaran).sort((a, b) => b.enviado - a.enviado);
+  return [h1('Albaranes'), el('p', '', 'Se hacen solos cada vez que mandas o recoges gafas. La tienda también los ve en su zona, en «Pedidos».'),
+    ...(ls.length ? ls.map((p) => {
+      const x = p.t as D;
+      const mandar = boton(x.email ? `Enviar a ${x.email}` : 'Enviar por email', () => hacer('albaran-email', { id: p.id }, `Albarán ${p.albaran} enviado a ${x.email}.`), 'btn', 'mail') as HTMLButtonElement;
+      mandar.disabled = !x.email || !d.correo;
+      return el('article', 'card', el('div', 'card-h', el('h2', '', x.nombre), p.clase === 'devolucion' && chapa('Recogida'), p.recibido ? chapa('Recibido', 'ok') : chapa('En camino', 'info'), el('span', 'der num', p.albaran)),
+        el('p', '', `${dia(p.enviado)} · ${resumido(p.lineas)}`),
+        el('div', 'p-fila', mandar, boton('Copiar para WhatsApp', () => copiar(albaranTexto(p, x))), boton('Ver o guardar en PDF', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc')),
+        !d.correo ? el('p', 'p-ayuda', 'El envío por email funcionará cuando conectemos los emails. Mientras, cópialo o guárdalo en PDF.') : !x.email && el('p', 'p-ayuda', 'Para mandarlo por email, pon antes el de la tienda en su ficha.'));
+    }) : [nada('Todavía no hay ninguno. Para hacer el primero, entra en «Tiendas», elige una y pulsa «Enviar gafas».')])];
 }
 
 // ---------- Stock y precios ----------
+const deLaWeb = () => d.stock.filter((s: D) => !s.privado) as D[];
+const tarjeta = (s: D) => {
+  const b = boton('', () => ve('stock', s.code), `s-card${s.activo && s.unidades <= 5 ? ' pocas' : ''}`);
+  b.append(foto(s.code), el('div', 's-nombre', s.nombre), el('div', '', el('div', 's-n num', String(s.unidades)), el('small', '', s.unidades ? 'para vender' : 'agotada')), el('small', '', `PVP ${enTexto(s.pvp)}`));
+  return b;
+};
 function stock(): Hijo[] {
-  const total = d.stock.reduce((n: number, s: D) => n + s.unidades, 0);
+  const total = deLaWeb().reduce((n, s) => n + s.unidades, 0);
+  const mios = d.stock.filter((s: D) => s.privado && s.activo) as D[];
+  const quitados = d.stock.filter((s: D) => !s.activo) as D[];
   return [h1('Stock y precios'),
     el('div', 'kpis', el('div', 'kpi xl', el('strong', 'num', String(total)), 'gafas para vender, en la web y a tiendas')),
     el('p', '', 'Cada venta, en la web o a una tienda, resta sola. Toca un modelo para cambiar su stock o su precio.'),
-    el('div', 'stock', ...d.stock.map((s: D) => {
-      const b = boton('', () => ve('stock', s.code), `s-card${s.unidades <= 5 ? ' pocas' : ''}`);
-      b.append(foto(s.code), el('div', 's-nombre', s.nombre), el('div', '', el('div', 's-n num', String(s.unidades)), el('small', '', s.unidades ? 'para vender' : 'agotada')), el('small', '', `PVP ${enTexto(d.precios[s.linea].pvp)}`));
-      return b;
-    }))];
+    boton('Añadir un producto', () => ve('stock', 'nuevo'), 'btn btn-xl', 'plus'),
+    h2('Gafas de la web'), el('div', 'stock', ...deLaWeb().map(tarjeta)),
+    h2('Solo para tiendas'), el('p', '', 'Los productos que añades tú. No salen nunca en la web.'),
+    mios.length ? el('div', 'stock', ...mios.map(tarjeta)) : nada('Todavía no has añadido ninguno.'),
+    quitados.length > 0 && plegable(`Retirados (${quitados.length})`, el('div', 'stock', ...quitados.map(tarjeta)))];
 }
+/** Reduce la foto en el navegador: así pesa poco y carga al momento. */
+async function fotoPequeña(f: File): Promise<string> {
+  const b = await createImageBitmap(f);
+  const k = Math.min(1, 480 / Math.max(b.width, b.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(b, 0, 0, c.width, c.height);
+  for (const q of [0.8, 0.6, 0.4]) { const u = c.toDataURL('image/jpeg', q); if (u.length < 85_000) return u; }
+  throw new Error('grande');
+}
+/** Ficha de un producto que solo ven las tiendas. Sirve para crearlo y para cambiarlo. */
+function datosProducto(s: D | null) {
+  const img = campo('Foto (opcional)', 'foto', '', { tipo: 'file' });
+  $<HTMLInputElement>('input', img).accept = 'image/*';
+  const elige = t.filter((x) => x.activa || s?.tiendas.includes(x.id)).map((x) => ({ id: x.id, nodo: casilla(x.nombre, `t-${x.id}`, !!s?.tiendas.includes(x.id)) }));
+  const nombre = campo('Nombre', 'nombre', s?.nombre, { ayuda: 'Como quieres que lo vea la tienda.' });
+  const pvp = precioCampo('PVP, con IVA (€)', 'pvp', s?.pvp ?? null, 'Lo que paga el cliente en la tienda.');
+  const coste = precioCampo('Lo que te cuesta a ti, sin IVA (€)', 'coste', s?.coste ?? null, 'Opcional. Solo lo ves tú.');
+  const n = s ? null : contador('unidades', 0);
+  const guardar = async (activo: boolean, bien: string) => {
+    const f = $<HTMLInputElement>('input', img).files?.[0];
+    let foto: string | undefined;
+    if (f) try { foto = await fotoPequeña(f); } catch { msg('No se puede leer esa foto. Prueba con otra en JPG o PNG.', true); return; }
+    await hacer('producto', { ...(s ? { code: s.code } : { cantidad: n!.leer() }), nombre: val(nombre), pvp: centimos(val(pvp)), coste: centimos(val(coste)), foto, activo, tiendas: elige.filter((x) => $<HTMLInputElement>('input', x.nodo).checked).map((x) => x.id) }, bien);
+  };
+  return el('div', 'card', el('div', 'p-form', nombre, pvp, coste, img),
+    n && el('div', 'field', el('strong', '', '¿Cuántas tienes?'), n.nodo),
+    el('div', 'field', el('strong', '', '¿Qué tiendas pueden pedirlo?'), ...(elige.length ? elige.map((x) => x.nodo) : [el('p', 'p-ayuda', 'Todavía no hay tiendas. Cuando crees una, vuelve aquí y márcala.')]), el('p', 'p-ayuda', 'Si no marcas ninguna, solo lo ves tú, y puedes mandárselo igualmente desde su ficha.')),
+    el('div', 'p-fila', boton(s ? 'Guardar cambios' : 'Añadir', () => guardar(s ? s.activo : true, s ? 'Guardado.' : 'Producto añadido. No sale en la web.'), 'btn', 'check'),
+      s && boton(s.activo ? 'Retirar' : 'Volver a usarlo', () => guardar(!s.activo, s.activo ? 'Retirado. Las tiendas ya no pueden pedirlo.' : 'Vuelve a estar disponible.'))));
+}
+const productoNuevo = (): Hijo[] => [boton('← Todos los modelos', () => ve('stock'), 'p-volver'), h1('Producto nuevo'), el('p', '', 'Para gafas que vendes a tiendas y no quieres en la web, como las del año pasado.'), datosProducto(null)];
 function modelo(): Hijo[] {
   const s = d.stock.find((x: D) => x.code === ficha) as D;
-  const pr = d.precios[s.linea];
-  const hermanas = d.stock.filter((x: D) => x.linea === s.linea).map((x: D) => x.nombre);
+  const pr = s.privado ? s : d.precios[s.linea];
+  const hermanas = d.stock.filter((x: D) => x.linea && x.linea === s.linea).map((x: D) => x.nombre);
   // Stock
   const sel = document.createElement('select');
   sel.className = 'select'; sel.id = 'motivo';
@@ -207,11 +266,12 @@ function modelo(): Hijo[] {
   f.addEventListener('input', calcula);
   calcula();
   const h = d.movimientos.filter((m: D) => m.code === s.code).slice(0, 30);
-  return [boton('← Todos los modelos', () => ve('stock'), 'p-volver'), h1(s.nombre),
+  return [boton('← Todos los modelos', () => ve('stock'), 'p-volver'), h1(s.nombre), s.privado && el('div', 'card-h', chapa('Solo para tiendas', 'info'), !s.activo && chapa('Retirado')),
     el('div', 'kpis', el('div', 'kpi xl', el('strong', 'num', String(s.unidades)), 'para vender'),
       el('div', 'kpi', el('strong', 'num', String(s.reservadas)), 'vendidas y sin enviar'), el('div', 'kpi', el('strong', 'num', String(s.unidades + s.reservadas)), 'en tu almacén ahora')),
     h2('Cambiar el stock'), el('div', 'card', el('div', 'field', l, sel), c.nodo, queda, boton('Guardar stock', () => hacer('stock', { code: s.code, motivo: sel.value, cantidad: c.leer(), antes: s.unidades }, 'Stock guardado.'), 'btn', 'check')),
-    h2('Precio'), el('div', 'card', el('p', 'p-ayuda', `Vale para toda la línea: ${hermanas.join(', ')}.`), f, gana,
+    s.privado && h2('Datos y precio'), s.privado && datosProducto(s),
+    !s.privado && h2('Precio'), !s.privado && el('div', 'card', el('p', 'p-ayuda', `Vale para toda la línea: ${hermanas.join(', ')}.`), f, gana,
       boton('Guardar precio', () => { const [pvp, antes, coste] = [...f.querySelectorAll('input')].map((i) => centimos(i.value)); hacer('precios', { linea: s.linea, pvp, antes, coste }, 'Precio guardado. La web y las tiendas ya lo usan.'); }, 'btn', 'check')),
     h.length > 0 && plegable('Historial de stock', tabla(['Qué ha pasado', 'Gafas'], h.map((m: D) => [el('span', '', m.motivo, el('br'), el('span', 'p-ayuda', cuando(m.creado))), `${m.cambio > 0 ? '+' : ''}${m.cambio}`])))];
 }
@@ -225,7 +285,7 @@ function tiendas(): Hijo[] {
       const b = boton('', () => ve('tiendas', x.id), 'card');
       b.style.cssText = 'text-align:left;font:inherit;color:inherit;cursor:pointer';
       b.append(el('span', 'card-h', el('strong', '', x.nombre), chapa(TIPO[x.tipo], 'info'), !x.activa && chapa('Inactiva')),
-        el('span', 'p-ayuda', [x.ciudad, pct(x) ? `${pct(x)} de descuento` : 'Falta su descuento', x.tipo === 'deposito' && `${uds(enDeposito(x))} en depósito`].filter(Boolean).join(' · ')));
+        el('span', 'p-ayuda', [x.ciudad, pct(x) ? `se queda el ${pct(x)}` : 'Falta su porcentaje', x.tipo === 'deposito' && `${uds(enDeposito(x))} en depósito`].filter(Boolean).join(' · ')));
       return b;
     }) : [nada('Todavía no hay tiendas.')])];
 }
@@ -235,7 +295,7 @@ function datosTienda(x: D | null) {
     Object.assign(i, { type: 'radio', name: 'tipo', value: v, checked: x?.tipo === v });
     return el('label', '', i, el('span', '', titulo, el('small', '', ayuda)));
   };
-  const desc = campo('Su descuento sobre el PVP (%)', 'descuento', x?.descuento == null ? '' : String(x.descuento / 100).replace('.', ','), { ayuda: 'Se aplica al PVP sin IVA.' });
+  const desc = campo('Lo que se queda la tienda (% del PVP)', 'descuento', x?.descuento == null ? '' : String(x.descuento / 100).replace('.', ','), { ayuda: 'Se calcula sobre el PVP sin IVA. Por ejemplo, 25.' });
   $<HTMLInputElement>('input', desc).inputMode = 'decimal';
   const ej = el('p', 'p-ayuda ancho');
   const f = el('form', 'p-form',
@@ -247,7 +307,7 @@ function datosTienda(x: D | null) {
     el('h3', '', 'Contacto'),
     campo('Email', 'email', x?.email, { tipo: 'email', ayuda: 'Con este email entra en su zona.' }), campo('Persona de contacto', 'contacto', x?.contacto), campo('Teléfono', 'telefono', x?.telefono, { tipo: 'tel' }),
     el('h3', '', 'Para la factura'),
-    campo('Razón social', 'razon', x?.razon), campo('NIF', 'nif', x?.nif),
+    campo('Nombre del autónomo o razón social', 'razon', x?.razon, { ayuda: 'Si es autónomo, su nombre y apellidos como en el DNI.' }), campo('DNI o NIF', 'nif', x?.nif, { ayuda: 'Autónomo: su DNI con la letra. Sociedad: su NIF.' }),
     casilla('Lleva recargo de equivalencia (5,2 %). Lo suelen llevar los autónomos con tienda, no las sociedades.', 'recargo', !!x?.recargo),
     el('h3', '', 'Solo para ti'),
     campo('Notas', 'notas', x?.notas, { lineas: true, ayuda: 'La tienda no las ve.' }),
@@ -255,9 +315,12 @@ function datosTienda(x: D | null) {
   const mira = () => {
     const n = Number($<HTMLInputElement>('input', desc).value.replace(',', '.'));
     const ok = $<HTMLInputElement>('input', desc).value.trim() !== '' && n >= 0 && n < 100;
-    ej.textContent = ok ? `Paga por cada una, sin IVA: ${Object.entries(d.precios as D).map(([k, p]) => `${k.toUpperCase()} ${eur(Math.round((p.pvp / 1.21) * (1 - n / 100)))}`).join(' · ')}` : 'Pon el descuento y verás lo que te paga por cada gafa.';
+    const re = $<HTMLInputElement>('[name=recargo]', f).checked;
+    const una = (pvp: number) => { const base = Math.round((pvp / 1.21) * (1 - n / 100)); return base + Math.round(base * 0.21) + (re ? Math.round(base * 0.052) : 0); };
+    const vistos = [...Object.entries(d.precios as D).map(([k, p]) => [k.toUpperCase(), p.pvp]), ...d.stock.filter((s: D) => s.privado && s.activo).slice(0, 4).map((s: D) => [s.nombre, s.pvp])] as [string, number][];
+    ej.replaceChildren(...(ok ? [`Lo que te paga por cada gafa que vende, con IVA${re ? ' y recargo' : ''}:`, el('br'), ...vistos.flatMap(([k, p]) => [`${k}: el cliente paga ${eur(p)}, la tienda te paga `, el('strong', '', eur(una(p))), el('br')])] : ['Pon el porcentaje y verás lo que te paga por cada gafa.']));
   };
-  desc.addEventListener('input', mira); mira();
+  f.addEventListener('input', mira); mira();
   const b = el('button', 'btn', x ? 'Guardar cambios' : 'Crear la tienda') as HTMLButtonElement;
   b.type = 'submit';
   f.append(b);
@@ -283,6 +346,8 @@ function acceso(x: D): Node {
     el('p', '', x.email ? `Le llega un enlace a ${x.email}, pone la contraseña que quiera y ya entra siempre con ella.` : 'Pon antes su email en los datos de la tienda.'),
     !e && crear,
     e && el('p', '', PREVIA ? 'En la web publicada le llega por email. También puedes copiarlo y mandárselo por WhatsApp:' : e.salio ? 'Enviado por email. Si lo prefieres, cópialo y mándaselo por WhatsApp:' : 'Los emails todavía no están conectados. Copia el enlace y mándaselo por WhatsApp:'),
+    !PREVIA && x.activa && el('div', 'p-fila', boton('Ver lo que ve la tienda', async () => { const r = await enviar('gestion/ver-como', { tienda: x.id }); if (r.ok) ir('/profesionales'); else msg(r.data.error, true); }, 'btn btn-ghost', 'user')),
+    !PREVIA && x.activa && el('p', 'p-ayuda', 'Entras en su zona durante una hora. Ojo: lo que apuntes o pidas allí cuenta de verdad.'),
     e && caja, e && el('div', 'p-fila', boton('Copiar enlace', () => copiar(e.url), 'btn'), PREVIA && boton('Abrirlo como la tienda', () => ir(e.url.replace(/^https:\/\/[^/]+/, '')))));
 }
 function unaTienda(): Hijo[] {
@@ -293,13 +358,14 @@ function unaTienda(): Hijo[] {
   const nota = campo('Nota (opcional)', 'nota');
   const manda = (entregado: boolean, h: () => D) => hacer('tienda-pedido', { tienda: x.id, lineas: h(), nota: val(nota), entregado }, entregado ? 'Entregado. El albarán ya está hecho.' : 'Guardado en «Pedidos tienda», por enviar.');
   const nuevo = hoja({
-    productos: d.stock.map((s: D) => ({ ...s, max: s.unidades, precio: x.precios[s.code], ayuda: `Tienes ${s.unidades}${x.precios[s.code] == null ? '' : ` · ${eur(x.precios[s.code])} + IVA`}` })),
+    // Primero lo que hay de verdad en el almacén.
+    productos: d.stock.filter((s: D) => s.activo).sort((a: D, b: D) => Number(b.unidades > 0) - Number(a.unidades > 0)).map((s: D) => ({ ...s, max: s.unidades, precio: x.precios[s.code], ayuda: `Tienes ${s.unidades}${x.precios[s.code] == null ? '' : ` · ${eur(x.precios[s.code])} + IVA`}` })),
     importes: !dep, recargo: !!x.recargo, extra: [nota],
     botones: [() => boton('Guardar para enviar', () => manda(false, nuevo.leer), 'btn btn-xl', 'truck'), () => boton('Ya se las he dado en mano', () => manda(true, nuevo.leer), 'btn btn-ghost btn-xl')],
   });
   const recoge = hoja({ productos: x.deposito.map((l: D) => ({ ...l, max: l.qty, ayuda: `Tiene ${l.qty}` })), importes: false, botones: [() => boton('Recoger y sumar a mi stock', () => hacer('tienda-recoger', { tienda: x.id, lineas: recoge.leer() }, 'Recogidas. Ya están en tu stock.'), 'btn btn-xl')] });
   const ultimos = x.pedidos.slice(0, 3).map((p: D) => pedidoT({ ...p, t: x }));
-  return [volver, h1(x.nombre), el('div', 'card-h', chapa(dep ? 'En depósito' : 'Te compra las gafas', 'info'), pct(x) ? chapa(`${pct(x)} de descuento`) : chapa('Falta su descuento', 'warn'), !x.activa && chapa('Inactiva')),
+  return [volver, h1(x.nombre), el('div', 'card-h', chapa(dep ? 'En depósito' : 'Te compra las gafas', 'info'), pct(x) ? chapa(`Se queda el ${pct(x)}`) : chapa('Falta su porcentaje', 'warn'), !x.activa && chapa('Inactiva')),
     [x.contacto, x.telefono, x.email].some(Boolean) && el('p', 'p-ayuda', [x.contacto, x.telefono, x.email].filter(Boolean).join(' · ')),
     dep && el('div', 'card', el('div', 'card-h', el('h2', '', `Tiene ${uds(enDeposito(x))} tuyas`)), x.deposito.length > 0 && lineas(x.deposito),
       el('p', 'p-ayuda', `${x.vendidas.uds ? `Ha apuntado ${uds(x.vendidas.uds)} vendidas desde la última revisión. ` : ''}${x.revisar ? (x.revisar * 1000 <= Date.now() ? 'Le toca revisar ya.' : `Próxima revisión: ${dia(x.revisar)}.`) : 'La revisión empieza a contar cuando reciba las primeras.'}`)),
@@ -307,7 +373,7 @@ function unaTienda(): Hijo[] {
     dep && x.deposito.length > 0 && plegable('Recoger gafas', recoge.nodo),
     acceso(x),
     ultimos.length > 0 && h2('Últimos pedidos'), ...ultimos,
-    plegable('Datos, descuento y forma de trabajar', datosTienda(x))];
+    plegable('Datos, porcentaje y forma de trabajar', datosTienda(x))];
 }
 
 // ---------- Facturas ----------
@@ -315,13 +381,14 @@ const enBase64 = (f: File) => new Promise<string>((ok, mal) => { const r = new F
 function facturas(): Hijo[] {
   const fs = facturables();
   const cab = (x: D, ...h: Hijo[]) => el('div', 'card-h', el('h2', '', x.t.nombre), ...h, el('span', 'der num', x.total == null ? '' : eur(x.total)));
-  const ver = (x: D) => boton('Ver la cuenta', () => documento(`Cuenta de ${x.t.nombre}`, [el('p', '', `${x.de}. ${x.t.razon} · NIF ${x.t.nif}`), ...cuenta(x), el('p', 'p-ayuda', 'Esto es la cuenta para hacer la factura, no la factura.')], !PREVIA));
+  const ver = (x: D) => boton('Ver la cuenta', () => documento(`Cuenta de ${x.t.nombre}`, [el('p', '', `${x.de}. A nombre de ${x.t.razon || '(falta el nombre)'} · DNI/NIF ${x.t.nif || '(falta)'}`), ...cuenta(x), el('p', 'p-ayuda', 'Esto es la cuenta para hacer la factura, no la factura.')], !PREVIA));
   const porHacer = fs.filter((x) => !x.factura).map((x) => {
     const n = campo('Número de la factura', 'n');
     const pdf = campo('PDF de la factura (opcional)', 'pdf', '', { tipo: 'file' });
     $<HTMLInputElement>('input', pdf).accept = 'application/pdf';
     return el('article', 'card', cab(x), el('p', '', `${x.de}: ${resumido(x.lineas)}`),
-      x.total == null ? el('div', 'p-fila', pendiente('falta el descuento de esta tienda'), boton('Ponerlo', () => ve('tiendas', x.t.id))) : ver(x),
+      el('p', 'p-ayuda', 'Factura a nombre de: ', x.t.razon || pendiente('falta el nombre'), ' · DNI/NIF ', x.t.nif || pendiente('falta'), ' · ', [x.t.direccion, x.t.cp, x.t.ciudad].filter(Boolean).join(', ') || pendiente('falta la dirección')),
+      x.total == null ? el('div', 'p-fila', pendiente('falta el porcentaje de esta tienda'), boton('Ponerlo', () => ve('tiendas', x.t.id))) : ver(x),
       x.total != null && el('div', 'p-fila', n, pdf, boton('Guardar factura', async () => {
         const f = $<HTMLInputElement>('input', pdf).files?.[0];
         if (f && f.size > 1_400_000) { msg('El PDF pesa demasiado: como mucho 1,4 MB.', true); return; }
@@ -366,6 +433,7 @@ function ajustes(): Hijo[] {
     el('div', 'card', el('div', 'card-h', el('h2', '', d.abierta ? 'Venta abierta' : 'Venta cerrada'), d.abierta && d.prueba && chapa('En pruebas')),
       el('p', '', d.abierta ? (d.prueba ? 'Se puede comprar en modo de prueba. No se cobra nada.' : 'La gente puede comprar y pagar de verdad.') : 'La web se ve, pero en vez de comprar sale «Avísame».'),
       d.falta.length > 0 && el('ul', '', ...d.falta.map((f: string) => el('li', '', `Falta: ${f}`))), b),
+    d.faltaFicha.length > 0 && el('div', 'card', el('div', 'card-h', el('h2', '', 'Datos que la web no enseña todavía')), el('p', '', 'Están escondidos hasta que los confirmes. Pásamelos por el chat y los pongo.'), el('ul', '', ...d.faltaFicha.map((f: string) => el('li', '', `· ${f[0].toUpperCase()}${f.slice(1)}`)))),
     el('p', 'p-ayuda', !d.correo ? 'Los emails no están conectados todavía. Los mensajes se guardan aquí igualmente.' : d.correosPendientes ? `${d.correosPendientes} emails sin salir. Se reintenta cada 10 minutos.` : 'Emails al día.')];
 }
 

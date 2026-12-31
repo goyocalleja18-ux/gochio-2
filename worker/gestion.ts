@@ -1,12 +1,12 @@
 import type { Env } from './entorno';
 import { Aviso, ahora, hmac, igual, json } from './entorno';
 import { ajuste, limitar } from './base';
+import { faltaFicha } from '../src/data/ficha';
 import { apuntar, correoListo, enviarPendientes } from './correo';
 import { faltaParaVender, texto, type Linea, type Pedido } from './pedidos';
 import { esPrueba } from './stripe';
-import { ajustarStock, guardarEnvios, guardarPrecio, leerEnvios, leerPrecios } from './productos';
+import { ajustarStock, catalogo, guardarEnvios, guardarProducto, guardarPrecio, leerEnvios, leerPrecios } from './productos';
 import { tiendasGestion, verPdf } from './tiendas';
-import { products } from '../src/data/coleccion';
 
 const DIAS = 7 * 86400;
 const claveBuena = (env: Env) => (env.GESTION_CLAVE ?? '').length >= 12;
@@ -60,6 +60,7 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
     await { stock: ajustarStock, precios: guardarPrecio, envios: guardarEnvios }[ruta](env, cuerpo);
     return datos(env);
   }
+  if (ruta === 'producto') return datos(env, { code: await guardarProducto(env, cuerpo) });
   if (ruta === 'enviado') {
     const p = await env.DB.prepare('SELECT * FROM pedidos WHERE id = ?').bind(String(cuerpo.id)).first<Pedido>();
     if (!p || p.estado !== 'pagado') throw new Aviso(409, 'Ese pedido no está pendiente de enviar.');
@@ -82,9 +83,9 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
   return tiendasGestion(env, ruta, cuerpo, origen);
 }
 
-async function datos(env: Env) {
+async function datos(env: Env, extra: Record<string, unknown> = {}) {
   const q = <T>(sql: string) => env.DB.prepare(sql).all<T>().then((r) => r.results);
-  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda, correos, movimientos, reservadas, precios, envios] = await Promise.all([
+  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda, correos, movimientos, reservadas, precios, envios, cat] = await Promise.all([
     q<{ code: string; unidades: number }>('SELECT * FROM stock'),
     q<Pedido>(`SELECT * FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200`),
     q<Linea>(`SELECT * FROM lineas WHERE pedido IN (SELECT id FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200)`),
@@ -101,18 +102,19 @@ async function datos(env: Env) {
       UNION ALL SELECT code, qty FROM pt_lineas WHERE pedido IN (SELECT id FROM pedidos_tienda WHERE estado = 'nuevo')) GROUP BY code`),
     leerPrecios(env),
     leerEnvios(env),
+    catalogo(env),
   ]);
   const falta = faltaParaVender(env);
   return json({
     abierta: tienda === 'abierta' && !falta.length,
     prueba: esPrueba(env),
-    falta,
+    falta, faltaFicha,
     correo: correoListo(env),
     correosPendientes: fallos?.n ?? 0,
     precios, envios, movimientos,
-    stock: products.map((p) => ({ code: p.code, nombre: p.name, linea: p.family, reservadas: reservadas.find((r) => r.code === p.code)?.q ?? 0, unidades: stock.find((s) => s.code === p.code)?.unidades ?? 0 })),
+    stock: cat.map(({ name, ...p }) => ({ ...p, nombre: name, reservadas: reservadas.find((r) => r.code === p.code)?.q ?? 0, unidades: stock.find((s) => s.code === p.code)?.unidades ?? 0 })),
     pedidos: pedidos.map((p) => ({ ...p, lineas: lineas.filter((l) => l.pedido === p.id) })),
-    desistimientos, mensajes, correos, novedades: novedades?.n ?? 0,
+    desistimientos, mensajes, correos, novedades: novedades?.n ?? 0, ...extra,
   });
 }
 

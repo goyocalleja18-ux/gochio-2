@@ -1,7 +1,7 @@
 import { PREVIA, enviar, leer, parametros } from './api';
 import { derivar } from './clave';
 import { enEuros } from '../data/envio';
-import { $, albaran, boton, chapa, contador, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, resumido, tabla, uds, campo, type D, type Hijo } from './ui';
+import { $, albaran, ponerFotos, boton, chapa, contador, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, resumido, tabla, uds, campo, type D, type Hijo } from './ui';
 
 let d: D = {};
 let vista = '';
@@ -27,7 +27,7 @@ const nada = (t: string) => el('p', 'p-nada', t);
 
 async function cargar() {
   const r = await leer('tiendas/datos');
-  if (r.ok) { d = r.data; ve(NAV[d.tienda.tipo][0][0]); } else if (r.status !== 401) lmsg(r.data.error, true);
+  if (r.ok) { d = r.data; ponerFotos(d.fotos); ve(NAV[d.tienda.tipo][0][0]); } else if (r.status !== 401) lmsg(r.data.error, true);
   dentro(r.ok);
   return r.ok;
 }
@@ -36,6 +36,7 @@ async function hacer(ruta: string, datos: D): Promise<D | null> {
   if (r.status === 401) { dentro(false); lmsg(r.data.error, true); return null; }
   if (!r.ok) { msg(r.data.error, true); return null; }
   d = r.data;
+  if (d.fotos) ponerFotos(d.fotos);
   return d;
 }
 function ve(v: string) { vista = v; msg(''); pintar(); scrollTo({ top: 0 }); }
@@ -187,7 +188,7 @@ function miCuenta(): Hijo[] {
   return [h1('Mi cuenta'),
     el('div', 'card', el('div', 'card-h', el('h2', '', t.tipo === 'deposito' ? 'Trabajas en depósito' : 'Compras directamente')), el('p', '', t.tipo === 'deposito' ? 'Las gafas son de GOCHIO hasta que las vendes. Cada 15 días revisas tu stock y pagas solo lo vendido.' : 'Compras las gafas al hacer el pedido y te llega la factura.')),
     h2('Tus precios'), el('div', 'card', tabla(['Modelo', 'PVP', 'Pagas, sin IVA'], d.productos.map((p: D) => [p.nombre, eur(p.pvp), t.precios[p.code] == null ? pendiente('por confirmar') : eur(t.precios[p.code])]))),
-    h2('Tus datos'), el('div', 'card', el('dl', 'p-datos', ...([['Razón social', t.razon], ['NIF', t.nif], ['Dirección', [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')], ['Contacto', t.contacto], ['Teléfono', t.telefono], ['Email para entrar', t.email]] as [string, string][]).map(([a, x]) => el('div', '', el('dt', '', a), el('dd', '', x || '—')))), el('p', 'p-ayuda', '¿Algo no está bien? Escríbenos y lo cambiamos.')), b];
+    h2('Tus datos'), el('div', 'card', el('dl', 'p-datos', ...([['Nombre o razón social', t.razon], ['DNI o NIF', t.nif], ['Dirección', [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')], ['Contacto', t.contacto], ['Teléfono', t.telefono], ['Email para entrar', t.email]] as [string, string][]).map(([a, x]) => el('div', '', el('dt', '', a), el('dd', '', x || '—')))), el('p', 'p-ayuda', '¿Algo no está bien? Escríbenos y lo cambiamos.')), b];
 }
 
 // ---------- Entrar ----------

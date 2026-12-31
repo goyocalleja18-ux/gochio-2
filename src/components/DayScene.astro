@@ -1,6 +1,6 @@
 ---
 import Pvp from './Pvp.astro';
-// «Un día, tres luces»: una sola escena fija mientras bajas. Con un poco de scroll el sol
+// «Un día, tres luces»: una sola escena fija mientras bajas. Al deslizar, el sol
 // sube por el cielo y cambia la gafa y el texto (AIR → ALBA → ZENIT). La animación se
 // reproduce entera sola; el scroll solo decide en qué luz estás. Sin JavaScript se ven las
 // tres luces una debajo de otra.
@@ -73,7 +73,7 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
             <p class="lead dt-lead">{f.explanation}</p>
             <div class="dt-answer">
               <p class="dt-fam"><span class="display">{f.name}</span><span class="meta">{f.lensShort} · {f.category} · <Pvp linea={f.id} /></span></p>
-              <a class="link arrow" href={`/${f.id}`}>Ver {f.name}</a>
+              <a class="btn" href={`/${f.id}`}>Ver las {f.name}</a>
             </div>
           </article>
         ))}
@@ -163,13 +163,15 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
       raf = requestAnimationFrame(tick);
     };
 
-    // Cada luz ocupa un tramo corto de scroll: con poco scroll pasas a la siguiente.
-    const step = () => root.offsetHeight > 0 ? (root.offsetHeight - stage.offsetHeight) / Math.max(1, n - 1) : 1;
+    // Cada luz tiene el mismo tramo, de más de una pantalla: un gesto largo no se salta la escena.
+    const step = () => Math.max(1, (root.offsetHeight - stage.offsetHeight) / n);
     const onScroll = () => {
       const top = root.getBoundingClientRect().top;
-      const p = -top / step();
-      const i = Math.max(0, Math.min(n - 1, Math.floor(p + 0.5)));
+      const p = (64 - top) / step();
+      const i = Math.max(0, Math.min(n - 1, Math.floor(p)));
       show(i);
+      // El botón de la luz se va llenando: se nota que avanzas aunque la escena no cambie.
+      steps.forEach((b, k) => b.style.setProperty('--p', String(Math.max(0, Math.min(1, p - k)))));
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
@@ -177,7 +179,7 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
 
     steps.forEach((b, i) =>
       b.addEventListener('click', () => {
-        const y = window.scrollY + root.getBoundingClientRect().top + step() * i + 2;
+        const y = window.scrollY + root.getBoundingClientRect().top - 64 + step() * (i + 0.15);
         window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
         show(i);
       }),
@@ -192,9 +194,10 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
   .day-grid { position: relative; display: grid; gap: 2rem; align-items: center; padding-block: clamp(3rem, 2rem + 4vw, 6rem); }
   @media (min-width: 900px) { .day-grid { grid-template-columns: 1fr 1.15fr; gap: 4rem; } .day-art { order: 2; } }
 
-  /* Con JavaScript: escena fija. Alto total = una pantalla + un tramo corto por luz. */
-  :global(.js) .day.live { height: calc(100svh + 2 * 62svh); }
-  :global(.js) .day.live .day-stage { position: sticky; top: 4rem; height: calc(100svh - 4rem); display: grid; grid-template-rows: 1fr auto; }
+  /* Con JavaScript: escena fija. Alto total = una pantalla + un tramo de 125 % de pantalla por luz. */
+  :global(.js) .day.live { height: calc(100svh + 3 * 125svh); }
+  :global(.js) .day.live .day-stage { position: sticky; top: 4rem; height: calc(100svh - 4rem); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  @media (min-width: 900px) { :global(.js) .day.live .day-grid { padding-block: clamp(1rem, 5svh, 6rem); } }
 
   /* Cielo */
   .sky { position: absolute; inset: 0; }
@@ -284,6 +287,8 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
   .day-steps { position: relative; list-style: none; display: flex; gap: .5rem; padding-bottom: 1.5rem; margin: 0 auto; }
   .day-steps button { font: inherit; font-size: var(--step--1); font-weight: 650; font-stretch: 110%; letter-spacing: .02em; display: inline-flex; gap: .5rem; align-items: center; min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; border: 1px solid rgba(21, 23, 26, .2); background: rgba(255, 255, 255, .45); color: var(--ink); cursor: pointer; transition: background .3s, color .3s, border-color .3s; }
   .day-steps button[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .day-steps button { position: relative; overflow: hidden; }
+  .day-steps button::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: currentColor; opacity: .55; transform: scaleX(var(--p, 0)); transform-origin: left; }
   .day-steps .num { opacity: .7; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -296,5 +301,16 @@ const path = `M4 ${SKY_H} C 10 ${SKY_H - 2}, 14 ${pts[0].y + 2}, ${pts[0].x} ${p
     .dt-lead { font-size: var(--step-0); }
     .day-steps { gap: .35rem; }
     .day-steps button { padding-inline: .7rem; gap: .35rem; }
+    /* Todo tiene que caber en la pantalla, también el botón de cada línea. */
+    :global(.js) .day.live .day-art { width: min(100%, 44svh); margin-inline: auto; }
+    :global(.js) .day.live .dt-h { font-size: clamp(1.6rem, 4.6svh, 3rem); margin-top: .5rem; }
+    :global(.js) .day.live .dt-lead { margin-top: .7rem; font-size: clamp(.9rem, 2.3svh, 1.05rem); line-height: 1.4; }
+    :global(.js) .day.live .dt-answer { margin-top: .9rem; padding-top: .8rem; gap: .6rem 1rem; align-items: center; }
+    :global(.js) .day.live .dt-fam .display { font-size: var(--step-1); }
+    :global(.js) .day.live .day-steps { padding-bottom: 1rem; }
+  }
+  @media (max-width: 899px) and (max-height: 620px) {
+    :global(.js) .day.live .day-art { width: min(100%, 34svh); }
+    :global(.js) .day.live .day-grid { padding-block: .5rem; gap: .5rem; }
   }
 </style>
