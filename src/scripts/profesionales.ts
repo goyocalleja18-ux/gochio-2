@@ -24,13 +24,14 @@ function msg(x: string, mal = false, accion?: HTMLButtonElement) {
 const lmsg = (x: string, mal = false) => { const m = $('[data-login-msg]'); m.textContent = x; m.dataset.state = mal ? 'error' : 'ok'; };
 const dentro = (si: boolean) => { $('[data-fuera]').hidden = si; $('[data-dentro]').hidden = !si; };
 const forma = (cual: string) => { document.querySelectorAll<HTMLElement>('[data-ver]').forEach((x) => (x.hidden = x.dataset.ver !== cual)); lmsg(''); };
+let quiereRevisar = false; // viene del email de los 15 días
 const h1 = (t: string) => el('h1', 'pp-h', t);
 const h2 = (t: string) => el('h2', 'title', t);
 const nada = (t: string) => el('p', 'p-nada', t);
 
 async function cargar() {
   const r = await leer('tiendas/datos');
-  if (r.ok) { d = r.data; ponerFotos(d.fotos); ponerMarca(d.casa, d.logoOtra); ve(nav()[0][0]); } else if (r.status !== 401) lmsg(r.data.error, true);
+  if (r.ok) { d = r.data; ponerFotos(d.fotos); ponerMarca(d.casa, d.logoOtra); ve(quiereRevisar && (d.tienda.deposito.length || d.tienda.vendidas.uds) ? 'revisar' : nav()[0][0]); quiereRevisar = false; } else if (r.status !== 401) lmsg(r.data.error, true);
   dentro(r.ok);
   return r.ok;
 }
@@ -258,7 +259,12 @@ conBoton('[data-olvidada]', async () => {
   const r = await enviar('tiendas/olvidada', { email: i.value });
   lmsg(r.ok ? `Si ${i.value} es de una tienda GOCHIO, te llega un enlace en un minuto.${PREVIA ? ' (En esta vista previa no sale ningún email de verdad.)' : ''}` : r.data.error, !r.ok);
 });
-document.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.addEventListener('click', () => forma(b.dataset.a!)));
+document.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.addEventListener('click', () => {
+  // Las dos piden lo mismo: así la pantalla no dice a nadie qué emails tienen cuenta.
+  const nueva = b.dataset.a === 'nueva';
+  if (b.dataset.a !== 'entrar') { $('[data-o-titulo]').textContent = nueva ? 'Crear mi contraseña' : 'Contraseña nueva'; $<HTMLInputElement>('#o-email').value = email.value; }
+  forma(nueva ? 'olvidada' : b.dataset.a!);
+}));
 $('[data-mostrar]').addEventListener('change', (e) => { $<HTMLInputElement>('#n-pass').type = (e.target as HTMLInputElement).checked ? 'text' : 'password'; });
 $('[data-salir]').addEventListener('click', async () => { await enviar('tiendas/salir', {}); d = {}; $('[data-zona]').replaceChildren(); msg(''); dentro(false); forma('entrar'); scrollTo({ top: 0 }); });
 
@@ -282,6 +288,8 @@ async function invitacion(llave: string) {
   });
 }
 const llave = parametros().get('llave');
+quiereRevisar = parametros().get('ir') === 'revisar';
+if (quiereRevisar && !PREVIA) history.replaceState(null, '', location.pathname);
 // La llave no se queda en la barra de direcciones ni en el historial.
 if (llave) { if (PREVIA) { try { sessionStorage.removeItem('previa-datos'); } catch { /* nada */ } } else history.replaceState(null, '', location.pathname); }
 if (llave) invitacion(llave); else cargar();

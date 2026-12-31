@@ -338,7 +338,11 @@ export async function todo() {
     db.close();
     assert.equal((await s('entrar', { email: 'UNO@prueba.test ', clave }, null)).s, 200);
     assert.equal((await s('entrar', { email: 'uno@prueba.test', clave: derivar('uno@prueba.test', 'otra') }, null)).s, 401);
-    assert.equal((await s('olvidada', { email: 'nadie@prueba.test' }, null)).s, 200); // no dice si existe
+    // Con y sin cuenta, la misma respuesta: no dice qué emails son de tiendas.
+    const [no, si] = [await s('olvidada', { email: 'nadie@prueba.test' }, null), await s('olvidada', { email: 'dos@prueba.test' }, null)];
+    assert.deepEqual([no.s, no.d], [si.s, si.d]);
+    // Sin contraseña todavía: le llega el enlace para crearla.
+    assert.match(correos.findLast((x) => [x.to].flat().includes('dos@prueba.test')).html, /Crear mi contraseña<\/a>/);
     const dos = await s('poner-clave', { llave: llaveDe(await g('acceso', { tienda: t2 })), clave: derivar('dos@prueba.test', 'clave de dos') }, null);
     llave2 = dos.h.get('set-cookie').split(';')[0];
   });
@@ -443,7 +447,17 @@ export async function todo() {
     db.exec(`UPDATE revisiones SET creado = creado - 16 * 86400`);
     db.close();
     await cron(); await cron();
-    assert.equal(correos.filter((c) => c.subject === 'Toca revisar tus gafas GOCHIO').length, 1);
+    const toca = () => correos.filter((c) => /revisar tus gafas GOCHIO/.test(c.subject) && [c.to].flat().includes('uno@prueba.test'));
+    assert.equal(toca().length, 1);
+    assert.ok(/ir=revisar/.test(toca()[0].text) && />Contar mis gafas<\/a>/.test(toca()[0].html) && !toca()[0].text.includes('[Contar'));
+    // A los 3 días, un segundo aviso y ninguno más.
+    const db2 = base();
+    db2.exec(`UPDATE revisiones SET creado = creado - 3 * 86400`);
+    const nueva = db2.prepare(`SELECT creado + 15 * 86400 AS r FROM revisiones WHERE tienda = '${t1}' ORDER BY creado DESC, rowid DESC LIMIT 1`).get().r;
+    db2.exec(`UPDATE correos SET clave = 'revisa:${t1}:${nueva}', enviado = enviado - 3 * 86400 WHERE clave LIKE 'revisa:${t1}:%'`);
+    db2.close();
+    await cron(); await cron();
+    assert.deepEqual(toca().map((c) => c.subject), ['Toca revisar tus gafas GOCHIO', 'Te falta revisar tus gafas GOCHIO']);
   });
   await prueba('compra directa: pide, se factura el pedido, sin stock ni revisiones', async () => {
     const r = await s('pedir', { lineas: { 'GC-007': 2 } }, llave2);
