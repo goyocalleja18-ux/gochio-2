@@ -118,12 +118,12 @@ export function tabla(cab: string[], filas: Hijo[][], cls = '') {
 }
 
 /** Documento a pantalla completa (albarán o cuenta del periodo). */
-export function documento(titulo: string, cuerpo: Node[], imprimible: boolean) {
+export function documento(titulo: string, cuerpo: Node[], imprimible: boolean, emisor?: D | null) {
   const d = document.createElement('dialog');
   d.className = 'p-doc';
   d.setAttribute('aria-label', titulo);
   const cerrar = () => { d.close(); d.remove(); };
-  d.append(el('div', 'p-doc-in', el('div', 'p-doc-h', el('strong', 'p-marca', 'GOCHIO'), el('h2', 'title', titulo), el('p', 'p-ayuda', titular.nombre ? `${titular.nombre} (GOCHIO)${titular.nif ? ` · DNI/NIF ${titular.nif}` : ''}` : 'GOCHIO')), ...cuerpo),
+  d.append(el('div', 'p-doc-in', el('div', 'p-doc-h', el('strong', 'p-marca', 'GOCHIO'), el('h2', 'title', titulo), el('p', 'p-ayuda', emisor ? `${emisor.nombre} · NIF ${emisor.nif} · ${emisor.direccion}` : titular.nombre ? `${titular.nombre} (GOCHIO)${titular.nif ? ` · DNI/NIF ${titular.nif}` : ''}` : 'GOCHIO')), ...cuerpo),
     el('div', 'p-doc-b', imprimible ? boton('Imprimir o guardar en PDF', () => window.print(), 'btn') : el('p', 'p-ayuda', 'En la web publicada aquí se imprime o se guarda en PDF.'), boton('Cerrar', cerrar)));
   d.addEventListener('cancel', cerrar);
   document.body.append(d);
@@ -146,7 +146,7 @@ export const albaran = (o: D, t: D, imprimible: boolean) => {
     el('p', '', el('strong', '', t.razon || t.nombre), t.nif ? ` · DNI/NIF ${t.nif}` : '', el('br'), [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')),
     tabla(['Modelo', 'Código', 'Gafas'], [...o.lineas.map((l: D) => [l.nombre, l.code, String(l.qty)]), ['Total', '', String(o.uds)]]),
     o.nota && el('p', '', `Nota: ${o.nota}`),
-    el('p', 'p-ayuda', `${vuelve ? 'Gafas que vuelven a GOCHIO.' : o.tipo === 'deposito' ? 'Gafas en depósito: siguen siendo de GOCHIO hasta que se venden.' : 'Gafas compradas por la tienda.'} Este documento no es una factura.`),
+    el('p', 'p-ayuda', `${vuelve ? `Gafas que vuelven a ${o.emisor?.nombre ?? 'GOCHIO'}.` : o.tipo === 'deposito' ? `Gafas en depósito: siguen siendo de ${o.emisor?.nombre ?? 'GOCHIO'} hasta que se venden.` : 'Gafas compradas por la tienda.'} Este documento no es una factura.`),
     el('p', '', o.recibido ? `Recibido el ${cuando(o.recibido)}.` : 'Pendiente de que la tienda confirme que ha llegado.'),
-  ].filter((x): x is HTMLElement => !!x), imprimible);
+  ].filter((x): x is HTMLElement => !!x), imprimible, o.emisor);
 };

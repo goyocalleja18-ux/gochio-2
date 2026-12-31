@@ -5,7 +5,7 @@ import { faltaFicha } from '../src/data/ficha';
 import { apuntar, correoListo, enviarPendientes } from './correo';
 import { faltaParaVender, texto, type Linea, type Pedido } from './pedidos';
 import { esPrueba } from './stripe';
-import { ajustarStock, catalogo, guardarEnvios, guardarProducto, guardarPrecio, leerEnvios, leerPrecios } from './productos';
+import { ajustarStock, catalogo, guardarEnvios, guardarProducto, guardarPrecio, leerEnvios, leerPrecios, guardarOtra, leerOtra } from './productos';
 import { tiendasGestion, verPdf } from './tiendas';
 
 const DIAS = 7 * 86400;
@@ -56,8 +56,8 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
     await env.DB.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor').bind('tienda', abrir ? 'abierta' : 'cerrada').run();
     return datos(env);
   }
-  if (ruta === 'stock' || ruta === 'precios' || ruta === 'envios') {
-    await { stock: ajustarStock, precios: guardarPrecio, envios: guardarEnvios }[ruta](env, cuerpo);
+  if (ruta === 'stock' || ruta === 'precios' || ruta === 'envios' || ruta === 'otra') {
+    await { stock: ajustarStock, precios: guardarPrecio, envios: guardarEnvios, otra: guardarOtra }[ruta](env, cuerpo);
     return datos(env);
   }
   if (ruta === 'producto') return datos(env, { code: await guardarProducto(env, cuerpo) });
@@ -85,7 +85,7 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
 
 async function datos(env: Env, extra: Record<string, unknown> = {}) {
   const q = <T>(sql: string) => env.DB.prepare(sql).all<T>().then((r) => r.results);
-  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda, correos, movimientos, reservadas, precios, envios, cat] = await Promise.all([
+  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda, correos, movimientos, reservadas, precios, envios, cat, otra] = await Promise.all([
     q<{ code: string; unidades: number }>('SELECT * FROM stock'),
     q<Pedido>(`SELECT * FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200`),
     q<Linea>(`SELECT * FROM lineas WHERE pedido IN (SELECT id FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200)`),
@@ -103,6 +103,7 @@ async function datos(env: Env, extra: Record<string, unknown> = {}) {
     leerPrecios(env),
     leerEnvios(env),
     catalogo(env),
+    leerOtra(env),
   ]);
   const falta = faltaParaVender(env);
   return json({
@@ -111,7 +112,7 @@ async function datos(env: Env, extra: Record<string, unknown> = {}) {
     falta, faltaFicha,
     correo: correoListo(env),
     correosPendientes: fallos?.n ?? 0,
-    precios, envios, movimientos,
+    precios, envios, otra, movimientos,
     stock: cat.map(({ name, ...p }) => ({ ...p, nombre: name, reservadas: reservadas.find((r) => r.code === p.code)?.q ?? 0, unidades: stock.find((s) => s.code === p.code)?.unidades ?? 0 })),
     pedidos: pedidos.map((p) => ({ ...p, lineas: lineas.filter((l) => l.pedido === p.id) })),
     desistimientos, mensajes, correos, novedades: novedades?.n ?? 0, ...extra,

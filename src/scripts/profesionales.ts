@@ -138,7 +138,9 @@ function revisar(): Hijo[] {
     const r = await hacer('revisar', { debe: num((x) => x.l.qty), hay: num((x) => x.c.leer()), aparte: Object.fromEntries(filas.filter((f) => f.aparte.n).map((f) => [f.l.code, f.aparte])) });
     b.disabled = false;
     if (!r) return;
-    const u = r.tienda.revisiones[0];
+    // Si hay gafas de dos empresas salen dos cuentas del mismo momento.
+    const nuevas = (r.tienda.revisiones as D[]).filter((x) => x.creado === r.tienda.revisiones[0].creado);
+    const u = { uds: nuevas.reduce((n, x) => n + x.uds, 0) };
     vista = 'stock';
     pintar();
     $('[data-zona]').prepend(el('div', 'card toca', el('div', 'card-h', el('h2', '', 'Revisión enviada')), el('p', '', `${u.uds ? `Has vendido ${uds(u.uds)}. Te llegará la factura.` : 'No has vendido ninguna: no hay factura.'}${r.dudas ? ' GOCHIO mirará las que no se han vendido y te dirá algo.' : ''}`)));
@@ -188,8 +190,8 @@ function pedir(): Hijo[] {
 function pedidos(): Hijo[] {
   const t = d.tienda as D;
   return [h1('Pedidos'), ...llegadas(), ...(t.pedidos.length ? t.pedidos.map((p: D) => el('article', 'card',
-    el('div', 'card-h', el('h2', '', p.clase === 'devolucion' ? 'Recogidas por GOCHIO' : p.por === 'gochio' ? 'Envío de GOCHIO' : 'Pedido'), p.estado === 'anulado' && chapa('Anulado'), el('span', 'p-ayuda', `${dia(p.creado)} · ${p.id}`)),
-    p.clase === 'pedido' && p.estado !== 'anulado' && pasos(p), lineas(p.lineas),
+    el('div', 'card-h', el('h2', '', p.clase === 'devolucion' ? 'Recogidas por GOCHIO' : !p.enviado && p.estado === 'recibido' ? 'Gafas que ya tenías' : p.por === 'gochio' ? 'Envío de GOCHIO' : 'Pedido'), p.estado === 'anulado' && chapa('Anulado'), el('span', 'p-ayuda', `${dia(p.creado)} · ${p.id}`)),
+    p.clase === 'pedido' && p.estado !== 'anulado' && !(!p.enviado && p.recibido) && pasos(p), lineas(p.lineas),
     p.seguimiento && el('p', 'p-ayuda', `Seguimiento: ${p.seguimiento}`),
     p.albaran && boton('Ver albarán', () => albaran(p, t, !PREVIA), 'btn btn-ghost', 'doc'))) : [nada('Todavía no has hecho ningún pedido.')])];
 }
@@ -204,7 +206,7 @@ function facturas(): Hijo[] {
       el('div', 'card-h', el('h2', '', x.factura ? `Factura ${x.factura}` : x.de), x.factura ? chapa(x.cobrado ? 'Pagada' : 'Por pagar', x.cobrado ? 'ok' : 'warn') : x.estado === 'dudas' ? chapa('En revisión', 'info') : x.uds ? chapa('Factura en camino', 'info') : chapa('Sin ventas'), !!x.total && el('span', 'der num', eur(x.total))),
       el('p', '', x.uds ? resumido(x.lineas) : 'No vendiste ninguna: no hay factura.'),
       x.factura && el('p', 'p-ayuda', `${x.de} · Factura del ${dia(x.facturado)}${x.vence && !x.cobrado ? ` · Páguala antes del ${dia(x.vence)}` : ''}`),
-      !!x.uds && el('div', 'p-fila', x.pdf ? bajar(x.id) : null, boton('Ver detalle', () => documento('Detalle', [el('p', '', `${t.nombre} · ${x.de}`), ...cuenta(x), el('p', 'p-ayuda', 'Este detalle no es una factura.')], !PREVIA))))) : [nada('Todavía no tienes facturas.')])];
+      !!x.uds && el('div', 'p-fila', x.pdf ? bajar(x.id) : null, boton('Ver detalle', () => documento('Detalle', [el('p', '', `${t.nombre} · ${x.de}`), ...cuenta(x), el('p', 'p-ayuda', 'Este detalle no es una factura.')], !PREVIA, x.emisor))))) : [nada('Todavía no tienes facturas.')])];
 }
 function bajar(ref: string) {
   if (PREVIA) return el('span', 'p-ayuda', 'En la web publicada, aquí descarga su factura en PDF.');
@@ -217,7 +219,7 @@ function miCuenta(): Hijo[] {
   const b = boton('Cambiar mi contraseña', async () => { b.disabled = true; const r = await enviar('tiendas/olvidada', { email: t.email }); b.disabled = false; msg(r.ok ? `Te hemos mandado un enlace a ${t.email}.` : r.data.error, !r.ok); }, 'btn btn-ghost', 'lock');
   return [h1('Mi cuenta'),
     el('div', 'card', el('div', 'card-h', el('h2', '', t.tipo === 'deposito' ? 'Trabajas en depósito' : 'Compras directamente')), el('p', '', t.tipo === 'deposito' ? 'Las gafas son de GOCHIO hasta que las vendes. Cada 15 días cuentas las que te quedan y pagas solo lo vendido.' : 'Compras las gafas al hacer el pedido y te llega la factura.')),
-    h2('Tus precios'), el('div', 'card', tabla(['Modelo', 'PVP', 'Pagas, sin IVA'], d.productos.map((p: D) => [p.nombre, eur(p.pvp), t.precios[p.code] == null ? pendiente('por confirmar') : eur(t.precios[p.code])]))),
+    h2('Lo que ganas con cada gafa'), el('div', 'card', el('p', 'p-ayuda', `Lo que cobras al cliente, lo que te quedas y lo que pagas a GOCHIO. Todo con IVA${t.recargo ? ' y recargo de equivalencia' : ''}.`), tabla(['Modelo', 'Cobras', 'Te quedas', 'Pagas'], d.productos.map((p: D) => { const base = t.precios[p.code]; if (base == null) return [p.nombre, eur(p.pvp), pendiente('por confirmar'), pendiente('por confirmar')]; const paga = base + Math.round(base * 0.21) + (t.recargo ? Math.round(base * 0.052) : 0); return [p.nombre, eur(p.pvp), eur(p.pvp - paga), eur(paga)]; }), 'precios')),
     h2('Tus datos'), el('div', 'card', el('dl', 'p-datos', ...([['Nombre o razón social', t.razon], ['DNI o NIF', t.nif], ['Dirección', [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')], ['Contacto', t.contacto], ['Teléfono', t.telefono], ['Email para entrar', t.email]] as [string, string][]).map(([a, x]) => el('div', '', el('dt', '', a), el('dd', '', x || '—')))), el('p', 'p-ayuda', '¿Algo no está bien? Escríbenos y lo cambiamos.')), b];
 }
 

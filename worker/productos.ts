@@ -14,17 +14,28 @@ export async function leerPrecios(env: Env): Promise<Precios> {
   return Object.fromEntries(families.map((f) => [f.id, { pvp: f.price * 100, antes: null, coste: null, ...g[f.id] }])) as Precios;
 }
 
+/** Otra empresa que hace los albaranes y facturas de algunos productos privados. Sus datos viven solo en la base de datos. */
+export interface Emisor { nombre: string; nif: string; direccion: string }
+export const leerOtra = async (env: Env): Promise<Emisor & { codes: string[] }> => ({ nombre: '', nif: '', direccion: '', codes: [], ...JSON.parse((await ajuste(env, 'otra')) ?? '{}') });
+export async function guardarOtra(env: Env, c: Record<string, unknown>) {
+  const t = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
+  const codes = (await catalogo(env)).filter((p) => p.privado && Array.isArray(c.codes) && c.codes.includes(p.code)).map((p) => p.code);
+  const o = { nombre: t(c.nombre), nif: t(c.nif), direccion: t(c.direccion), codes };
+  if (codes.length && !(o.nombre && o.nif && o.direccion)) throw new Aviso(400, 'Pon el nombre, el NIF y la dirección de esa empresa.');
+  await guardarAjuste(env, 'otra', o).run();
+}
 /** Todo lo que se puede mover: las gafas de la web y los productos añadidos en la gestión (`privado`). */
-export interface Articulo { code: string; name: string; linea: FamilyId | null; pvp: number; coste: number | null; privado: boolean; activo: boolean; tiendas: string[]; foto: string }
+export interface Articulo { code: string; name: string; linea: FamilyId | null; pvp: number; coste: number | null; privado: boolean; activo: boolean; tiendas: string[]; foto: string; emisor: Emisor | null }
 export type Catalogo = Articulo[];
 export async function catalogo(env: Env): Promise<Catalogo> {
-  const [precios, extras] = await Promise.all([
+  const [precios, otra, extras] = await Promise.all([
     leerPrecios(env),
+    leerOtra(env),
     env.DB.prepare('SELECT * FROM extras ORDER BY creado, code').all<{ code: string; activo: number; nombre: string; pvp: number; coste: number | null; tiendas: string; foto: string }>(),
   ]);
   return [
-    ...products.map((p) => ({ code: p.code, name: p.name, linea: p.family, pvp: precios[p.family].pvp, coste: precios[p.family].coste, privado: false, activo: true, tiendas: [], foto: '' })),
-    ...extras.results.map((x) => ({ code: x.code, name: x.nombre, linea: null, pvp: x.pvp, coste: x.coste, privado: true, activo: !!x.activo, tiendas: JSON.parse(x.tiendas) as string[], foto: x.foto })),
+    ...products.map((p) => ({ code: p.code, name: p.name, linea: p.family, pvp: precios[p.family].pvp, coste: precios[p.family].coste, privado: false, activo: true, tiendas: [], foto: '', emisor: null })),
+    ...extras.results.map((x) => ({ code: x.code, name: x.nombre, linea: null, pvp: x.pvp, coste: x.coste, privado: true, activo: !!x.activo, tiendas: JSON.parse(x.tiendas) as string[], foto: x.foto, emisor: otra.codes.includes(x.code) ? { nombre: otra.nombre, nif: otra.nif, direccion: otra.direccion } : null })),
   ];
 }
 export const articulo = (cat: Catalogo, code: string) => cat.find((p) => p.code === code)!;
