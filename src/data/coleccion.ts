@@ -1,10 +1,12 @@
 // Fuente: «GOCHIO: briefing para la nueva web» (Claude Doc) + cambios de gama 2027 del titular
 // (22/12/2026: MAREA pasa a ZENIT, CUMBRE pasa a ALBA, precios nuevos). Nada de aquí se inventa:
-// lo pendiente va entre corchetes y se muestra como marcador visible.
+// lo que falta por confirmar está en src/data/ficha.ts y no se enseña.
 //
 // Cada nombre vive en un solo sitio: el de la línea en `families`, el de la variante en `products`
 // (campo `color`). Las direcciones de las fichas usan el código GC (/gafas/gc-004/), así que
 // renombrar una variante es cambiar una palabra aquí.
+
+import { ficha } from './ficha';
 
 export type FamilyId = 'air' | 'alba' | 'zenit';
 
@@ -94,7 +96,7 @@ export const families: Family[] = [
     problem: 'El agua te ciega.',
     explanation:
       'El sol rebota en el agua y en el asfalto. Oscurecer no basta: hay que cortar el reflejo.',
-    yes: ['Agua, playa y barco', 'Carretera y running', 'Nieve con sol', 'Conducir de día (pendiente del informe de ensayo)'],
+    yes: ['Agua, playa y barco', 'Carretera y running', 'Nieve con sol', ...(ficha.conducir ? ['Conducir de día'] : [])],
     careful: [
       'Las pantallas de GPS, ciclocomputador o móvil pueden verse oscuras o con manchas.',
       'No es la mejor para MTB técnico: cuesta más leer el barro y la roca mojada.',
@@ -161,16 +163,19 @@ export interface Activity {
   careful: string;
 }
 
-export const activities: Activity[] = [
+const todas: Activity[] = [
   { id: 'agua', label: 'Agua y playa', family: 'zenit', why: 'El sol rebota en el agua y te obliga a entornar los ojos. La polarizada corta ese reflejo: ves las olas y el fondo con contraste.', careful: 'Si usas el móvil para fotos o mapas, la pantalla puede verse más oscura.' },
   { id: 'carretera', label: 'Carretera y running', family: 'zenit', why: 'Con sol, el asfalto brilla y cansa la vista. La polarizada quita ese brillo y el camino se ve limpio.', careful: 'Si llevas GPS o ciclocomputador en el manillar, puede verse oscuro o con manchas.' },
   { id: 'nieve', label: 'Nieve con sol', family: 'zenit', why: 'La nieve devuelve casi toda la luz del sol. ZENIT la corta para que puedas mirar sin deslumbrarte.', careful: 'También apaga el brillo de las placas de hielo. Atento a ellas.' },
-  { id: 'conducir', label: 'Conducir de día', family: 'zenit', why: 'Quita los reflejos del asfalto y del capó, que son los que más cansan al volante.', careful: 'Para conducir al anochecer o de noche no sirve ninguna gafa de sol. La aptitud para conducir está pendiente del informe de ensayo.' },
+  { id: 'conducir', label: 'Conducir de día', family: 'zenit', why: 'Quita los reflejos del asfalto y del capó, que son los que más cansan al volante.', careful: 'Para conducir al anochecer o de noche no sirve ninguna gafa de sol.' },
   { id: 'mtb', label: 'MTB y montaña', family: 'alba', why: 'Entras y sales del bosque sin parar. La fotocromática se oscurece al sol y se aclara en la sombra: no tienes que cambiar de gafa.', careful: 'No es instantánea, y con mucho calor se oscurece menos.' },
   { id: 'trail', label: 'Trail y rutas largas', family: 'alba', why: 'Sales con poca luz y vuelves a pleno sol. Una sola gafa para toda la ruta.', careful: 'Para un día entero a pleno sol de verano, ZENIT oscurece más.' },
   { id: 'amanecer', label: 'Amanecer y noche', family: 'air', why: 'Sin sol, una lente oscura te quita lo poco que hay. AIR es transparente: ves todo y te protege del viento, el polvo y los insectos.', careful: 'No es una gafa de sol. Cuando salga el sol, mejor ALBA.' },
   { id: 'niebla', label: 'Niebla, lluvia e invierno', family: 'air', why: 'En días grises cualquier tinte sobra. AIR no quita luz y te protege del agua, el frío y el viento en los ojos.', careful: 'No te protege del deslumbramiento del sol.' },
 ];
+
+// Conducir es un tema de seguridad: solo sale cuando el informe de ensayo lo confirme.
+export const activities = todas.filter((a) => a.id !== 'conducir' || ficha.conducir);
 
 export interface Shop {
   id: string;

@@ -8,6 +8,7 @@ import { getImage } from 'astro:assets';
 import { families, products, euro, familyById } from '../data/coleccion';
 import { gafas } from '../data/imagenes';
 import { indexable } from '../data/legal';
+import { redes } from '../data/ficha';
 import { envioDesde } from '../data/envio';
 const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
 
@@ -102,6 +103,12 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
       </div>
     </header>
 
+    {!privada && !path.startsWith('/profesionales') && (
+      <nav class="lineas" aria-label="Nuestras gafas">
+        {families.map((f) => <a href={`/${f.id}`} aria-current={isActive(`/${f.id}`) ? 'page' : undefined}><strong>{f.name}</strong><span>{f.lensShort}</span></a>)}
+      </nav>
+    )}
+
     <dialog class="cart" data-cart aria-labelledby="cart-h">
       <div class="cart-in">
         <div class="cart-head">
@@ -177,7 +184,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
             <li><a href="/legal/privacidad">Privacidad</a></li>
             <li><a href="/legal/cookies">Cookies</a></li>
           </ul>
-          <p class="ftr-copy muted">© 2026 GOCHIO · Redes: <span class="pending">[Instagram, TikTok, YouTube, Strava]</span></p>
+          <p class="ftr-copy muted">© 2026 GOCHIO{redes.map(([n, u]) => <> · <a href={u} rel="me noopener" target="_blank">{n}</a></>)}</p>
         </div>
       </div>
     </footer>
@@ -190,6 +197,15 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
 
 <style>
   .espera { display: block; padding: .6rem var(--gutter); background: var(--ink); color: var(--paper); font-size: .86rem; text-align: center; text-decoration: none; }
+  /* En el móvil, las tres líneas a un toque desde cualquier página. En el ordenador ya están en la cabecera. */
+  .lineas { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); background: var(--white); }
+  .lineas a { display: grid; justify-items: center; align-content: center; min-height: 3.4rem; padding: .4rem .2rem; text-decoration: none; }
+  .lineas a + a { border-left: 1px solid var(--line); }
+  .lineas strong { font-size: 1rem; font-weight: 800; font-stretch: 118%; line-height: 1.2; }
+  .lineas span { font-size: .74rem; color: var(--ink-2); }
+  .lineas a[aria-current] { background: var(--ink); color: var(--paper); }
+  .lineas a[aria-current] span { color: inherit; }
+  @media (min-width: 960px) { .lineas { display: none; } }
   .espera strong { text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
   :global(html[data-tienda='abierta']) .espera { display: none; }
   .hdr {

@@ -12,6 +12,8 @@ const ESQUEMA = [
   `CREATE INDEX IF NOT EXISTS pedidos_pago ON pedidos (pago)`,
   `CREATE TABLE IF NOT EXISTS lineas (pedido TEXT NOT NULL, code TEXT NOT NULL, nombre TEXT NOT NULL, qty INTEGER NOT NULL, precio INTEGER NOT NULL, PRIMARY KEY (pedido, code))`,
   `CREATE TABLE IF NOT EXISTS stock (code TEXT PRIMARY KEY, unidades INTEGER NOT NULL CHECK (unidades >= 0))`,
+  // Productos que añade GOCHIO en la gestión. Solo existen ahí y en la zona de las tiendas elegidas: la web pública no los conoce.
+  `CREATE TABLE IF NOT EXISTS extras (code TEXT PRIMARY KEY, creado INTEGER NOT NULL, activo INTEGER NOT NULL DEFAULT 1, nombre TEXT NOT NULL, pvp INTEGER NOT NULL, coste INTEGER, tiendas TEXT NOT NULL DEFAULT '[]', foto TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS movimientos (id INTEGER PRIMARY KEY, creado INTEGER NOT NULL, code TEXT NOT NULL, cambio INTEGER NOT NULL, motivo TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS correos (clave TEXT PRIMARY KEY, para TEXT NOT NULL, asunto TEXT NOT NULL, texto TEXT NOT NULL, responder TEXT, creado INTEGER NOT NULL, enviado INTEGER, intentos INTEGER NOT NULL DEFAULT 0, error TEXT)`,

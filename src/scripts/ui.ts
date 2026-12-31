@@ -1,6 +1,7 @@
 // Piezas comunes de las páginas privadas. Todo texto entra con textContent: nunca como HTML.
 import { iconos } from '../data/iconos';
-import { dato, titular } from '../data/legal';
+import { textoAlbaran } from '../data/albaran';
+import { titular } from '../data/legal';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type D = Record<string, any>;
 export type Hijo = Node | string | null | undefined | false;
@@ -54,9 +55,12 @@ export function casilla(etiqueta: string, nombre: string, marcada: boolean) {
 
 
 const fotos: Record<string, string> = Object.fromEntries((JSON.parse(document.getElementById('fotos')?.textContent ?? '[]') as { code: string; thumb: string }[]).map((f) => [f.code, f.thumb]));
+/** Fotos de los productos añadidos en la gestión: llegan con los datos, no con la página. */
+export const ponerFotos = (o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) fotos[k] = v; };
+const SIN_FOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" fill="none" stroke="#8a9199" stroke-width="3"><path d="M12 24q24-8 42 0 2 20-18 20-20 0-24-20zM66 24q18-8 42 0-4 20-24 20-20 0-18-20zM54 25q6-4 12 0"/></svg>')}`;
 export function foto(code: string) {
   const i = document.createElement('img');
-  Object.assign(i, { src: fotos[code] ?? '', alt: '', width: 200, height: 100, loading: 'lazy' });
+  Object.assign(i, { src: fotos[code] || SIN_FOTO, alt: '', width: 200, height: 100, loading: 'lazy' });
   return i;
 }
 
@@ -119,7 +123,7 @@ export function documento(titulo: string, cuerpo: Node[], imprimible: boolean) {
   d.className = 'p-doc';
   d.setAttribute('aria-label', titulo);
   const cerrar = () => { d.close(); d.remove(); };
-  d.append(el('div', 'p-doc-in', el('div', 'p-doc-h', el('strong', 'p-marca', 'GOCHIO'), el('h2', 'title', titulo), el('p', 'p-ayuda', `${dato(titular.nombre, 'titular pendiente')} · NIF ${dato(titular.nif, 'pendiente')}`)), ...cuerpo),
+  d.append(el('div', 'p-doc-in', el('div', 'p-doc-h', el('strong', 'p-marca', 'GOCHIO'), el('h2', 'title', titulo), el('p', 'p-ayuda', titular.nombre ? `${titular.nombre} (GOCHIO)${titular.nif ? ` · DNI/NIF ${titular.nif}` : ''}` : 'GOCHIO')), ...cuerpo),
     el('div', 'p-doc-b', imprimible ? boton('Imprimir o guardar en PDF', () => window.print(), 'btn') : el('p', 'p-ayuda', 'En la web publicada aquí se imprime o se guarda en PDF.'), boton('Cerrar', cerrar)));
   d.addEventListener('cancel', cerrar);
   document.body.append(d);
@@ -133,11 +137,13 @@ export const cuenta = (r: D): Node[] => [
     ? el('p', '', 'El total sale solo cuando la tienda tenga puesto su descuento.')
     : el('dl', 'p-total', ...([['Base', r.base], ['IVA 21 %', r.iva], ...(r.re ? [['Recargo de equivalencia 5,2 %', r.re]] : []), ['Total', r.total]] as [string, number][]).map(([a, b]) => el('div', '', el('dt', '', a), el('dd', 'num', eur(b))))),
 ];
+/** Lo mismo que el albarán, en texto, para pegarlo en un WhatsApp o un email. */
+export const albaranTexto = (o: D, t: D) => `Hola, ${t.contacto || t.nombre}:\n\n${textoAlbaran(o as never, t as never)}`;
 export const albaran = (o: D, t: D, imprimible: boolean) => {
   const vuelve = o.clase === 'devolucion';
   documento(`${vuelve ? 'Albarán de recogida' : 'Albarán'} ${o.albaran}`, [
     el('p', '', `${dia(o.enviado)} · Pedido ${o.id}`),
-    el('p', '', el('strong', '', t.razon || t.nombre), t.nif ? ` · NIF ${t.nif}` : '', el('br'), [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')),
+    el('p', '', el('strong', '', t.razon || t.nombre), t.nif ? ` · DNI/NIF ${t.nif}` : '', el('br'), [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')),
     tabla(['Modelo', 'Código', 'Gafas'], [...o.lineas.map((l: D) => [l.nombre, l.code, String(l.qty)]), ['Total', '', String(o.uds)]]),
     o.nota && el('p', '', `Nota: ${o.nota}`),
     el('p', 'p-ayuda', `${vuelve ? 'Gafas que vuelven a GOCHIO.' : o.tipo === 'deposito' ? 'Gafas en depósito: siguen siendo de GOCHIO hasta que se venden.' : 'Gafas compradas por la tienda.'} Este documento no es una factura.`),

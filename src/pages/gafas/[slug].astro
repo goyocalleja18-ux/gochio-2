@@ -2,6 +2,7 @@
 import Pvp from '../../components/Pvp.astro';
 import Waitlist from '../../components/Waitlist.astro';
 import { dato, fabricante, mediosDePago, venta } from '../../data/legal';
+import { ficha } from '../../data/ficha';
 import { envioDesde } from '../../data/envio';
 import LensSim from '../../components/LensSim.astro';
 import { Image, getImage } from 'astro:assets';
@@ -25,6 +26,10 @@ const f = familyById(p.family);
 const siblings = productsOf(p.family);
 const others = families.filter((x) => x.id !== f.id);
 const shop = shops[0];
+// Solo se enseña lo confirmado (src/data/ficha.ts).
+const confirmado = (l: [string, string | null][]) => l.filter((x): x is [string, string] => !!x[1]);
+const extra = confirmado([['Peso', ficha.peso], ['Material de la montura', ficha.material], ['Protección UV', ficha.uv], ['Aptitud para conducir', ficha.conducir], ['Marcado CE', ficha.ce]]);
+const medidas = confirmado([['Ancho frontal', ficha.anchoFrontal], ['Alto de lente', ficha.altoLente], ['Puente', ficha.puente], ['Varilla', ficha.varilla]]);
 
 // Vistas de la galería. Fotos con la gafa puesta: solo donde existen de verdad.
 type View = { kind: 'studio' | 'detail' | 'photo'; src: ImageMetadata; alt: string; label: string };
@@ -82,7 +87,7 @@ const lensText: Record<string, string> = {
             </button>
           ))}
         </div>
-        <p class="g-note muted">Imágenes de producto del fabricante. Fotos de estudio propias <span class="pending">[pendiente]</span>.</p>
+        <p class="g-note muted">Imágenes de producto del fabricante.</p>
       </div>
 
       <!-- Compra -->
@@ -90,7 +95,6 @@ const lensText: Record<string, string> = {
         <nav class="crumbs" aria-label="Estás en"><a href="/elige">Colección</a> <span aria-hidden="true">/</span> <a href={`/${f.id}`}>{f.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">{p.color}</span></nav>
         <h1 class="display buy-h">{p.name}</h1>
         <p class="buy-meta meta">{f.lensShort} · {f.category} · {f.light} · <span class="num">{p.code}</span></p>
-        {p.provisional && <p class="small muted">Nombre de color provisional <span class="pending">[nombre definitivo pendiente]</span></p>}
         <p class="price num"><s class="antes" data-antes={f.id} hidden></s> <Pvp linea={f.id} /> <span class="price-note">IVA incluido · Envío desde <span data-envio-min>{envioDesde}</span></span></p>
         <p class="buy-story">{p.story}</p>
 
@@ -206,7 +210,6 @@ const lensText: Record<string, string> = {
     <div class="wrap det-grid">
       <div>
         <h2 id="det-h" class="display h3 lines"><span><span>Todo lo que</span></span><span><span>tienes que saber.</span></span></h2>
-        <p class="muted measure" data-reveal>Lo marcado está pendiente de confirmar con el fabricante. No lo damos por cierto hasta tenerlo.</p>
       </div>
       <div class="acc" data-reveal style="--i:1">
         <details open>
@@ -219,27 +222,18 @@ const lensText: Record<string, string> = {
             <div><dt>Color de lente</dt><dd>{p.lensColor}</dd></div>
             <div><dt>Referencia</dt><dd class="num">{p.sku}</dd></div>
             {p.family === 'air' && <div><dt>Graduadas</dt><dd>Admite clip para lentes graduadas</dd></div>}
-            <div><dt>Peso</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
-            <div><dt>Material de la montura</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
-            <div><dt>Protección UV</dt><dd><span class="pending">[pendiente de confirmar]</span></dd></div>
-            <div><dt>Aptitud para conducir</dt><dd><span class="pending">[según informe EN ISO 12312-1]</span></dd></div>
-            <div><dt>Marcado CE</dt><dd>EPI de categoría I (Reglamento UE 2016/425) · <span class="pending">[declaración de conformidad]</span></dd></div>
+            {extra.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
         </details>
-        <details>
+        {medidas.length > 0 && <details>
           <summary>Medidas y talla</summary>
-          <dl class="spec">
-            <div><dt>Ancho frontal</dt><dd><span class="pending">[mm]</span></dd></div>
-            <div><dt>Alto de lente</dt><dd><span class="pending">[mm]</span></dd></div>
-            <div><dt>Puente</dt><dd><span class="pending">[mm]</span></dd></div>
-            <div><dt>Varilla</dt><dd><span class="pending">[mm]</span></dd></div>
-          </dl>
+          <dl class="spec">{medidas.map(([k, v]) => <div><dt>{k}</dt><dd class="num">{v}</dd></div>)}</dl>
           <p class="muted">¿Dudas con la talla? Pruébatelas en tienda o devuélvelas en 14 días.</p>
-        </details>
-        <details>
+        </details>}
+        {ficha.caja && <details>
           <summary>Qué viene en la caja</summary>
-          <p>Las gafas, en su caja GOCHIO. Contenido exacto: <span class="pending">[funda, bolsa de microfibra… pendiente de confirmar]</span></p>
-        </details>
+          <p>{ficha.caja}</p>
+        </details>}
         <details>
           <summary>Envíos y devoluciones</summary>
           <p>El envío a domicilio cuesta desde <span data-envio-min>{envioDesde}</span> según tu dirección, y ves el precio en la cesta antes de pagar. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones; el envío de vuelta lo pagas tú, salvo que tengan un defecto. Las preparamos en {dato(venta.preparacion, 'plazo pendiente')}. Entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span>.</p>
@@ -252,13 +246,13 @@ const lensText: Record<string, string> = {
         </details>
         <details>
           <summary>Cuidados</summary>
-          <p>Lávalas con agua y jabón neutro y sécalas con un paño de microfibra. Evita el alcohol y los productos abrasivos sobre la lente. Instrucciones del fabricante: <span class="pending">[pendiente]</span></p>
+          <p>Lávalas con agua y jabón neutro y sécalas con un paño de microfibra. Evita el alcohol y los productos abrasivos sobre la lente.{ficha.cuidados && ` ${ficha.cuidados}`}</p>
         </details>
-        <details>
+        {fabricante.datos && fabricante.advertencias && <details>
           <summary>Fabricante y advertencias</summary>
-          <p><span class:list={{ pending: !fabricante.datos }}>{dato(fabricante.datos, 'nombre, dirección postal y email del fabricante')}</span></p>
-          <p><span class:list={{ pending: !fabricante.advertencias }}>{dato(fabricante.advertencias, 'advertencias del fabricante, en castellano')}</span></p>
-        </details>
+          <p>{fabricante.datos}</p>
+          <p>{fabricante.advertencias}</p>
+        </details>}
       </div>
     </div>
   </section>

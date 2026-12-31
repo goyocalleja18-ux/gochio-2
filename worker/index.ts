@@ -23,7 +23,7 @@ async function atender(req: Request, env: Env) {
   if (req.method === 'POST') {
     // Solo peticiones hechas desde nuestra propia web.
     if (req.headers.get('origin') !== url.origin) throw new Aviso(403, 'Petición no permitida.');
-    if (Number(req.headers.get('content-length') ?? 0) > (ruta === 'gestion/facturar' ? 2_000_000 : 20000)) throw new Aviso(413, 'El mensaje es demasiado largo.');
+    if (Number(req.headers.get('content-length') ?? 0) > (ruta === 'gestion/facturar' ? 2_000_000 : ruta === 'gestion/producto' ? 100_000 : 20000)) throw new Aviso(413, 'El mensaje es demasiado largo.');
     const cuerpo = await req.json<Record<string, unknown>>().catch(() => null);
     if (!cuerpo || typeof cuerpo !== 'object') throw new Aviso(400, 'No hemos entendido la petición.');
     if (ruta === 'pedido') {
