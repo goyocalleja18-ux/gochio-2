@@ -287,10 +287,8 @@ conBoton('[data-olvidada]', async () => {
   lmsg(r.ok ? `Si ${i.value} es de una tienda GOCHIO, te llega un enlace en un minuto.${PREVIA ? ' (En esta vista previa no sale ningún email de verdad.)' : ''}` : r.data.error, !r.ok);
 });
 document.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.addEventListener('click', () => {
-  // Las dos piden lo mismo: así la pantalla no dice a nadie qué emails tienen cuenta.
-  const nueva = b.dataset.a === 'nueva';
-  if (b.dataset.a !== 'entrar') { $('[data-o-titulo]').textContent = nueva ? 'Crear mi contraseña' : 'Contraseña nueva'; $<HTMLInputElement>('#o-email').value = email.value; }
-  forma(nueva ? 'olvidada' : b.dataset.a!);
+  if (b.dataset.a === 'olvidada') $<HTMLInputElement>('#o-email').value = email.value;
+  forma(b.dataset.a!);
 }));
 $('[data-mostrar]').addEventListener('change', (e) => { $<HTMLInputElement>('#n-pass').type = (e.target as HTMLInputElement).checked ? 'text' : 'password'; });
 $('[data-salir]').addEventListener('click', async () => { await enviar('tiendas/salir', {}); d = {}; $('[data-zona]').replaceChildren(); msg(''); dentro(false); forma('entrar'); scrollTo({ top: 0 }); });

@@ -28,13 +28,12 @@ const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
             <div class="field"><label for="l-pass">Contraseña</label><input class="input" id="l-pass" type="password" autocomplete="current-password" required /></div>
             <button class="btn" type="submit"><Icon name="lock" /> Entrar</button>
             <button class="p-volver" type="button" data-a="olvidada">He olvidado mi contraseña</button>
-            <div class="login-nueva"><p><strong>¿Es la primera vez que entras?</strong> Solo necesitas el email que diste a GOCHIO.</p><button class="btn btn-ghost" type="button" data-a="nueva">Crear mi contraseña</button></div>
           </form>
           {previa && <div class="demo-note"><p><strong>Vista previa.</strong> Mira cómo lo ve cada tipo de tienda:</p><div class="demo-b" data-ejemplos></div></div>}
           <p class="login-alt muted">¿Aún no vendes GOCHIO? <a href="/distribuidores">Hazte distribuidor</a></p>
         </div>
         <div data-ver="olvidada" hidden>
-          <h2 class="title" data-o-titulo></h2>
+          <h2 class="title">Contraseña nueva</h2>
           <p class="login-p">Escribe el email de tu tienda y te mandamos un enlace para ponerla. Así nadie más puede hacerlo por ti.</p>
           <form class="login-form" data-olvidada novalidate>
             <div class="field"><label for="o-email">Email de la tienda</label><input class="input" id="o-email" type="email" autocomplete="username" required /></div>
@@ -71,7 +70,6 @@ const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
   import '../../scripts/profesionales';
 </script>
 <style>
-  .login-nueva { display: grid; gap: .7rem; justify-items: start; padding-top: 1.1rem; border-top: 1px solid var(--line); }
   .login-sec { padding-block: clamp(2rem, 1rem + 4vw, 5rem) var(--section); }
   .login-grid { display: grid; gap: 3rem; align-items: center; }
   .login-grid > * { min-width: 0; }

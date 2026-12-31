@@ -476,7 +476,7 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     await limitar(env, req, 'entrar-tienda', 15, 900);
     await limitar(env, req, 'entrar-email', 10, 900, texto(c.email, 254).toLowerCase());
     const t = await porEmail(env, c.email);
-    if (!t?.clave || !esClave(c.clave) || !igual(t.clave, await resumenClave(env, t.id, c.clave))) throw new Aviso(401, 'El email o la contraseña no son correctos. Si es la primera vez que entras, pulsa «Crear mi contraseña».');
+    if (!t?.clave || !esClave(c.clave) || !igual(t.clave, await resumenClave(env, t.id, c.clave))) throw new Aviso(401, 'El email o la contraseña no son correctos.');
     return abrirSesion(env, t);
   }
   if (ruta === 'olvidada') {
@@ -580,7 +580,7 @@ export async function recordar(env: Env, origen: string) {
     if (primero && !(segundo && primero.enviado && s >= primero.enviado + INSISTE)) continue;
     await apuntar(env, {
       clave: primero ? `${clave}:2` : clave, para: t.email, asunto: primero ? 'Te falta revisar tus gafas GOCHIO' : 'Toca revisar tus gafas GOCHIO',
-      texto: `Hola, ${t.contacto || t.nombre}:\n\n${primero ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${t.conClave ? '' : `\n\n¿Es la primera vez que entras? Pulsa «Crear mi contraseña» y usa este email: ${t.email}`}`,
+      texto: `Hola, ${t.contacto || t.nombre}:\n\n${primero ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${t.conClave ? '' : `\n\n¿Todavía no has puesto tu contraseña? Pulsa «He olvidado mi contraseña» y te mandamos un enlace a este email.`}`,
     }).run();
   }
 }
