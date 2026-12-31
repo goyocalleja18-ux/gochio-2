@@ -9,7 +9,7 @@ import { hmac } from '../../worker/entorno';
 import { firmaTienda } from '../../worker/tiendas';
 export const CLAVE_EJEMPLO = 'tienda-ejemplo';
 
-const GUARDA = 'gochio-previa-4';
+const GUARDA = 'gochio-previa-5';
 const ORIGEN = 'https://vista-previa.invalid';
 const CLAVE = 'solo-vista-previa';
 export const TIENDA_KEY = 'gochio-previa-tienda';

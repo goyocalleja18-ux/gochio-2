@@ -2,13 +2,14 @@
 // Los productos marcados «siempre en depósito» no gastan la tanda.
 //  · depósito: las gafas siguen siendo de GOCHIO; la tienda apunta lo que vende y cada 15 días se revisa y se factura.
 //  · compra: la tienda compra en firme; se factura el pedido y ya no se sigue su stock.
-// Esta web hace la cuenta; la factura legal la emite el programa de facturación y aquí se sube y se apunta su número.
+// Las facturas de GOCHIO se pueden emitir aquí (serie propia, correlativa, y con los datos congelados). Las de la otra empresa las hace ella
+// con su programa y aquí se apunta su número y se sube el PDF.
 import type { Env } from './entorno';
 import { Aviso, ahora, codigo, hmac, igual, json, sha } from './entorno';
 import { limitar } from './base';
-import { apuntar, correoListo, enviarPendientes } from './correo';
+import { adjuntar, apuntar, correoListo, enviarPendientes } from './correo';
 import { esEmail, texto } from './pedidos';
-import { articulo, catalogo, mover, paraTienda, type Articulo, type Catalogo } from './productos';
+import { articulo, catalogo, leerCasa, leerOtra, mover, paraTienda, type Articulo, type Catalogo } from './productos';
 import { textoAlbaran } from '../src/data/albaran';
 
 export const ESQUEMA_TIENDAS = [
@@ -29,6 +30,8 @@ export const ESQUEMA_TIENDAS = [
   // Porcentaje de la tienda en compra directa. El de depósito está en `tiendas.descuento`.
   `CREATE TABLE IF NOT EXISTS condiciones (tienda TEXT PRIMARY KEY, compra INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS facturas_pdf (ref TEXT PRIMARY KEY, pdf TEXT NOT NULL)`,
+  // Facturas emitidas aquí. Nunca se borran ni se cambian: `datos` guarda la factura tal como salió.
+  `CREATE TABLE IF NOT EXISTS facturas_emitidas (ref TEXT PRIMARY KEY, ano INTEGER NOT NULL, n INTEGER NOT NULL, creado INTEGER NOT NULL, datos TEXT NOT NULL, UNIQUE (ano, n))`,
   `CREATE TABLE IF NOT EXISTS invitaciones (tienda TEXT PRIMARY KEY, llave TEXT NOT NULL, caduca INTEGER NOT NULL)`,
 ];
 
@@ -83,7 +86,7 @@ async function deposito(env: Env, cat: Catalogo, tienda: string): Promise<Cants>
 export const precioTienda = (p: Articulo, descuento: number | null) =>
   descuento === null ? null : Math.round((p.pvp / 1.21) * (1 - descuento / 10000));
 function cuenta(cat: Catalogo, c: Cants, precioDe: (code: string) => number | null, recargo: boolean) {
-  const lineas = Object.entries(c).filter(([, q]) => q > 0).map(([code, qty]) => ({ code, nombre: articulo(cat, code).name, qty, precio: precioDe(code) }));
+  const lineas = Object.entries(c).filter(([, q]) => q > 0).map(([code, qty]) => ({ code, nombre: articulo(cat, code).name, lente: articulo(cat, code).lente, qty, precio: precioDe(code) }));
   const uds = lineas.reduce((n, l) => n + l.qty, 0);
   const emisor = lineas.length ? articulo(cat, lineas[0].code).emisor : null;
   if (lineas.some((l) => l.precio === null)) return { lineas, uds, emisor, base: null, iva: null, re: null, total: null };
@@ -95,7 +98,7 @@ function cuenta(cat: Catalogo, c: Cants, precioDe: (code: string) => number | nu
 
 async function resumen(env: Env, cat: Catalogo, solo?: string) {
   const q = <T>(sql: string) => env.DB.prepare(sql).bind(solo ?? null).all<T>().then((r) => r.results);
-  const [ts, ps, ls, vs, rs, dep, pdfs] = await Promise.all([
+  const [ts, ps, ls, vs, rs, dep, pdfs, emitidas] = await Promise.all([
     q<Tienda>(`${TIENDA} WHERE ?1 IS NULL OR t.id = ?1 ORDER BY activa DESC, nombre`),
     q<PedidoT>('SELECT * FROM pedidos_tienda WHERE ?1 IS NULL OR tienda = ?1 ORDER BY creado DESC, rowid DESC LIMIT 600'),
     q<{ pedido: string; code: string; qty: number; precio: number | null }>('SELECT * FROM pt_lineas WHERE pedido IN (SELECT id FROM pedidos_tienda WHERE ?1 IS NULL OR tienda = ?1)'),
@@ -103,7 +106,9 @@ async function resumen(env: Env, cat: Catalogo, solo?: string) {
     q<Revision>('SELECT * FROM revisiones WHERE ?1 IS NULL OR tienda = ?1 ORDER BY creado DESC, rowid DESC LIMIT 600'),
     q<{ tienda: string; code: string; q: number }>(`SELECT tienda, code, SUM(q) AS q FROM (${DEPOSITO}) WHERE ?1 IS NULL OR tienda = ?1 GROUP BY tienda, code`),
     q<{ ref: string }>('SELECT ref FROM facturas_pdf WHERE ?1 IS ?1'),
+    q<{ ref: string; datos: string }>('SELECT ref, datos FROM facturas_emitidas WHERE ref IN (SELECT id FROM pedidos_tienda WHERE ?1 IS NULL OR tienda = ?1 UNION ALL SELECT id FROM revisiones WHERE ?1 IS NULL OR tienda = ?1)'),
   ]);
+  const emitida = (id: string) => { const e = emitidas.find((x) => x.ref === id); return e ? JSON.parse(e.datos) : null; };
   return ts.map(({ clave, ...t }) => {
     const de = (code: string) => precioTienda(articulo(cat, code), t.descuento);
     const compra = (code: string) => precioTienda(articulo(cat, code), t.compra);
@@ -115,17 +120,17 @@ async function resumen(env: Env, cat: Catalogo, solo?: string) {
     const pedidos = ps.filter((p) => p.tienda === t.id).map((p) => {
       const mias = ls.filter((l) => l.pedido === p.id);
       return {
-        ...p, albaran: p.n ? `ALB-${p.ano}-${String(p.n).padStart(4, '0')}` : null, pdf: pdfs.some((x) => x.ref === p.id),
+        ...p, albaran: p.n ? `ALB-${p.ano}-${String(p.n).padStart(4, '0')}` : null, pdf: pdfs.some((x) => x.ref === p.id), emitida: emitida(p.id),
         ...cuenta(cat, Object.fromEntries(mias.map((l) => [l.code, l.qty])), (c) => mias.find((l) => l.code === c)!.precio ?? (p.tipo === 'compra' ? compra(c) : de(c)), !!t.recargo),
       };
     });
     const revisiones = rs.filter((r) => r.tienda === t.id).map(({ precios: fijos, ...r }) => {
       const f = fijos ? (JSON.parse(fijos) as Cants) : null;
-      return { ...r, detalle: JSON.parse(r.detalle), pdf: pdfs.some((x) => x.ref === r.id), ...cuenta(cat, suma(r.id), (c) => (f ? f[c] : de(c)), !!t.recargo) };
+      return { ...r, detalle: JSON.parse(r.detalle), pdf: pdfs.some((x) => x.ref === r.id), emitida: emitida(r.id), ...cuenta(cat, suma(r.id), (c) => (f ? f[c] : de(c)), !!t.recargo) };
     });
     // La cuenta de 15 días empieza cuando la tienda recibe las primeras gafas.
     const desde = revisiones[0]?.creado ?? pedidos.filter((p) => p.recibido && p.tipo === 'deposito').at(-1)?.recibido ?? null;
-    const dp = cat.map((p) => ({ code: p.code, nombre: p.name, qty: dep.find((d) => d.tienda === t.id && d.code === p.code)?.q ?? 0 })).filter((d) => d.qty);
+    const dp = cat.map((p) => ({ code: p.code, nombre: p.name, lente: p.lente, qty: dep.find((d) => d.tienda === t.id && d.code === p.code)?.q ?? 0 })).filter((d) => d.qty);
     const vendidas = cuenta(cat, suma(null), de, !!t.recargo);
     return {
       ...t, conClave: !!clave, pedidos, revisiones, deposito: dp, vendidas,
@@ -271,7 +276,22 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
     const [x] = await resumen(env, cat, fila.tienda);
     if (!x.email) throw new Aviso(400, 'Pon antes el email de la tienda en su ficha.');
     const p = x.pedidos.find((y) => y.id === c.id)!;
-    await apuntar(env, { clave: `${p.id}:albaran:${codigo(6)}`, para: x.email, asunto: `Albarán ${p.albaran} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\n${textoAlbaran(p, x)}\n\nLo tienes también en tu zona, en «Pedidos»: ${origen}/profesionales` }).run();
+    const clave = `${p.id}:albaran:${codigo(6)}`;
+    const pdf = leerPdf(c.pdf);
+    if (pdf) await adjuntar(env, clave, `${p.albaran}.pdf`, pdf).run();
+    await apuntar(env, { clave, para: x.email, asunto: `Albarán ${p.albaran} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\n${textoAlbaran(p, x, await leerCasa(env))}\n\nLo tienes también en tu zona, en «Pedidos»: ${origen}/profesionales` }).run();
+    await enviarPendientes(env);
+  } else if (ruta === 'factura-email') {
+    if (!correoListo(env)) throw new Aviso(409, 'Los emails todavía no están conectados. Descarga el PDF y mándaselo tú.');
+    const pdf = leerPdf(c.pdf);
+    const fila = await env.DB.prepare('SELECT tienda FROM pedidos_tienda WHERE id = ?1 UNION SELECT tienda FROM revisiones WHERE id = ?1').bind(String(c.id)).first<{ tienda: string }>();
+    const [x] = fila ? await resumen(env, cat, fila.tienda) : [];
+    const f = x && [...x.pedidos, ...x.revisiones].find((y) => y.id === c.id);
+    if (!f?.emitida || !pdf) throw new Aviso(409, 'Esa factura no está hecha aquí.');
+    if (!x.email) throw new Aviso(400, 'Pon antes el email de la tienda en su ficha.');
+    const clave = `${f.id}:factura:${codigo(6)}`;
+    await adjuntar(env, clave, `Factura-${f.factura}.pdf`, pdf).run();
+    await apuntar(env, { clave, para: x.email, asunto: `Factura ${f.factura} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\nTe mandamos la factura ${f.factura} en PDF.\n\nLa tienes también en tu zona, en «Facturas»: ${origen}/profesionales` }).run();
     await enviarPendientes(env);
   } else if (ruta === 'ver-como') {
     // Abre la zona de la tienda en este navegador, una hora, sin saber ni tocar su contraseña.
@@ -359,13 +379,37 @@ async function guardarTienda(env: Env, cat: Catalogo, c: Record<string, unknown>
   return id;
 }
 
-/** Apunta el número de la factura hecha fuera, fija los precios y guarda el PDF si lo hay. */
+/** PDF en base64, o null si no viene. */
+function leerPdf(v: unknown) {
+  if (v == null) return null;
+  if (typeof v !== 'string' || !/^JVBER[A-Za-z0-9+/]*={0,2}$/.test(v) || v.length > 1_900_000) throw new Aviso(400, 'El archivo tiene que ser un PDF de menos de 1,4 MB.');
+  return v;
+}
+/** Serie de las facturas que emite GOCHIO aquí: GO-2027-0001, correlativa y sin huecos. */
+const SERIE = 'GO';
+/** Todo lo que pide el artículo 6 del Reglamento de facturación (RD 1619/2012). Si falta algo, no hay factura. */
+async function datosFactura(env: Env, t: Tienda, doc: Omit<ReturnType<typeof cuenta>, 'emisor'> & { emisor: unknown }, operacion: number | null, fecha: number, vence: number | null, compra: boolean) {
+  if (doc.emisor) throw new Aviso(409, 'Esa factura la hace la otra empresa con su programa. Apunta aquí su número.');
+  if (compra && !operacion) throw new Aviso(409, 'Envía antes el pedido: la factura se hace al salir las gafas.');
+  const casa = await leerCasa(env);
+  if (!(casa.nombre && casa.nif && casa.direccion)) throw new Aviso(409, 'Pon antes tu nombre, tu DNI/NIF y tu dirección en «Ajustes».');
+  const falta = ([['razon', 'el nombre y apellidos o la razón social'], ['nif', 'el DNI/NIF'], ['direccion', 'la dirección'], ['cp', 'el código postal'], ['ciudad', 'la población']] as const).filter(([k]) => !t[k].trim()).map(([, x]) => x);
+  if (falta.length) throw new Aviso(409, `Falta en la ficha de la tienda: ${falta.join(', ')}.`);
+  if (!/\S\s+\S/.test(t.razon.trim())) throw new Aviso(409, `En la factura no basta con «${t.razon.trim()}»: pon en la ficha de la tienda el nombre con apellidos, o la razón social completa.`);
+  return {
+    numero: '', fecha, operacion, vence, tipo: compra ? 'compra' : 'deposito', emisor: casa,
+    cliente: { nombre: t.nombre, razon: t.razon, nif: t.nif, direccion: t.direccion, cp: t.cp, ciudad: t.ciudad },
+    lineas: doc.lineas, uds: doc.uds, base: doc.base, iva: doc.iva, re: doc.re, total: doc.total,
+  };
+}
+/** Con `emitir` hace la factura (número y datos congelados). Sin él, apunta el número de la factura hecha fuera, fija los precios y guarda el PDF si lo hay. */
 async function facturar(env: Env, cat: Catalogo, c: Record<string, unknown>, avisar: (t: Tienda, clave: string, asunto: string, cuerpo: string) => Promise<void>) {
   const id = String(c.id);
-  const num = texto(c.numero, 40);
-  if (!num) throw new Aviso(400, 'Pon el número de la factura.');
-  const pdf = c.pdf == null ? null : String(c.pdf);
-  if (pdf !== null && (!/^JVBER[A-Za-z0-9+/]*={0,2}$/.test(pdf) || pdf.length > 1_900_000)) throw new Aviso(400, 'El archivo tiene que ser un PDF de menos de 1,4 MB.');
+  const emitir = c.emitir === true;
+  const num = emitir ? '' : texto(c.numero, 40);
+  if (!emitir && !num) throw new Aviso(400, 'Pon el número de la factura.');
+  if (new RegExp(`^${SERIE}-`, 'i').test(num)) throw new Aviso(400, `Los números que empiezan por ${SERIE}- los pone la gestión.`);
+  const pdf = emitir ? null : leerPdf(c.pdf);
   const compra = id.startsWith('PT-');
   const fila = await env.DB.prepare(`SELECT tienda FROM ${compra ? 'pedidos_tienda' : 'revisiones'} WHERE id = ?`).bind(id).first<{ tienda: string }>();
   if (!fila) throw new Aviso(404, 'No encontramos eso.');
@@ -378,15 +422,25 @@ async function facturar(env: Env, cat: Catalogo, c: Record<string, unknown>, avi
   if (doc.total === null) throw new Aviso(409, 'Pon antes el porcentaje de esta tienda en su ficha.');
   if (await env.DB.prepare('SELECT 1 FROM pedidos_tienda WHERE factura = ?1 UNION SELECT 1 FROM revisiones WHERE factura = ?1').bind(num).first()) throw new Aviso(409, 'Ese número de factura ya está usado.');
   const s = ahora();
-  const datos = [num, s, t.plazo === null ? null : s + t.plazo * DIA];
+  const vence = t.plazo === null ? null : s + t.plazo * DIA;
+  const tabla = compra ? 'pedidos_tienda' : 'revisiones';
+  const operacion = compra ? (doc as { enviado: number | null }).enviado : doc.creado;
+  // El número sale en la misma operación que guarda la factura: ni huecos ni repetidos.
   await env.DB.batch([
+    ...(emitir
+      ? [env.DB.prepare(`INSERT INTO facturas_emitidas (ref, ano, n, creado, datos)
+          SELECT ?1, ?2, COALESCE(MAX(n), 0) + 1, ?3, json_set(?4, '$.numero', printf('${SERIE}-%d-%04d', ?2, COALESCE(MAX(n), 0) + 1)) FROM facturas_emitidas WHERE ano = ?2 HAVING (SELECT factura FROM ${tabla} WHERE id = ?1) IS NULL`)
+          .bind(id, anoDe(s), s, JSON.stringify(await datosFactura(env, t, doc, operacion, s, vence, compra))),
+        env.DB.prepare(`UPDATE ${tabla} SET factura = (SELECT json_extract(datos, '$.numero') FROM facturas_emitidas WHERE ref = ?1), facturado = ?2, vence = ?3 WHERE id = ?1 AND factura IS NULL`).bind(id, s, vence)]
+      : [env.DB.prepare(`UPDATE ${tabla} SET factura = ?, facturado = ?, vence = ? WHERE id = ? AND factura IS NULL`).bind(num, s, vence, id)]),
     // Los precios quedan fijados: cambiar después el PVP o el descuento no toca lo ya facturado.
     ...(compra
-      ? [env.DB.prepare('UPDATE pedidos_tienda SET factura = ?, facturado = ?, vence = ? WHERE id = ? AND factura IS NULL').bind(...datos, id),
-         ...doc.lineas.map((l) => env.DB.prepare('UPDATE pt_lineas SET precio = ? WHERE pedido = ? AND code = ?').bind(l.precio, id, l.code))]
-      : [env.DB.prepare('UPDATE revisiones SET factura = ?, facturado = ?, vence = ?, precios = ? WHERE id = ? AND factura IS NULL').bind(...datos, JSON.stringify(Object.fromEntries(doc.lineas.map((l) => [l.code, l.precio]))), id)]),
+      ? doc.lineas.map((l) => env.DB.prepare('UPDATE pt_lineas SET precio = ? WHERE pedido = ? AND code = ?').bind(l.precio, id, l.code))
+      : [env.DB.prepare('UPDATE revisiones SET precios = ? WHERE id = ? AND precios IS NULL').bind(JSON.stringify(Object.fromEntries(doc.lineas.map((l) => [l.code, l.precio]))), id)]),
     ...(pdf ? [env.DB.prepare('INSERT OR REPLACE INTO facturas_pdf (ref, pdf) VALUES (?, ?)').bind(id, pdf)] : []),
+    ...(pdf && t.email ? [adjuntar(env, `${id}:factura`, 'factura.pdf', pdf)] : []),
   ]);
+  if (emitir) return; // sale con su PDF desde `factura-email`
   await avisar(t, `${id}:factura`, `Factura ${num} de GOCHIO`, `Ya tienes la factura ${num}${pdf ? ' en tu zona, en «Facturas»' : ''}.`);
 }
 export async function verPdf(env: Env, ref: string, tienda?: string) {
@@ -480,11 +534,13 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
   const suyos = new Set([...pide.map((p) => p.code), ...r.deposito.map((l) => l.code), ...[...r.pedidos, ...r.revisiones, r.vendidas].flatMap((x) => x.lineas.map((l) => l.code))]);
   const solo = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => suyos.has(k)));
   Object.assign(mia, { precios: solo(r.precios), preciosDep: solo(r.preciosDep), preciosCompra: solo(r.preciosCompra), modos: solo(r.modos) });
+  const { iban: _i, ...casa } = await leerCasa(env);
+  const conOtra = [...r.pedidos, ...r.revisiones].some((x) => x.emisor);
   return json({
-    tienda: mia,
+    tienda: mia, casa, logoOtra: conOtra ? (await leerOtra(env)).logo : '',
     fotos: Object.fromEntries(cat.filter((p) => p.foto && suyos.has(p.code)).map((p) => [p.code, p.foto])),
     // A la tienda solo le decimos hasta 20: el stock exacto no se enseña.
-    productos: pide.map((p) => ({ code: p.code, nombre: p.name, pvp: p.pvp, hay: Math.min(20, stock.find((s) => s.code === p.code)?.unidades ?? 0) })),
+    productos: pide.map((p) => ({ code: p.code, nombre: p.name, lente: p.lente, pvp: p.pvp, hay: Math.min(20, stock.find((s) => s.code === p.code)?.unidades ?? 0) })),
     ...extra,
   });
 }

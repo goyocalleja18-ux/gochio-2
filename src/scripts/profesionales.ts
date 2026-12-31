@@ -1,7 +1,7 @@
 import { PREVIA, enviar, leer, parametros } from './api';
 import { derivar } from './clave';
 import { enEuros } from '../data/envio';
-import { $, albaran, ponerFotos, boton, chapa, contador, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, resumido, tabla, uds, campo, type D, type Hijo } from './ui';
+import { $, albaran, cuentaPdf, ponerFotos, ponerMarca, verFactura, boton, chapa, contador, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, resumido, tabla, uds, campo, type D, type Hijo } from './ui';
 
 let d: D = {};
 let vista = '';
@@ -30,7 +30,7 @@ const nada = (t: string) => el('p', 'p-nada', t);
 
 async function cargar() {
   const r = await leer('tiendas/datos');
-  if (r.ok) { d = r.data; ponerFotos(d.fotos); ve(nav()[0][0]); } else if (r.status !== 401) lmsg(r.data.error, true);
+  if (r.ok) { d = r.data; ponerFotos(d.fotos); ponerMarca(d.casa, d.logoOtra); ve(nav()[0][0]); } else if (r.status !== 401) lmsg(r.data.error, true);
   dentro(r.ok);
   return r.ok;
 }
@@ -39,7 +39,7 @@ async function hacer(ruta: string, datos: D): Promise<D | null> {
   if (r.status === 401) { dentro(false); lmsg(r.data.error, true); return null; }
   if (!r.ok) { msg(r.data.error, true); return null; }
   d = r.data;
-  if (d.fotos) ponerFotos(d.fotos);
+  if (d.fotos) { ponerFotos(d.fotos); ponerMarca(d.casa, d.logoOtra); }
   return d;
 }
 function ve(v: string) { vista = v; msg(''); pintar(); scrollTo({ top: 0 }); }
@@ -213,7 +213,7 @@ function facturas(): Hijo[] {
       el('div', 'card-h', el('h2', '', x.factura ? `Factura ${x.factura}` : x.de), x.factura ? chapa(x.cobrado ? 'Pagada' : 'Por pagar', x.cobrado ? 'ok' : 'warn') : x.estado === 'dudas' ? chapa('En revisión', 'info') : x.uds ? chapa('Factura en camino', 'info') : chapa('Sin ventas'), !!x.total && el('span', 'der num', eur(x.total))),
       el('p', '', x.uds ? resumido(x.lineas) : 'No vendiste ninguna: no hay factura.'),
       x.factura && el('p', 'p-ayuda', `${x.de} · Factura del ${dia(x.facturado)}${x.vence && !x.cobrado ? ` · Páguala antes del ${dia(x.vence)}` : ''}`),
-      !!x.uds && el('div', 'p-fila', x.pdf ? bajar(x.id) : null, boton('Ver detalle', () => documento('Detalle', [el('p', '', `${t.nombre} · ${x.de}`), ...cuenta(x), el('p', 'p-ayuda', 'Este detalle no es una factura.')], !PREVIA, x.emisor))))) : [nada('Todavía no tienes facturas.')])];
+      !!x.uds && el('div', 'p-fila', x.pdf ? bajar(x.id) : null, x.emitida ? boton('Ver factura', () => verFactura(x.emitida, !PREVIA), 'btn', 'doc') : boton('Ver detalle', () => documento('Detalle', [el('p', '', `${t.nombre} · ${x.de}`), ...cuenta(x), el('p', 'p-ayuda', 'Este detalle no es una factura.')], cuentaPdf(x, t), !PREVIA, x.emisor))))) : [nada('Todavía no tienes facturas.')])];
 }
 function bajar(ref: string) {
   if (PREVIA) return el('span', 'p-ayuda', 'En la web publicada, aquí descarga su factura en PDF.');

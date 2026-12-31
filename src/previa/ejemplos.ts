@@ -29,6 +29,7 @@ export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) 
     }
     return id as string;
   };
+  await ok('gestion/casa', { nombre: 'Nombre y apellidos de ejemplo', nif: 'DNI de ejemplo', direccion: 'Dirección de ejemplo, 08000 Barcelona' });
   const t1 = await tienda(1, { nombre: 'Ejemplo · Tienda de bicis', ciudad: 'Girona', tipo: 'deposito', descuento: '25', recargo: false, notas: 'Nota de ejemplo: solo la ves tú.' });
   const t2 = await tienda(2, { nombre: 'Ejemplo · Óptica', ciudad: 'Madrid', tipo: 'compra', descuentoCompra: '40', recargo: true });
   await tienda(3, { nombre: 'Ejemplo · Surf shop', ciudad: 'San Sebastián', tipo: 'deposito', descuento: '', recargo: false });

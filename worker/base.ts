@@ -17,6 +17,8 @@ const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS movimientos (id INTEGER PRIMARY KEY, creado INTEGER NOT NULL, code TEXT NOT NULL, cambio INTEGER NOT NULL, motivo TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS correos (clave TEXT PRIMARY KEY, para TEXT NOT NULL, asunto TEXT NOT NULL, texto TEXT NOT NULL, responder TEXT, creado INTEGER NOT NULL, enviado INTEGER, intentos INTEGER NOT NULL DEFAULT 0, error TEXT)`,
+  // PDF que acompaña a un email. Se borra al salir.
+  `CREATE TABLE IF NOT EXISTS adjuntos (clave TEXT PRIMARY KEY, nombre TEXT NOT NULL, pdf TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS correos_pend ON correos (enviado, intentos)`,
   `CREATE TABLE IF NOT EXISTS desistimientos (id TEXT PRIMARY KEY, creado INTEGER NOT NULL, nombre TEXT NOT NULL, pedido TEXT NOT NULL, email TEXT NOT NULL, coincide INTEGER NOT NULL, hecho INTEGER)`,
   `CREATE TABLE IF NOT EXISTS mensajes (id TEXT PRIMARY KEY, creado INTEGER NOT NULL, tipo TEXT NOT NULL, email TEXT NOT NULL, datos TEXT NOT NULL, hecho INTEGER)`,

@@ -526,6 +526,53 @@ export async function todo() {
     assert.deepEqual(rs.find((q) => q.emisor).lineas.map((l) => [l.code, l.qty]), [[a, 1], [b, 1]]);
     assert.equal(r.vendidas.uds, 0);
   });
+  await prueba('facturas de GOCHIO: con todos los datos, correlativas, congeladas y con su PDF por email', async () => {
+    const PDF = Buffer.from('%PDF-1.4 prueba').toString('base64');
+    await pon('GC-005', 9);
+    const f = { nombre: 'Seis', razon: 'Ana', nif: '00000000T', direccion: 'Calle 1', cp: '08230', ciudad: 'Matadepera', tipo: 'compra', plazo: '30', email: 'seis@prueba.test' };
+    const t6 = (await g('tienda-guardar', f)).d.id;
+    const compra = async () => (await g('tienda-pedido', { tienda: t6, lineas: { 'GC-005': 2 }, entregado: true })).d.pedido;
+    const [p1, p2] = [await compra(), await compra()];
+    const emitir = (id) => g('facturar', { id, emitir: true });
+    assert.match((await emitir(p1)).d.error, /Ajustes/); // faltan los datos de quien factura
+    assert.equal((await g('casa', { iban: 'ES9121000418450200051333' })).s, 400);
+    const casa = (await g('casa', { nombre: 'Nombre De Prueba', nif: '00000000t', direccion: 'Calle 2, Terrassa', iban: 'ES91 2100 0418 4502 0005 1332' })).d.casa;
+    assert.deepEqual([casa.nif, casa.iban], ['00000000T', 'ES9121000418450200051332']);
+    assert.match((await emitir(p1)).d.error, /apellidos/);
+    await g('tienda-guardar', { ...f, id: t6, razon: 'Ana López' });
+    assert.equal((await g('facturar', { id: p1, numero: 'go-2020-0001' })).s, 400); // esa serie es solo de aquí
+    // Las dos a la vez: números seguidos, sin repetir.
+    const [r1, r2] = await Promise.all([emitir(p1), emitir(p2)]);
+    assert.deepEqual([r1.s, r2.s, (await emitir(p1)).s], [200, 200, 409]);
+    const facturas = de(await get('gestion/tiendas', { cookie: galleta }), t6).pedidos.map((p) => p.emitida);
+    assert.deepEqual(facturas.map((x) => x.numero.slice(-4)).sort(), ['0001', '0002']);
+    // Cambiar después la tienda o tus datos no toca lo emitido.
+    await g('tienda-guardar', { ...f, id: t6, razon: 'Otra Persona', descuentoCompra: '10' });
+    await g('casa', { nombre: 'Otro Nombre', nif: '1', direccion: 'X' });
+    const e = de(await get('gestion/tiendas', { cookie: galleta }), t6).pedidos.find((p) => p.id === p1);
+    // ZENIT 69 € → 57,02 sin IVA → 35 % → 37,07.
+    assert.deepEqual([e.factura, e.emitida.cliente.razon, e.emitida.emisor.nombre, e.emitida.base, e.emitida.iva, e.emitida.total, e.total, e.emitida.lineas[0].lente], [e.emitida.numero, 'Ana López', 'Nombre De Prueba', 7414, 1557, 8971, 8971, 'Polarizada']);
+    // Email con el PDF dentro. Solo de facturas hechas aquí.
+    assert.equal((await g('factura-email', { id: p1 })).s, 409);
+    assert.equal((await g('factura-email', { id: p1, pdf: PDF })).s, 200);
+    const c = correos.findLast((x) => [x.to].flat().includes('seis@prueba.test'));
+    assert.deepEqual([c.subject, c.attachments], [`Factura ${e.factura} de GOCHIO`, [{ filename: `Factura-${e.factura}.pdf`, content: PDF }]]);
+    await g('albaran-email', { id: p1, pdf: PDF });
+    assert.equal(correos.at(-1).attachments[0].filename, `${e.albaran}.pdf`);
+    // La tienda ve su factura y el tipo de lente, pero no tu IBAN suelto.
+    const como = (await g('ver-como', { tienda: t6 })).h.get('set-cookie').split(';')[0];
+    const d = (await get('tiendas/datos', { cookie: como })).d;
+    assert.deepEqual([d.tienda.pedidos.filter((p) => p.emitida).length, 'iban' in d.casa, d.productos.filter((p) => p.lente === 'Fotocromática').length], [2, false, 2]);
+    // Las de la otra empresa no se emiten aquí.
+    const otra = de(await get('gestion/tiendas', { cookie: galleta }), t6) && (await g('producto', { nombre: 'Suya', pvp: 5000, cantidad: 5 })).d.code;
+    const LOGO = 'data:image/jpeg;base64,/9j/4AAQ';
+    const codes = (await get('gestion/datos', { cookie: galleta })).d.otra.codes;
+    assert.equal((await g('otra', { nombre: 'Otra SL', nif: 'B00000000', direccion: 'Calle 1', codes: [...codes, otra], logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).s, 400);
+    await g('otra', { nombre: 'Otra SL', nif: 'B00000000', direccion: 'Calle 1', codes: [...codes, otra], logo: LOGO });
+    assert.equal((await g('otra', { nombre: 'Otra SL', nif: 'B00000000', direccion: 'Calle 1', codes: [...codes, otra] })).d.otra.logo, LOGO); // sin tocarlo, se queda
+    const po = (await g('tienda-pedido', { tienda: t6, lineas: { [otra]: 1 }, entregado: true, tipo: 'compra' })).d.pedido;
+    assert.match((await emitir(po)).d.error, /otra empresa/);
+  });
   await prueba('primera tanda en depósito y después compra; lo de «siempre en depósito» no la gasta', async () => {
     await pon('GC-001', 20);
     const f = { nombre: 'Cinco', tipo: 'deposito', descuento: '25', email: 'cinco@prueba.test' };

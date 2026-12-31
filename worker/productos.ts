@@ -3,7 +3,8 @@
 import type { Env } from './entorno';
 import { Aviso, ahora } from './entorno';
 import { ajuste } from './base';
-import { families, products, type FamilyId } from '../src/data/coleccion';
+import { families, familyById, products, type FamilyId } from '../src/data/coleccion';
+import { titular } from '../src/data/legal';
 import { enviosBase, ZONAS, type Envios } from '../src/data/envio';
 
 /** Por línea y en céntimos. `pvp` y `antes` con IVA; `coste` sin IVA y solo para la gestión. */
@@ -16,14 +17,33 @@ export async function leerPrecios(env: Env): Promise<Precios> {
 
 /** Otra empresa que hace los albaranes y facturas de algunos productos privados. Sus datos viven solo en la base de datos. */
 export interface Emisor { nombre: string; nif: string; direccion: string }
-export const leerOtra = async (env: Env): Promise<Emisor & { codes: string[] }> => ({ nombre: '', nif: '', direccion: '', codes: [], ...JSON.parse((await ajuste(env, 'otra')) ?? '{}') });
+const IMAGEN = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+const LOGO = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+export const leerOtra = async (env: Env): Promise<Emisor & { codes: string[]; logo: string }> => ({ nombre: '', nif: '', direccion: '', codes: [], logo: '', ...JSON.parse((await ajuste(env, 'otra')) ?? '{}') });
 export async function guardarOtra(env: Env, c: Record<string, unknown>) {
   const t = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
   const codes = (await catalogo(env)).filter((p) => p.privado && Array.isArray(c.codes) && c.codes.includes(p.code)).map((p) => p.code);
-  const o = { nombre: t(c.nombre), nif: t(c.nif), direccion: t(c.direccion), codes };
+  // Sin `logo` se queda el que hubiera; vacío, se quita.
+  const logo = c.logo === undefined ? (await leerOtra(env)).logo : String(c.logo);
+  if (logo && (!LOGO.test(logo) || logo.length > 90_000)) throw new Aviso(400, 'Ese logo no vale. Prueba con otro en JPG o PNG.');
+  const o = { nombre: t(c.nombre), nif: t(c.nif), direccion: t(c.direccion), codes, logo };
   if (codes.length && !(o.nombre && o.nif && o.direccion)) throw new Aviso(400, 'Pon el nombre, el NIF y la dirección de esa empresa.');
   await guardarAjuste(env, 'otra', o).run();
 }
+/** Tus datos en albaranes y facturas. Los escribe el titular en Ajustes; lo que falte sale de los datos legales de la web. */
+export interface Casa extends Emisor { iban: string; email: string; telefono: string }
+export const leerCasa = async (env: Env): Promise<Casa> => {
+  const g = JSON.parse((await ajuste(env, 'casa')) ?? '{}');
+  return { nombre: g.nombre || titular.nombre || '', nif: g.nif || titular.nif || '', direccion: g.direccion || titular.direccion || '', iban: g.iban || '', email: titular.email ?? '', telefono: titular.telefono ?? '' };
+};
+export async function guardarCasa(env: Env, c: Record<string, unknown>) {
+  const t = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
+  const iban = t(c.iban).replace(/\s/g, '').toUpperCase();
+  if (iban && !ibanValido(iban)) throw new Aviso(400, 'Revisa el IBAN: algún número no cuadra.');
+  await guardarAjuste(env, 'casa', { nombre: t(c.nombre), nif: t(c.nif).toUpperCase(), direccion: t(c.direccion), iban }).run();
+}
+/** Dígitos de control del IBAN: detecta un número mal copiado. */
+const ibanValido = (v: string) => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) && [...(v.slice(4) + v.slice(0, 4))].reduce((r, x) => Number(`${r}${parseInt(x, 36)}`) % 97, 0) === 1;
 const leerSiempre = async (env: Env): Promise<string[]> => JSON.parse((await ajuste(env, 'siempre')) ?? '[]');
 async function ponerSiempre(env: Env, code: string, si: unknown) {
   if (si === undefined) return;
@@ -31,7 +51,7 @@ async function ponerSiempre(env: Env, code: string, si: unknown) {
   await guardarAjuste(env, 'siempre', si === true ? [...l, code] : l).run();
 }
 /** Todo lo que se puede mover: las gafas de la web y los productos añadidos en la gestión (`privado`). */
-export interface Articulo { code: string; name: string; linea: FamilyId | null; pvp: number; coste: number | null; privado: boolean; activo: boolean; tiendas: string[]; foto: string; emisor: Emisor | null; /** Va en depósito aunque la tienda ya compre lo demás. */ siempre: boolean }
+export interface Articulo { code: string; name: string; linea: FamilyId | null; /** Tipo de lente: «Transparente», «Polarizada», «Fotocromática». */ lente: string; pvp: number; coste: number | null; privado: boolean; activo: boolean; tiendas: string[]; foto: string; emisor: Emisor | null; /** Va en depósito aunque la tienda ya compre lo demás. */ siempre: boolean }
 export type Catalogo = Articulo[];
 export async function catalogo(env: Env): Promise<Catalogo> {
   const [precios, otra, siempre, extras] = await Promise.all([
@@ -41,8 +61,8 @@ export async function catalogo(env: Env): Promise<Catalogo> {
     env.DB.prepare('SELECT * FROM extras ORDER BY creado, code').all<{ code: string; activo: number; nombre: string; pvp: number; coste: number | null; tiendas: string; foto: string }>(),
   ]);
   return [
-    ...products.map((p) => ({ code: p.code, name: p.name, linea: p.family, pvp: precios[p.family].pvp, coste: precios[p.family].coste, privado: false, activo: true, tiendas: [], foto: '', emisor: null, siempre: false })),
-    ...extras.results.map((x) => ({ code: x.code, name: x.nombre, linea: null, pvp: x.pvp, coste: x.coste, privado: true, activo: !!x.activo, tiendas: JSON.parse(x.tiendas) as string[], foto: x.foto, emisor: otra.codes.includes(x.code) ? { nombre: otra.nombre, nif: otra.nif, direccion: otra.direccion } : null, siempre: siempre.includes(x.code) })),
+    ...products.map((p) => ({ code: p.code, name: p.name, linea: p.family, lente: familyById(p.family).lensShort, pvp: precios[p.family].pvp, coste: precios[p.family].coste, privado: false, activo: true, tiendas: [], foto: '', emisor: null, siempre: false })),
+    ...extras.results.map((x) => ({ code: x.code, name: x.nombre, linea: null, lente: '', pvp: x.pvp, coste: x.coste, privado: true, activo: !!x.activo, tiendas: JSON.parse(x.tiendas) as string[], foto: x.foto, emisor: otra.codes.includes(x.code) ? { nombre: otra.nombre, nif: otra.nif, direccion: otra.direccion } : null, siempre: siempre.includes(x.code) })),
   ];
 }
 export const articulo = (cat: Catalogo, code: string) => cat.find((p) => p.code === code)!;
@@ -60,7 +80,7 @@ export async function guardarProducto(env: Env, c: Record<string, unknown>) {
   const tiendas = JSON.stringify(Array.isArray(c.tiendas) ? ts.map((t) => t.id).filter((id) => (c.tiendas as unknown[]).includes(id)) : []);
   // Sin `foto` se queda la que hubiera; vacía, se quita.
   const foto = c.foto === undefined ? null : String(c.foto);
-  if (foto && (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(foto) || foto.length > 90_000)) throw new Aviso(400, 'Esa foto no vale. Prueba con otra en JPG o PNG.');
+  if (foto && (!IMAGEN.test(foto) || foto.length > 90_000)) throw new Aviso(400, 'Esa foto no vale. Prueba con otra en JPG o PNG.');
   if (c.code) {
     const r = await env.DB.prepare('UPDATE extras SET nombre = ?, pvp = ?, coste = ?, tiendas = ?, foto = COALESCE(?, foto), activo = ? WHERE code = ?').bind(nombre, pvp, coste, tiendas, foto, c.activo === false ? 0 : 1, String(c.code)).run();
     if (!r.meta.changes) throw new Aviso(404, 'No encontramos ese producto.');
