@@ -2,7 +2,7 @@
 import Pvp from '../../components/Pvp.astro';
 import Waitlist from '../../components/Waitlist.astro';
 import { dato, fabricante, mediosDePago, venta } from '../../data/legal';
-import { ficha } from '../../data/ficha';
+import { CUIDADOS, ficha, porLinea } from '../../data/ficha';
 import { envioDesde } from '../../data/envio';
 import LensSim from '../../components/LensSim.astro';
 import { Image, getImage } from 'astro:assets';
@@ -28,7 +28,8 @@ const others = families.filter((x) => x.id !== f.id);
 const shop = shops[0];
 // Solo se enseña lo confirmado (src/data/ficha.ts).
 const confirmado = (l: [string, string | null][]) => l.filter((x): x is [string, string] => !!x[1]);
-const extra = confirmado([['Peso', ficha.peso], ['Material de la montura', ficha.material], ['Protección UV', ficha.uv], ['Aptitud para conducir', ficha.conducir], ['Marcado CE', ficha.ce]]);
+const extra = confirmado([['Peso', ficha.peso], ['Protección UV', ficha.uv], ['Aptitud para conducir', ficha.conducir], ['Marcado CE', ficha.ce]]);
+const linea = porLinea[p.family];
 const medidas = confirmado([['Ancho frontal', ficha.anchoFrontal], ['Alto de lente', ficha.altoLente], ['Puente', ficha.puente], ['Varilla', ficha.varilla]]);
 
 // Vistas de la galería. Fotos con la gafa puesta: solo donde existen de verdad.
@@ -219,6 +220,8 @@ const lensText: Record<string, string> = {
             <div><dt>Lente</dt><dd>{f.lens}</dd></div>
             <div><dt>Categoría del filtro</dt><dd class="num">{f.category}</dd></div>
             <div><dt>Montura</dt><dd>{p.frame}</dd></div>
+            <div><dt>Material de la montura</dt><dd>{linea.montura}</dd></div>
+            <div><dt>Material de la lente</dt><dd>{linea.lente}</dd></div>
             <div><dt>Color de lente</dt><dd>{p.lensColor}</dd></div>
             <div><dt>Referencia</dt><dd class="num">{p.sku}</dd></div>
             {p.family === 'air' && <div><dt>Graduadas</dt><dd>Admite clip para lentes graduadas</dd></div>}
@@ -246,13 +249,13 @@ const lensText: Record<string, string> = {
         </details>
         <details>
           <summary>Cuidados</summary>
-          <p>Lávalas con agua y jabón neutro y sécalas con un paño de microfibra. Evita el alcohol y los productos abrasivos sobre la lente.{ficha.cuidados && ` ${ficha.cuidados}`}</p>
+          <p>{CUIDADOS}</p>
         </details>
-        {fabricante.datos && fabricante.advertencias && <details>
-          <summary>Fabricante y advertencias</summary>
-          <p>{fabricante.datos}</p>
-          <p>{fabricante.advertencias}</p>
-        </details>}
+        <details>
+          <summary>{fabricante.datos ? 'Advertencias y fabricante' : 'Advertencias'}</summary>
+          <ul class="notes">{linea.advertencias.map((x) => <li>{x}</li>)}</ul>
+          {fabricante.datos && <p>Fabricante: {fabricante.datos}</p>}
+        </details>
       </div>
     </div>
   </section>
