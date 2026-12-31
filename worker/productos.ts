@@ -24,18 +24,25 @@ export async function guardarOtra(env: Env, c: Record<string, unknown>) {
   if (codes.length && !(o.nombre && o.nif && o.direccion)) throw new Aviso(400, 'Pon el nombre, el NIF y la dirección de esa empresa.');
   await guardarAjuste(env, 'otra', o).run();
 }
+const leerSiempre = async (env: Env): Promise<string[]> => JSON.parse((await ajuste(env, 'siempre')) ?? '[]');
+async function ponerSiempre(env: Env, code: string, si: unknown) {
+  if (si === undefined) return;
+  const l = (await leerSiempre(env)).filter((x) => x !== code);
+  await guardarAjuste(env, 'siempre', si === true ? [...l, code] : l).run();
+}
 /** Todo lo que se puede mover: las gafas de la web y los productos añadidos en la gestión (`privado`). */
-export interface Articulo { code: string; name: string; linea: FamilyId | null; pvp: number; coste: number | null; privado: boolean; activo: boolean; tiendas: string[]; foto: string; emisor: Emisor | null }
+export interface Articulo { code: string; name: string; linea: FamilyId | null; pvp: number; coste: number | null; privado: boolean; activo: boolean; tiendas: string[]; foto: string; emisor: Emisor | null; /** Va en depósito aunque la tienda ya compre lo demás. */ siempre: boolean }
 export type Catalogo = Articulo[];
 export async function catalogo(env: Env): Promise<Catalogo> {
-  const [precios, otra, extras] = await Promise.all([
+  const [precios, otra, siempre, extras] = await Promise.all([
     leerPrecios(env),
     leerOtra(env),
+    leerSiempre(env),
     env.DB.prepare('SELECT * FROM extras ORDER BY creado, code').all<{ code: string; activo: number; nombre: string; pvp: number; coste: number | null; tiendas: string; foto: string }>(),
   ]);
   return [
-    ...products.map((p) => ({ code: p.code, name: p.name, linea: p.family, pvp: precios[p.family].pvp, coste: precios[p.family].coste, privado: false, activo: true, tiendas: [], foto: '', emisor: null })),
-    ...extras.results.map((x) => ({ code: x.code, name: x.nombre, linea: null, pvp: x.pvp, coste: x.coste, privado: true, activo: !!x.activo, tiendas: JSON.parse(x.tiendas) as string[], foto: x.foto, emisor: otra.codes.includes(x.code) ? { nombre: otra.nombre, nif: otra.nif, direccion: otra.direccion } : null })),
+    ...products.map((p) => ({ code: p.code, name: p.name, linea: p.family, pvp: precios[p.family].pvp, coste: precios[p.family].coste, privado: false, activo: true, tiendas: [], foto: '', emisor: null, siempre: false })),
+    ...extras.results.map((x) => ({ code: x.code, name: x.nombre, linea: null, pvp: x.pvp, coste: x.coste, privado: true, activo: !!x.activo, tiendas: JSON.parse(x.tiendas) as string[], foto: x.foto, emisor: otra.codes.includes(x.code) ? { nombre: otra.nombre, nif: otra.nif, direccion: otra.direccion } : null, siempre: siempre.includes(x.code) })),
   ];
 }
 export const articulo = (cat: Catalogo, code: string) => cat.find((p) => p.code === code)!;
@@ -57,6 +64,7 @@ export async function guardarProducto(env: Env, c: Record<string, unknown>) {
   if (c.code) {
     const r = await env.DB.prepare('UPDATE extras SET nombre = ?, pvp = ?, coste = ?, tiendas = ?, foto = COALESCE(?, foto), activo = ? WHERE code = ?').bind(nombre, pvp, coste, tiendas, foto, c.activo === false ? 0 : 1, String(c.code)).run();
     if (!r.meta.changes) throw new Aviso(404, 'No encontramos ese producto.');
+    await ponerSiempre(env, String(c.code), c.siempre);
     return String(c.code);
   }
   const n = (c.cantidad ?? 0) as number;
@@ -67,6 +75,7 @@ export async function guardarProducto(env: Env, c: Record<string, unknown>) {
     env.DB.prepare('INSERT INTO extras (code, creado, nombre, pvp, coste, tiendas, foto) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(code, ahora(), nombre, pvp, coste, tiendas, foto ?? ''),
     ...(n ? mover(env, code, n, 'Producto nuevo') : []),
   ]);
+  await ponerSiempre(env, code, c.siempre);
   return code;
 }
 export const leerEnvios = async (env: Env): Promise<Envios> => ({ ...enviosBase, ...JSON.parse((await ajuste(env, 'envios')) ?? '{}') });

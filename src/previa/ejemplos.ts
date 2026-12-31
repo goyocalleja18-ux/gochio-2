@@ -29,8 +29,8 @@ export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) 
     }
     return id as string;
   };
-  const t1 = await tienda(1, { nombre: 'Ejemplo · Tienda de bicis', ciudad: 'Girona', tipo: 'deposito', descuento: '40', recargo: false, notas: 'Nota de ejemplo: solo la ves tú.' });
-  const t2 = await tienda(2, { nombre: 'Ejemplo · Óptica', ciudad: 'Madrid', tipo: 'compra', descuento: '45', recargo: true });
+  const t1 = await tienda(1, { nombre: 'Ejemplo · Tienda de bicis', ciudad: 'Girona', tipo: 'deposito', descuento: '25', recargo: false, notas: 'Nota de ejemplo: solo la ves tú.' });
+  const t2 = await tienda(2, { nombre: 'Ejemplo · Óptica', ciudad: 'Madrid', tipo: 'compra', descuentoCompra: '40', recargo: true });
   await tienda(3, { nombre: 'Ejemplo · Surf shop', ciudad: 'San Sebastián', tipo: 'deposito', descuento: '', recargo: false });
 
   // Depósito: recibió 18, a los 15 días revisó y ahora le vuelve a tocar.
@@ -39,7 +39,7 @@ export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) 
   const debe = { 'GC-001': 4, 'GC-003': 6, 'GC-007': 4, 'GC-008': 4 };
   const { tiendas } = await ok('gestion/tienda-revisar', { tienda: t1, debe, hay: { 'GC-001': 3, 'GC-003': 3, 'GC-007': 2, 'GC-008': 4 }, aparte: {} });
   db.run('UPDATE revisiones SET creado = ? WHERE id = ?', [ahora - 16 * DIA, tiendas.find((t: { id: string }) => t.id === t1).revisiones[0].id]);
-  const b = (await ok('gestion/tienda-pedido', { tienda: t1, lineas: { 'GC-003': 4, 'GC-006': 3 }, nota: 'Reposición (ejemplo)' })).pedido;
+  const b = (await ok('gestion/tienda-pedido', { tienda: t1, tipo: 'deposito', lineas: { 'GC-003': 4, 'GC-006': 3 }, nota: 'Reposición (ejemplo)' })).pedido;
   await ok('gestion/tienda-enviar', { id: b, seguimiento: 'Seguimiento de ejemplo' });
   atrasar(b, 1);
 
