@@ -70,7 +70,7 @@ const dudas = () => t.flatMap((x) => x.revisiones.filter((r: D) => r.estado === 
 const pendientes = () => [
   { va: 'web', n: d.pedidos.filter((p: D) => p.estado === 'pagado').length, x: 'Pedidos web por enviar' },
   { va: 'ptienda', n: porEnviarT().length, x: 'Pedidos de tiendas por enviar' },
-  { va: 'facturas', n: dudas().length, x: 'Tiendas a las que les faltan gafas: decide tú' },
+  { va: 'facturas', n: dudas().length, x: 'Tiendas con gafas que faltan y no se han vendido: decide tú' },
   { va: 'facturas', n: facturables().filter((x) => !x.factura).length, x: 'Facturas de tiendas por hacer' },
   { va: 'mensajes', n: d.desistimientos.filter((x: D) => !x.hecho).length, x: 'Clientes que quieren devolver' },
   { va: 'mensajes', n: d.mensajes.filter((x: D) => !x.hecho).length, x: 'Mensajes sin contestar' },
@@ -378,6 +378,23 @@ function unaTienda(): Hijo[] {
 
 // ---------- Facturas ----------
 const enBase64 = (f: File) => new Promise<string>((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = mal; r.readAsDataURL(f); });
+const PASO: Record<string, string> = { rota: 'Está rota', perdida: 'Perdida o robada', devuelta: 'Dice que te la ha devuelto', nose: 'No sabe qué ha pasado' };
+/** Gafas que faltan en una tienda y no se han vendido: tú decides qué se hace con cada modelo. */
+function sinVender(r: D) {
+  const decide: Record<string, string> = {};
+  const filas = Object.entries(r.detalle.dudas as Record<string, number>).map(([k, q]) => {
+    const motivo = r.detalle.motivos?.[k] ?? 'nose';
+    return el('div', 'ot-duda', el('strong', '', `${q} × ${d.stock.find((s: D) => s.code === k)?.nombre ?? k}`), el('span', 'p-ayuda', PASO[motivo]),
+      el('div', 'opc', ...[['cobrar', 'Se la cobro'], ['baja', 'No se la cobro'], ...(motivo === 'devuelta' ? [['stock', 'La tengo yo: a mi stock']] : [])].map(([v, x]) => {
+        const i = document.createElement('input');
+        Object.assign(i, { type: 'radio', name: `d-${r.id}-${k}` });
+        i.addEventListener('change', () => { decide[k] = v; });
+        return el('label', '', i, x);
+      })));
+  });
+  return el('article', 'card toca', el('div', 'card-h', el('h2', '', `${r.t.nombre}: gafas que no se han vendido`)), el('p', '', 'Faltan en la tienda, pero no son ventas. Decide y se cierra su cuenta.'), ...filas,
+    boton('Guardar', () => hacer('dudas', { id: r.id, decide }, 'Guardado. Ya puedes hacer su factura.'), 'btn', 'check'));
+}
 function facturas(): Hijo[] {
   const fs = facturables();
   const cab = (x: D, ...h: Hijo[]) => el('div', 'card-h', el('h2', '', x.t.nombre), ...h, el('span', 'der num', x.total == null ? '' : eur(x.total)));
@@ -400,8 +417,7 @@ function facturas(): Hijo[] {
     el('div', 'p-fila', boton(si ? 'No está cobrada' : 'Ya me la han pagado', () => hacer('cobrado', { id: x.id }, 'Guardado.'), si ? 'btn btn-ghost' : 'btn'), ver(x))));
   const cobradas = con(true);
   return [h1('Facturas'), el('p', '', 'Aquí tienes la cuenta hecha. La factura legal la haces en tu programa de facturación o en la gestoría; luego apuntas aquí el número y subes el PDF.'),
-    ...dudas().map((r) => el('article', 'card toca', el('div', 'card-h', el('h2', '', `${r.t.nombre}: faltan gafas`)), el('p', '', `No sabe qué ha pasado con: ${Object.entries(r.detalle.dudas as Record<string, number>).map(([k, q]) => `${q} × ${d.stock.find((s: D) => s.code === k).nombre}`).join(', ')}. ¿Se las cobras?`),
-      el('div', 'p-fila', boton('Sí, cobrárselas', () => hacer('dudas', { id: r.id, cobrar: true }, 'Entran en su factura.'), 'btn'), boton('No, las pierdo yo', () => hacer('dudas', { id: r.id, cobrar: false }, 'No se le cobran.'))))),
+    ...dudas().map(sinVender),
     h2('Por hacer'), ...(porHacer.length ? porHacer : [nada('Nada por facturar.')]),
     h2('Por cobrar'), ...(con(false).length ? con(false) : [nada('Nada por cobrar.')]),
     cobradas.length > 0 && plegable(`Cobradas (${cobradas.length})`, ...cobradas)];

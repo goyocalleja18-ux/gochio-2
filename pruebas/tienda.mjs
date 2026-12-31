@@ -401,17 +401,23 @@ export async function todo() {
   });
   await prueba('revisión: compara lo que debería haber con lo que hay, y las dudas las decides tú', async () => {
     const debe = { 'GC-003': 4, 'GC-007': 5 };
-    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4 } })).s, 400); // falta contar una
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4 }, aparte: {} })).s, 400); // falta contar una
     assert.equal((await s('revisar', { debe: { ...debe, 'GC-007': 9 }, hay: debe })).s, 409); // miraba números viejos
-    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4, 'GC-007': 3 } })).s, 400); // no dice qué pasó
-    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 6, 'GC-007': 5 } })).s, 409); // hay más de las posibles
-    const r = await s('revisar', { debe, hay: { 'GC-003': 3, 'GC-007': 3 }, motivos: { 'GC-003': 'vendidas', 'GC-007': 'nose' } });
-    assert.deepEqual([r.s, r.d.dudas, r.d.tienda.revisiones[0].uds], [200, true, 2]);
+    assert.equal((await s('revisar', { debe, hay: debe })).s, 409); // una página vieja no factura sin avisar
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4, 'GC-007': 3 }, aparte: { 'GC-007': { n: 1 } } })).s, 400); // no dice qué pasó
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 4, 'GC-007': 3 }, aparte: { 'GC-007': { n: 3, motivo: 'rota' } } })).s, 400); // más de las que faltan
+    assert.equal((await s('revisar', { debe, hay: { 'GC-003': 6, 'GC-007': 5 }, aparte: {} })).s, 409); // hay más de las posibles
+    const r = await s('revisar', { debe, hay: { 'GC-003': 3, 'GC-007': 2 }, aparte: { 'GC-007': { n: 1, motivo: 'devuelta' } } });
+    // Lo que falta es venta (1 ZENIT más la ya apuntada, y 2 ALBA); la devuelta queda aparte.
+    assert.deepEqual([r.s, r.d.dudas, r.d.tienda.revisiones[0].uds, r.d.tienda.revisiones[0].detalle.motivos], [200, true, 4, { 'GC-007': 'devuelta' }]);
     const id = r.d.tienda.revisiones[0].id;
     assert.equal((await g('facturar', { id, numero: 'F-1' })).s, 409); // antes, decidir
-    const x = de(await g('dudas', { id, cobrar: true }), t1);
-    assert.deepEqual([hay(x, 'GC-007'), x.revisiones[0].uds, x.revisiones[0].total], [3, 4, null]); // sin descuento no se inventa
-    assert.equal((await g('dudas', { id, cobrar: true })).s, 409);
+    assert.equal((await g('dudas', { id, decide: {} })).s, 400);
+    const antes = (await alm())['GC-007'];
+    const x = de(await g('dudas', { id, decide: { 'GC-007': 'stock' } }), t1);
+    assert.equal((await alm())['GC-007'], antes + 1); // vuelve a tu almacén y no se cobra
+    assert.deepEqual([hay(x, 'GC-007'), x.revisiones[0].uds, x.revisiones[0].total], [2, 4, null]); // sin descuento no se inventa
+    assert.equal((await g('dudas', { id, decide: { 'GC-007': 'cobrar' } })).s, 409);
     assert.equal((await g('facturar', { id, numero: 'F-1' })).s, 409);
     const ficha = { id: t1, nombre: 'Uno', tipo: 'deposito', email: 'uno@prueba.test', recargo: true, plazo: '30' };
     const y = de(await g('tienda-guardar', { ...ficha, descuento: '40' }), t1).revisiones[0];
@@ -429,8 +435,8 @@ export async function todo() {
     assert.ok(de(await g('cobrado', { id }), t1).revisiones[0].cobrado);
   });
   await prueba('todo cuadra: sin ventas no hay factura; y el aviso de los 15 días sale una vez', async () => {
-    const debe = { 'GC-003': 3, 'GC-007': 3 };
-    const r = await s('revisar', { debe, hay: debe });
+    const debe = { 'GC-003': 3, 'GC-007': 2 };
+    const r = await s('revisar', { debe, hay: debe, aparte: {} });
     assert.equal(r.d.tienda.revisiones[0].uds, 0);
     assert.equal((await g('facturar', { id: r.d.tienda.revisiones[0].id, numero: 'F-9' })).s, 409);
     const db = base();
@@ -443,7 +449,7 @@ export async function todo() {
     const r = await s('pedir', { lineas: { 'GC-007': 2 } }, llave2);
     const p = r.d.tienda.pedidos[0];
     assert.deepEqual([p.lineas[0].precio, p.base, p.re], [3264, 6528, 0]); // 79 / 1,21 a la mitad
-    assert.equal((await alm())['GC-007'], 3);
+    assert.equal((await alm())['GC-007'], 4);
     await g('tienda-enviar', { id: p.id });
     const x = (await s('recibido', { id: p.id }, llave2)).d.tienda;
     assert.deepEqual([x.deposito, x.revisar, x.pedidos[0].albaran.endsWith('-0003')], [[], null, true]);
@@ -477,7 +483,7 @@ export async function todo() {
     const t3 = (await g('tienda-guardar', { nombre: 'Bicis', razon: 'Nombre Apellido', nif: '00000000T', tipo: 'deposito', descuento: '25', email: 'bicis@prueba.test' })).d.id;
     await g('tienda-pedido', { tienda: t3, lineas: { [code]: 3 }, entregado: true });
     assert.equal((await alm())[code], 5);
-    const rev = de(await g('tienda-revisar', { tienda: t3, debe: { [code]: 3 }, hay: { [code]: 1 }, motivos: { [code]: 'vendidas' } }), t3).revisiones[0];
+    const rev = de(await g('tienda-revisar', { tienda: t3, debe: { [code]: 3 }, hay: { [code]: 1 }, aparte: {} }), t3).revisiones[0];
     assert.deepEqual([rev.lineas[0].precio, rev.base, rev.total], [3099, 6198, 7500]);
     // El albarán se manda por email con los datos del autónomo.
     const p = de(await get('gestion/tiendas', { cookie: galleta }), t3).pedidos[0];

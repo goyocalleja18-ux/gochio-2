@@ -71,15 +71,15 @@ function stock(): Hijo[] {
   const revisable = t.revisar && !espera();
   return [
     h1('Mi stock'), ...llegadas(),
-    toca() && revisable && el('div', 'card toca', el('div', 'card-h', el('h2', '', 'Toca revisar tus gafas')), el('p', '', 'Han pasado 15 días. Mira si tienes las que pone aquí. Es un minuto.'), boton('Revisar ahora', () => ve('revisar'), 'btn btn-xl', 'check')),
+    toca() && revisable && el('div', 'card toca', el('div', 'card-h', el('h2', '', 'Toca revisar tus gafas')), el('p', '', 'Han pasado 15 días. Cuenta las que te quedan y lo vendido sale solo. Es un minuto.'), boton('Contar mis gafas', () => ve('revisar'), 'btn btn-xl', 'check')),
     el('div', 'kpis',
       el('div', 'kpi xl', el('strong', 'num', String(total)), total === 1 ? 'gafa en tu tienda' : 'gafas en tu tienda'),
       el('div', 'kpi', el('strong', 'num', String(t.vendidas.uds)), 'vendidas desde la última revisión'),
       t.revisar && !toca() ? el('div', 'kpi', el('strong', '', new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(t.revisar * 1000)), 'próxima revisión') : null),
     espera() && el('p', 'p-ayuda', 'Estamos mirando las gafas que faltaban en tu última revisión.'),
-    t.deposito.length ? el('p', '', 'Cuando vendas una, púlsalo aquí:') : nada('Ahora no tienes gafas. Pide las que quieras en «Pedir».'),
+    t.deposito.length ? el('p', '', 'Si quieres, apunta cada venta al momento. Si no, sale sola cuando cuentes tus gafas.') : nada('Ahora no tienes gafas. Pide las que quieras en «Pedir».'),
     el('div', 'stock', ...t.deposito.map((l: D) => el('article', 's-card', foto(l.code), el('div', 's-nombre', l.nombre), el('div', 's-n num', String(l.qty)), boton('He vendido 1', () => vendida(l), 'btn')))),
-    !toca() && revisable && boton('Hacer la revisión antes de tiempo', () => ve('revisar'), 'p-volver'),
+    !toca() && revisable && boton('Contar mis gafas antes de tiempo', () => ve('revisar'), 'p-volver'),
   ];
 }
 let vendiendo = false;
@@ -93,45 +93,75 @@ async function vendida(l: D) {
   msg(`Apuntada: 1 ${l.nombre}.`, false, boton('Deshacer', async () => { if (await hacer('deshacer', { id: r.venta })) { pintar(); msg('Hecho, no cuenta como vendida.'); } }, ''));
 }
 
-/** Revisión: viene rellena con lo que debería haber. Si todo está bien, es un solo toque. */
+/** Revisión: la tienda solo cuenta lo que le queda. Lo que falta se da por vendido, salvo lo que ponga aparte. */
+const MOTIVOS: [string, string][] = [['rota', 'Está rota'], ['perdida', 'Perdida o robada'], ['devuelta', 'Devuelta a GOCHIO'], ['nose', 'No lo sé']];
+interface Fila { l: D; c: { nodo: HTMLElement; leer: () => number }; aparte: { n: number; motivo: string }; nodo: HTMLElement }
 function revisar(): Hijo[] {
   const t = d.tienda as D;
-  const motivos: Record<string, string> = {};
-  const filas = t.deposito.map((l: D) => {
-    const falta = el('div', 'ot-falta');
-    falta.hidden = true;
-    const mira = () => {
-      const n = l.qty - c.leer();
-      falta.hidden = n === 0;
-      if (n > 0) {
-        falta.replaceChildren(el('strong', '', n === 1 ? 'Falta 1. ¿Qué ha pasado?' : `Faltan ${n}. ¿Qué ha pasado?`), el('div', 'opc', ...[['vendidas', n === 1 ? 'La he vendido' : 'Las he vendido'], ['nose', 'No lo sé']].map(([v, x]) => {
-          const i = document.createElement('input');
-          Object.assign(i, { type: 'radio', name: `m-${l.code}`, checked: motivos[l.code] === v });
-          i.addEventListener('change', () => { motivos[l.code] = v; });
-          return el('label', '', i, x);
-        })));
-      } else if (n < 0) falta.replaceChildren(el('span', '', `Tienes ${-n} de más. Si apuntaste alguna venta que al final no fue, se corrige sola.`));
-      b.lastChild!.textContent = filas.some((f: { l: D; c: { leer: () => number } }) => f.c.leer() !== f.l.qty) ? 'Enviar revisión' : 'Todo cuadra, enviar';
+  const ya = (code: string): number => t.vendidas.lineas.find((v: D) => v.code === code)?.qty ?? 0;
+  const falta = (f: Fila) => f.l.qty - f.c.leer();
+  const filas: Fila[] = t.deposito.map((l: D) => {
+    const caja = el('div', 'ot-falta');
+    caja.hidden = true;
+    const f = { l, aparte: { n: 0, motivo: '' } } as Fila;
+    const pinta = () => {
+      const n = falta(f);
+      f.aparte.n = Math.min(f.aparte.n, Math.max(0, n));
+      caja.hidden = n === 0;
+      const titulo = el('strong', '');
+      const cuenta = () => { const v = n - f.aparte.n; titulo.textContent = [v > 0 && (v === 1 ? '1 vendida' : `${v} vendidas`), f.aparte.n > 0 && `${f.aparte.n} sin vender`].filter(Boolean).join(' · '); resumen(); };
+      if (n < 0) { caja.replaceChildren(el('span', '', ya(l.code) >= -n ? `Tienes ${-n} de más: la${n === -1 ? '' : 's'} quitamos de las que apuntaste como vendidas.` : `Tienes ${-n} de más de las que constan. Cuéntalas otra vez y, si es así, escríbenos.`)); resumen(); return; }
+      if (!f.aparte.n) caja.replaceChildren(titulo, boton(n === 1 ? 'No la he vendido' : 'Alguna no la he vendido', () => { f.aparte.n = 1; pinta(); }, 'ot-no'));
+      else {
+        const cuantas = contador(`${l.nombre} sin vender`, f.aparte.n, () => { f.aparte.n = Math.min(n, cuantas.leer()); if (f.aparte.n) cuenta(); else pinta(); }, n);
+        caja.replaceChildren(titulo, ...(n > 1 ? [el('div', 'ot-cuantas', el('span', '', '¿Cuántas no se han vendido?'), cuantas.nodo)] : []),
+          el('span', '', '¿Qué ha pasado?'), el('div', 'opc', ...MOTIVOS.map(([v, x]) => {
+            const i = document.createElement('input');
+            Object.assign(i, { type: 'radio', name: `m-${l.code}`, checked: f.aparte.motivo === v });
+            i.addEventListener('change', () => { f.aparte.motivo = v; });
+            return el('label', '', i, x);
+          })), boton(n === 1 ? 'Al final sí la he vendido' : 'Al final las he vendido todas', () => { f.aparte = { n: 0, motivo: '' }; pinta(); }, 'ot-no'));
+      }
+      cuenta();
     };
-    const c = contador(l.nombre, l.qty, () => mira());
-    return { l, c, nodo: el('div', 'ot-row', foto(l.code), el('div', 'ot-m', el('strong', '', l.nombre), el('small', '', `Deberías tener ${l.qty}`)), c.nodo, falta) };
+    f.c = contador(l.nombre, l.qty, () => pinta());
+    const apuntadas = ya(l.code);
+    f.nodo = el('div', 'ot-row', foto(l.code), el('div', 'ot-m', el('strong', '', l.nombre), el('small', '', `Deberías tener ${l.qty}`), apuntadas > 0 && el('small', '', `Ya sin ${apuntadas === 1 ? 'la que apuntaste' : `las ${apuntadas} que apuntaste`}`)), f.c.nodo, caja);
+    return f;
   });
-  const b = boton('Todo cuadra, enviar', async () => {
-    const antes = t.vendidas.uds;
-    const num = (f: (x: { l: D; c: { leer: () => number } }) => number) => Object.fromEntries(filas.map((x: { l: D; c: { leer: () => number } }) => [x.l.code, f(x)]));
+  const cuentas = el('div', 'rev-sum');
+  const b = boton('Confirmar', async () => {
+    const mal = filas.find((f) => f.aparte.n && !f.aparte.motivo);
+    if (mal) { msg(`Di qué ha pasado con ${mal.l.nombre}.`, true); mal.nodo.scrollIntoView({ block: 'center' }); return; }
+    const num = (f: (x: Fila) => number) => Object.fromEntries(filas.map((x) => [x.l.code, f(x)]));
     b.disabled = true;
-    const r = await hacer('revisar', { debe: num((x) => x.l.qty), hay: num((x) => x.c.leer()), motivos });
+    const r = await hacer('revisar', { debe: num((x) => x.l.qty), hay: num((x) => x.c.leer()), aparte: Object.fromEntries(filas.filter((f) => f.aparte.n).map((f) => [f.l.code, f.aparte])) });
     b.disabled = false;
     if (!r) return;
     const u = r.tienda.revisiones[0];
     vista = 'stock';
     pintar();
-    $('[data-zona]').prepend(el('div', 'card toca', el('div', 'card-h', el('h2', '', 'Revisión enviada')), el('p', '', r.dudas ? 'Hemos avisado a GOCHIO de las gafas que faltan. Te diremos algo.' : u.uds ? `Has vendido ${uds(u.uds)} en este periodo${antes === u.uds ? '' : ' en total'}. Te llegará la factura.` : 'No has vendido ninguna en este periodo: no hay factura.')));
+    $('[data-zona]').prepend(el('div', 'card toca', el('div', 'card-h', el('h2', '', 'Revisión enviada')), el('p', '', `${u.uds ? `Has vendido ${uds(u.uds)}. Te llegará la factura.` : 'No has vendido ninguna: no hay factura.'}${r.dudas ? ' GOCHIO mirará las que no se han vendido y te dirá algo.' : ''}`)));
     scrollTo({ top: 0 });
   }, 'btn btn-xl', 'check');
-  return [boton('← Volver a mi stock', () => ve('stock'), 'p-volver'), h1('Revisión'), el('p', '', 'Cuenta tus gafas. Si coinciden con estos números, envíalo. Si no, cambia el número.'),
-    filas.length > 0 && el('div', 'order-t', ...filas.map((f: { nodo: Node }) => f.nodo)), !filas.length && el('p', '', `Has vendido todas: ${resumido(t.vendidas.lineas)}.`),
-    !!t.vendidas.uds && filas.length > 0 && el('p', 'p-ayuda', `Ya están descontadas las que apuntaste como vendidas: ${resumido(t.vendidas.lineas)}.`), b];
+  // Todo lo vendido en el periodo: lo que ya apuntó y lo que sale de contar. El importe definitivo lo calcula el servidor.
+  function resumen() {
+    const v: Record<string, D> = Object.fromEntries(t.vendidas.lineas.map((l: D) => [l.code, { ...l }]));
+    for (const f of filas) { const n = falta(f) - f.aparte.n; if (n) v[f.l.code] = { code: f.l.code, nombre: f.l.nombre, qty: (v[f.l.code]?.qty ?? 0) + n }; }
+    const ls = Object.values(v).filter((l) => l.qty > 0);
+    const n = ls.reduce((s, l) => s + l.qty, 0);
+    const aparte = filas.reduce((s, f) => s + f.aparte.n, 0);
+    const base = ls.reduce((s, l) => s + l.qty * (t.precios[l.code] ?? 0), 0);
+    const total = ls.every((l) => t.precios[l.code] != null) ? base + Math.round(base * 0.21) + (t.recargo ? Math.round(base * 0.052) : 0) : null;
+    cuentas.replaceChildren(...[el('h2', 'title', n ? `Has vendido ${uds(n)}` : 'No has vendido ninguna'), n > 0 && el('p', '', resumido(ls)),
+      n > 0 && total != null && el('p', 'rev-total', 'Pagarás ', el('strong', 'num', eur(total)), ' con IVA'),
+      aparte > 0 && el('p', 'p-ayuda', `${uds(aparte)} sin vender: no se ${aparte === 1 ? 'cuenta' : 'cuentan'} como venta. GOCHIO lo mira contigo.`)].filter((x): x is HTMLElement => !!x));
+    b.lastChild!.textContent = n ? `Confirmar: ${n} vendida${n === 1 ? '' : 's'}` : aparte ? 'Confirmar' : 'Confirmar: las tengo todas';
+  }
+  resumen();
+  return [boton('← Volver a mi stock', () => ve('stock'), 'p-volver'), h1('Cuenta tus gafas'),
+    filas.length > 0 && el('p', '', 'Pon cuántas te quedan de cada una. Las que faltan se apuntan solas como vendidas.'),
+    filas.length > 0 && el('div', 'order-t', ...filas.map((f) => f.nodo)), el('div', 'card', cuentas, b)];
 }
 
 // ---------- Pedir ----------
@@ -186,7 +216,7 @@ function miCuenta(): Hijo[] {
   const t = d.tienda as D;
   const b = boton('Cambiar mi contraseña', async () => { b.disabled = true; const r = await enviar('tiendas/olvidada', { email: t.email }); b.disabled = false; msg(r.ok ? `Te hemos mandado un enlace a ${t.email}.` : r.data.error, !r.ok); }, 'btn btn-ghost', 'lock');
   return [h1('Mi cuenta'),
-    el('div', 'card', el('div', 'card-h', el('h2', '', t.tipo === 'deposito' ? 'Trabajas en depósito' : 'Compras directamente')), el('p', '', t.tipo === 'deposito' ? 'Las gafas son de GOCHIO hasta que las vendes. Cada 15 días revisas tu stock y pagas solo lo vendido.' : 'Compras las gafas al hacer el pedido y te llega la factura.')),
+    el('div', 'card', el('div', 'card-h', el('h2', '', t.tipo === 'deposito' ? 'Trabajas en depósito' : 'Compras directamente')), el('p', '', t.tipo === 'deposito' ? 'Las gafas son de GOCHIO hasta que las vendes. Cada 15 días cuentas las que te quedan y pagas solo lo vendido.' : 'Compras las gafas al hacer el pedido y te llega la factura.')),
     h2('Tus precios'), el('div', 'card', tabla(['Modelo', 'PVP', 'Pagas, sin IVA'], d.productos.map((p: D) => [p.nombre, eur(p.pvp), t.precios[p.code] == null ? pendiente('por confirmar') : eur(t.precios[p.code])]))),
     h2('Tus datos'), el('div', 'card', el('dl', 'p-datos', ...([['Nombre o razón social', t.razon], ['DNI o NIF', t.nif], ['Dirección', [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')], ['Contacto', t.contacto], ['Teléfono', t.telefono], ['Email para entrar', t.email]] as [string, string][]).map(([a, x]) => el('div', '', el('dt', '', a), el('dd', '', x || '—')))), el('p', 'p-ayuda', '¿Algo no está bien? Escríbenos y lo cambiamos.')), b];
 }

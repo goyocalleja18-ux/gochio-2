@@ -37,7 +37,7 @@ export async function sembrar(llamar: Llamar, db: Database, pagar: (id: string) 
   const a = (await ok('gestion/tienda-pedido', { tienda: t1, entregado: true, lineas: { 'GC-001': 4, 'GC-003': 6, 'GC-007': 4, 'GC-008': 4 } })).pedido;
   atrasar(a, 32);
   const debe = { 'GC-001': 4, 'GC-003': 6, 'GC-007': 4, 'GC-008': 4 };
-  const { tiendas } = await ok('gestion/tienda-revisar', { tienda: t1, debe, hay: { 'GC-001': 3, 'GC-003': 3, 'GC-007': 2, 'GC-008': 4 }, motivos: { 'GC-001': 'vendidas', 'GC-003': 'vendidas', 'GC-007': 'vendidas' } });
+  const { tiendas } = await ok('gestion/tienda-revisar', { tienda: t1, debe, hay: { 'GC-001': 3, 'GC-003': 3, 'GC-007': 2, 'GC-008': 4 }, aparte: {} });
   db.run('UPDATE revisiones SET creado = ? WHERE id = ?', [ahora - 16 * DIA, tiendas.find((t: { id: string }) => t.id === t1).revisiones[0].id]);
   const b = (await ok('gestion/tienda-pedido', { tienda: t1, lineas: { 'GC-003': 4, 'GC-006': 3 }, nota: 'Reposición (ejemplo)' })).pedido;
   await ok('gestion/tienda-enviar', { id: b, seguimiento: 'Seguimiento de ejemplo' });
