@@ -45,7 +45,8 @@ const views: View[] = [
   { kind: 'studio', src: gafas[p.slug], alt: `${p.name} de perfil: montura ${p.frame.toLowerCase()}, lente ${p.lensColor.toLowerCase()}`, label: 'Perfil' },
   { kind: 'detail', src: gafas[p.slug], alt: `Detalle de la lente y la corona de las ${p.name}`, label: 'Detalle de la lente' },
   ...(worn[p.slug] ?? []).map((w) => ({ kind: 'photo' as const, src: w.src, alt: w.alt, label: 'Puestas' })),
-  { kind: 'photo', src: caja, alt: 'Caja y funda de GOCHIO', label: 'Caja y funda' },
+  // La foto es de la caja transparente: solo la llevan las AIR.
+  ...(p.family === 'air' ? [{ kind: 'photo' as const, src: caja, alt: 'Caja transparente, funda blanda y tarjeta de GOCHIO', label: 'Caja y funda' }] : []),
 ];
 const thumbs = await Promise.all(views.map((v) => getImage({ src: v.src, width: 220, format: 'webp' })));
 
@@ -233,10 +234,10 @@ const lensText: Record<string, string> = {
           <dl class="spec">{medidas.map(([k, v]) => <div><dt>{k}</dt><dd class="num">{v}</dd></div>)}</dl>
           <p class="muted">¿Dudas con la talla? Pruébatelas en tienda o devuélvelas en 14 días.</p>
         </details>}
-        {ficha.caja && <details>
+        <details>
           <summary>Qué viene en la caja</summary>
-          <p>{ficha.caja}</p>
-        </details>}
+          <ul class="notes">{linea.caja.map((x) => <li>{x}</li>)}</ul>
+        </details>
         <details>
           <summary>Envíos y devoluciones</summary>
           <p>El envío a domicilio cuesta desde <span data-envio-min>{envioDesde}</span> según tu dirección, y ves el precio en la cesta antes de pagar. Tienes 14 días desde que las recibes para devolverlas sin dar explicaciones; el envío de vuelta lo pagas tú, salvo que tengan un defecto. Las preparamos en {dato(venta.preparacion, 'plazo pendiente')}. Entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo pendiente')}</span>.</p>
