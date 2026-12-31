@@ -9,6 +9,9 @@ export const apuntar = (env: Env, c: Correo) =>
     c.clave, c.para, c.asunto.replace(/[\r\n]+/g, ' ').slice(0, 180), c.texto, c.responder ?? null, ahora(),
   );
 
+/** PDF (en base64) para el email que lleva esa misma clave. */
+export const adjuntar = (env: Env, clave: string, nombre: string, pdf: string) => env.DB.prepare('INSERT OR IGNORE INTO adjuntos (clave, nombre, pdf) VALUES (?, ?, ?)').bind(clave, nombre, pdf);
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Del texto sale el HTML: párrafos, saltos y enlaces. Todo escapado. */
 const html = (t: string) =>
@@ -25,11 +28,12 @@ export async function enviarPendientes(env: Env) {
   const { results } = await env.DB.prepare('SELECT * FROM correos WHERE enviado IS NULL AND intentos < 300 ORDER BY creado LIMIT 10').all<Correo>();
   for (const c of results) {
     let error = '';
+    const a = await env.DB.prepare('SELECT nombre, pdf FROM adjuntos WHERE clave = ?').bind(c.clave).first<{ nombre: string; pdf: string }>();
     try {
       const r = await fetch(`${env.RESEND_API ?? 'https://api.resend.com'}/emails`, {
         method: 'POST',
         headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', 'idempotency-key': c.clave },
-        body: JSON.stringify({ from: env.CORREO_DE, to: [c.para], subject: c.asunto, text: c.texto, html: html(c.texto), reply_to: c.responder ?? env.CORREO_AVISOS }),
+        body: JSON.stringify({ from: env.CORREO_DE, to: [c.para], subject: c.asunto, text: c.texto, html: html(c.texto), reply_to: c.responder ?? env.CORREO_AVISOS, ...(a && { attachments: [{ filename: a.nombre, content: a.pdf }] }) }),
         signal: AbortSignal.timeout(10000),
       });
       if (!r.ok) error = `${r.status} ${(await r.text()).slice(0, 200)}`;
@@ -40,5 +44,6 @@ export async function enviarPendientes(env: Env) {
     await env.DB.prepare(error ? 'UPDATE correos SET intentos = intentos + 1, error = ? WHERE clave = ?' : 'UPDATE correos SET enviado = ?, error = NULL WHERE clave = ?')
       .bind(error || ahora(), c.clave)
       .run();
+    if (a && !error) await env.DB.prepare('DELETE FROM adjuntos WHERE clave = ?').bind(c.clave).run();
   }
 }

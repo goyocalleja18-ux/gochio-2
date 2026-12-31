@@ -1,7 +1,7 @@
 // Piezas comunes de las páginas privadas. Todo texto entra con textContent: nunca como HTML.
 import { iconos } from '../data/iconos';
 import { textoAlbaran } from '../data/albaran';
-import { titular } from '../data/legal';
+import type { Documento, Parte } from './pdf';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type D = Record<string, any>;
 export type Hijo = Node | string | null | undefined | false;
@@ -81,7 +81,7 @@ export function contador(nombre: string, valor: number, cambia: () => void = () 
 }
 
 /** Hoja de pedido: una fila por modelo con foto y cantidad, y el total al lado. La usan la tienda y la gestión. */
-export function hoja(o: { productos: { code: string; nombre: string; ayuda: string; max?: number; precio?: number | null }[]; importes: boolean; recargo?: boolean; extra?: Hijo[]; botones: (() => HTMLButtonElement)[] }) {
+export function hoja(o: { productos: { code: string; nombre: string; ayuda: string; max?: number; precio?: number | null; lente?: string }[]; importes: boolean; recargo?: boolean; extra?: Hijo[]; botones: (() => HTMLButtonElement)[] }) {
   const pinta = () => {
     const l = leer();
     const n = Object.values(l).reduce((a, b) => a + b, 0);
@@ -97,7 +97,7 @@ export function hoja(o: { productos: { code: string; nombre: string; ayuda: stri
   const cuentas = el('dl', 'p-total');
   const bs = o.botones.map((f) => f());
   const nodo = el('div', 'order',
-    el('div', 'order-t', ...cs.map(({ p, c }) => el('div', 'ot-row', foto(p.code), el('div', 'ot-m', el('strong', '', p.nombre), el('small', '', p.ayuda)), c.nodo))),
+    el('div', 'order-t', ...cs.map(({ p, c }) => el('div', 'ot-row', foto(p.code), el('div', 'ot-m', el('strong', '', p.nombre), p.lente && el('span', 'ot-lente', p.lente), el('small', '', p.ayuda)), c.nodo))),
     el('div', 'card order-sum', el('h2', 'title', 'Resumen'), cuentas, ...(o.extra ?? []), ...bs));
   pinta();
   return { nodo, leer };
@@ -117,14 +117,78 @@ export function tabla(cab: string[], filas: Hijo[][], cls = '') {
     el('tbody', '', ...filas.map((f) => el('tr', '', ...f.map((c) => el('td', '', c)))))));
 }
 
+/** Quién firma los documentos: los datos de GOCHIO y el logo de la otra empresa, si la hay. Llegan con los datos, no con la página. */
+let marca: { casa: D; logo: string } = { casa: {}, logo: '' };
+export const ponerMarca = (casa: D, logo = '') => { marca = { casa, logo }; };
+const logoDe = (src: string, alt: string) => Object.assign(document.createElement('img'), { src, alt, className: 'p-logo' });
+const parteCasa = (c: D): Parte => ({ rotulo: 'De', nombre: c.nombre || 'GOCHIO', lineas: [c.nombre && 'GOCHIO', c.nif && `DNI/NIF ${c.nif}`, c.direccion, c.email, c.telefono && `Tel. ${c.telefono}`] });
+const parteOtra = (e: D): Parte => ({ rotulo: 'De', nombre: e.nombre, lineas: [`NIF ${e.nif}`, e.direccion] });
+const parteTienda = (t: D): Parte => ({ rotulo: 'Para', nombre: t.razon || t.nombre, lineas: [t.razon && t.razon !== t.nombre && t.nombre, t.nif && `DNI/NIF ${t.nif}`, t.direccion, `${t.cp} ${t.ciudad}`.trim()] });
+const pie = (e: D | null | undefined) => (e ? `${e.nombre} · NIF ${e.nif} · ${e.direccion}` : ['GOCHIO', 'gochio.com', marca.casa.email, marca.casa.telefono].filter(Boolean).join(' · '));
+const filas = (ls: D[], precios: boolean) => ls.map((l) => ({ ref: l.code, nombre: l.nombre, detalle: l.lente ? `Lente ${l.lente.toLowerCase()}` : '', uds: l.qty, ...(precios && { precio: eur(l.precio), importe: eur(l.precio * l.qty) }) }));
+const totales = (r: D) => ([['Base imponible', r.base], ['IVA 21 %', r.iva], ...(r.re ? [['Recargo de equivalencia 5,2 %', r.re]] : []), ['Total', r.total]] as [string, number][]).map(([a, b]): [string, string] => [a, eur(b)]);
+
+const albaranPdf = (o: D, t: D): Documento => {
+  const vuelve = o.clase === 'devolucion';
+  const duenno = o.emisor?.nombre ?? 'GOCHIO';
+  return {
+    tipo: vuelve ? 'ALBARÁN DE RECOGIDA' : 'ALBARÁN', numero: o.albaran, archivo: o.albaran, logo: o.emisor ? marca.logo : null,
+    de: o.emisor ? parteOtra(o.emisor) : parteCasa(marca.casa), para: parteTienda(t),
+    datos: [['Fecha', dia(o.enviado)], ['Pedido', o.id], ['Modalidad', vuelve ? 'Recogida' : o.tipo === 'deposito' ? 'En depósito' : 'Compra']],
+    filas: filas(o.lineas, false), uds: o.uds, totales: [],
+    notas: [
+      ['Condiciones', `${vuelve ? `Estas gafas vuelven a ${duenno} y dejan de contar en el depósito de la tienda.` : o.tipo === 'deposito' ? `Gafas entregadas en depósito: siguen siendo de ${duenno} hasta que se venden. La tienda paga solo las que vende.` : 'Gafas compradas por la tienda. Se facturan aparte.'} Este documento no es una factura.`],
+      ...(o.nota ? [['Observaciones', o.nota] as [string, string]] : []),
+    ],
+    firmas: { entrega: '', recibe: o.recibido ? `Entrega registrada el ${cuando(o.recibido)}.` : '' }, pie: pie(o.emisor),
+  };
+};
+/** Factura emitida aquí. Sale siempre de los datos guardados el día que se hizo, no de los de hoy. */
+const facturaPdf = (f: D): Documento => ({
+  tipo: 'FACTURA', numero: f.numero, archivo: `Factura-${f.numero}`, logo: null, de: parteCasa(f.emisor), para: parteTienda(f.cliente),
+  datos: [['Fecha de expedición', dia(f.fecha)], [f.tipo === 'deposito' ? 'Ventas hasta' : 'Fecha de entrega', dia(f.operacion)], ...(f.vence ? [['Vencimiento', dia(f.vence)] as [string, string]] : [])],
+  filas: filas(f.lineas, true), uds: f.uds, totales: totales(f),
+  notas: [...(f.emisor.iban ? [['Forma de pago', `Transferencia a ${f.emisor.iban.replace(/(.{4})(?=.)/g, '$1 ')}. Pon en el concepto el número ${f.numero}.`] as [string, string]] : []), ...(f.tipo === 'deposito' ? [['Observaciones', `Gafas en depósito vendidas por la tienda hasta el ${dia(f.operacion)}.`] as [string, string]] : [])],
+  firmas: null, pie: [`${f.emisor.nombre} · DNI/NIF ${f.emisor.nif}`, 'gochio.com', f.emisor.email].filter(Boolean).join(' · '),
+});
+export const cuentaPdf = (x: D, t: D): Documento => ({
+  tipo: 'CUENTA', numero: 'No es una factura', archivo: `Cuenta-${t.nombre}-${x.id}`, logo: x.emisor ? marca.logo : null,
+  de: x.emisor ? parteOtra(x.emisor) : parteCasa(marca.casa), para: parteTienda(t), datos: [['Fecha', dia(x.creado)], ['Concepto', x.id.startsWith('PT-') ? `Pedido ${x.id}` : 'Gafas vendidas en depósito']],
+  filas: filas(x.lineas, x.total != null), uds: x.uds, totales: x.total == null ? [] : totales(x), notas: [['Aviso', 'Este detalle sirve para preparar la factura o comprobarla. No es una factura.']], firmas: null, pie: pie(x.emisor),
+});
+async function archivo(d: Documento) {
+  const { crear } = await import('./pdf');
+  return new File([(await crear(d)) as BlobPart], `${d.archivo.replace(/[^\p{L}\p{N}-]+/gu, '-')}.pdf`, { type: 'application/pdf' });
+}
+export async function descargarPdf(d: Documento) {
+  const f = await archivo(d);
+  const a = el('a') as HTMLAnchorElement;
+  a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+export const enBase64 = (f: Blob) => new Promise<string>((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = mal; r.readAsDataURL(f); });
+export const pdfAlbaran = async (o: D, t: D) => enBase64(await archivo(albaranPdf(o, t)));
+export const pdfFactura = async (f: D) => enBase64(await archivo(facturaPdf(f)));
+function botonesPdf(d: Documento) {
+  const con = (b: HTMLButtonElement, f: () => Promise<void>) => { b.disabled = true; f().catch((e) => { if (e?.name !== 'AbortError') { console.error(e); alerta.textContent = 'No se ha podido hacer el PDF. Recarga la página y prueba otra vez.'; } }).finally(() => { b.disabled = false; }); };
+  const alerta = el('span', 'p-ayuda');
+  alerta.setAttribute('role', 'alert');
+  const baja = boton('Descargar PDF', () => con(baja, () => descargarPdf(d)), 'btn', 'download');
+  // En el móvil se puede mandar directamente por WhatsApp o email.
+  const prueba = new File([''], 'a.pdf', { type: 'application/pdf' });
+  const manda = !!navigator.canShare?.({ files: [prueba] }) && boton('Compartir', () => con(manda as HTMLButtonElement, async () => navigator.share({ files: [await archivo(d)] })), 'btn btn-ghost', 'mail');
+  return el('div', 'p-fila', baja, manda, alerta);
+}
+
 /** Documento a pantalla completa (albarán o cuenta del periodo). */
-export function documento(titulo: string, cuerpo: Node[], imprimible: boolean, emisor?: D | null) {
+export function documento(titulo: string, cuerpo: Node[], enPdf: Documento, imprimible: boolean, emisor?: D | null) {
   const d = document.createElement('dialog');
   d.className = 'p-doc';
   d.setAttribute('aria-label', titulo);
   const cerrar = () => { d.close(); d.remove(); };
-  d.append(el('div', 'p-doc-in', el('div', 'p-doc-h', el('strong', 'p-marca', 'GOCHIO'), el('h2', 'title', titulo), el('p', 'p-ayuda', emisor ? `${emisor.nombre} · NIF ${emisor.nif} · ${emisor.direccion}` : titular.nombre ? `${titular.nombre} (GOCHIO)${titular.nif ? ` · DNI/NIF ${titular.nif}` : ''}` : 'GOCHIO')), ...cuerpo),
-    el('div', 'p-doc-b', imprimible ? boton('Imprimir o guardar en PDF', () => window.print(), 'btn') : el('p', 'p-ayuda', 'En la web publicada aquí se imprime o se guarda en PDF.'), boton('Cerrar', cerrar)));
+  d.append(el('div', 'p-doc-in', el('div', 'p-doc-h', emisor && marca.logo ? logoDe(marca.logo, emisor.nombre) : el('strong', 'p-marca', emisor?.nombre ?? 'GOCHIO'), el('h2', 'title', titulo), el('p', 'p-ayuda', emisor ? `${emisor.nombre} · NIF ${emisor.nif} · ${emisor.direccion}` : marca.casa.nombre ? `${marca.casa.nombre} (GOCHIO)${marca.casa.nif ? ` · DNI/NIF ${marca.casa.nif}` : ''}` : 'GOCHIO')), ...cuerpo),
+    el('div', 'p-doc-b', imprimible ? botonesPdf(enPdf) : el('p', 'p-ayuda', 'En la web publicada aquí descargas el PDF.'), boton('Cerrar', cerrar)));
   d.addEventListener('cancel', cerrar);
   document.body.append(d);
   d.showModal();
@@ -138,15 +202,18 @@ export const cuenta = (r: D): Node[] => [
     : el('dl', 'p-total', ...([['Base', r.base], ['IVA 21 %', r.iva], ...(r.re ? [['Recargo de equivalencia 5,2 %', r.re]] : []), ['Total', r.total]] as [string, number][]).map(([a, b]) => el('div', '', el('dt', '', a), el('dd', 'num', eur(b))))),
 ];
 /** Lo mismo que el albarán, en texto, para pegarlo en un WhatsApp o un email. */
-export const albaranTexto = (o: D, t: D) => `Hola, ${t.contacto || t.nombre}:\n\n${textoAlbaran(o as never, t as never)}`;
+export const albaranTexto = (o: D, t: D) => `Hola, ${t.contacto || t.nombre}:\n\n${textoAlbaran(o as never, t as never, marca.casa as never)}`;
 export const albaran = (o: D, t: D, imprimible: boolean) => {
   const vuelve = o.clase === 'devolucion';
   documento(`${vuelve ? 'Albarán de recogida' : 'Albarán'} ${o.albaran}`, [
     el('p', '', `${dia(o.enviado)} · Pedido ${o.id}`),
     el('p', '', el('strong', '', t.razon || t.nombre), t.nif ? ` · DNI/NIF ${t.nif}` : '', el('br'), [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')),
-    tabla(['Modelo', 'Código', 'Gafas'], [...o.lineas.map((l: D) => [l.nombre, l.code, String(l.qty)]), ['Total', '', String(o.uds)]]),
+    tabla(['Modelo', 'Código', 'Gafas'], [...o.lineas.map((l: D) => [l.lente ? `${l.nombre} · Lente ${l.lente.toLowerCase()}` : l.nombre, l.code, String(l.qty)]), ['Total', '', String(o.uds)]]),
     o.nota && el('p', '', `Nota: ${o.nota}`),
     el('p', 'p-ayuda', `${vuelve ? `Gafas que vuelven a ${o.emisor?.nombre ?? 'GOCHIO'}.` : o.tipo === 'deposito' ? `Gafas en depósito: siguen siendo de ${o.emisor?.nombre ?? 'GOCHIO'} hasta que se venden.` : 'Gafas compradas por la tienda.'} Este documento no es una factura.`),
     el('p', '', o.recibido ? `Recibido el ${cuando(o.recibido)}.` : 'Pendiente de que la tienda confirme que ha llegado.'),
-  ].filter((x): x is HTMLElement => !!x), imprimible, o.emisor);
+  ].filter((x): x is HTMLElement => !!x), albaranPdf(o, t), imprimible, o.emisor);
 };
+export const verFactura = (f: D, imprimible: boolean) => documento(`Factura ${f.numero}`, [
+  el('p', '', `${dia(f.fecha)} · ${f.tipo === 'deposito' ? `Ventas hasta el ${dia(f.operacion)}` : `Entregadas el ${dia(f.operacion)}`}`),
+  el('p', '', el('strong', '', f.cliente.razon), ` · DNI/NIF ${f.cliente.nif}`, el('br'), [f.cliente.direccion, f.cliente.cp, f.cliente.ciudad].join(', ')), ...cuenta(f)], facturaPdf(f), imprimible);

@@ -1,5 +1,5 @@
 import { PREVIA, enviar, ir, leer } from './api';
-import { $, albaran, albaranTexto, boton, campo, casilla, chapa, contador, cuando, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, ponerFotos, resumido, tabla, uds, type D, type Hijo } from './ui';
+import { $, enBase64, pdfAlbaran, pdfFactura, cuentaPdf, ponerMarca, verFactura, albaran, albaranTexto, boton, campo, casilla, chapa, contador, cuando, cuenta, dia, documento, el, eur, foto, hoja, icono, lineas, pasos, pendiente, ponerFotos, resumido, tabla, uds, type D, type Hijo } from './ui';
 import { ZONAS, enEuros as enTexto } from '../data/envio';
 
 let d: D = {};
@@ -20,7 +20,7 @@ const msg = (x: string, mal = false) => {
 const entrar = (si: boolean) => { $('[data-login]').hidden = si; $('[data-panel]').hidden = !si; };
 async function cargar() {
   const [a, b] = await Promise.all([leer('gestion/datos'), leer('gestion/tiendas')]);
-  if (a.ok && b.ok) { d = a.data; t = b.data.tiendas; ponerFotos(Object.fromEntries(d.stock.filter((s: D) => s.privado).map((s: D) => [s.code, s.foto]))); entrar(true); pintar(); return; }
+  if (a.ok && b.ok) { d = a.data; t = b.data.tiendas; ponerMarca(d.casa, d.otra.logo); ponerFotos(Object.fromEntries(d.stock.filter((s: D) => s.privado).map((s: D) => [s.code, s.foto]))); entrar(true); pintar(); return; }
   if (a.status === 401) { entrar(false); return; }
   entrar(!!d.stock);
   const e = a.data.error ?? b.data.error;
@@ -175,12 +175,12 @@ function albaranes(): Hijo[] {
   return [h1('Albaranes'), el('p', '', 'Se hacen solos cada vez que mandas o recoges gafas. La tienda también los ve en su zona, en «Pedidos».'),
     ...(ls.length ? ls.map((p) => {
       const x = p.t as D;
-      const mandar = boton(x.email ? `Enviar a ${x.email}` : 'Enviar por email', () => hacer('albaran-email', { id: p.id }, `Albarán ${p.albaran} enviado a ${x.email}.`), 'btn', 'mail') as HTMLButtonElement;
+      const mandar = boton(x.email ? `Enviar a ${x.email}` : 'Enviar por email', async () => hacer('albaran-email', { id: p.id, pdf: await pdfAlbaran(p, x) }, `Albarán ${p.albaran} enviado a ${x.email}.`), 'btn', 'mail') as HTMLButtonElement;
       mandar.disabled = !x.email || !d.correo;
       return el('article', 'card', el('div', 'card-h', el('h2', '', x.nombre), p.clase === 'devolucion' && chapa('Recogida'), p.recibido ? chapa('Recibido', 'ok') : chapa('En camino', 'info'), el('span', 'der num', p.albaran)),
         el('p', '', `${dia(p.enviado)} · ${resumido(p.lineas)}`),
-        el('div', 'p-fila', mandar, boton('Copiar para WhatsApp', () => copiar(albaranTexto(p, x))), boton('Ver o guardar en PDF', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc')),
-        !d.correo ? el('p', 'p-ayuda', 'El envío por email funcionará cuando conectemos los emails. Mientras, cópialo o guárdalo en PDF.') : !x.email && el('p', 'p-ayuda', 'Para mandarlo por email, pon antes el de la tienda en su ficha.'));
+        el('div', 'p-fila', mandar, boton('Copiar para WhatsApp', () => copiar(albaranTexto(p, x))), boton('Ver y descargar PDF', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc')),
+        !d.correo ? el('p', 'p-ayuda', 'El envío por email funcionará cuando conectemos los emails. Mientras, descárgalo en PDF y mándaselo tú.') : !x.email && el('p', 'p-ayuda', 'Para mandarlo por email, pon antes el de la tienda en su ficha.'));
     }) : [nada('Todavía no hay ninguno. Para hacer el primero, entra en «Tiendas», elige una y pulsa «Enviar gafas».')])];
 }
 
@@ -394,7 +394,6 @@ function unaTienda(): Hijo[] {
 }
 
 // ---------- Facturas ----------
-const enBase64 = (f: File) => new Promise<string>((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = mal; r.readAsDataURL(f); });
 const PASO: Record<string, string> = { rota: 'Está rota', perdida: 'Perdida o robada', devuelta: 'Dice que te la ha devuelto', nose: 'No sabe qué ha pasado' };
 /** Gafas que faltan en una tienda y no se han vendido: tú decides qué se hace con cada modelo. */
 function sinVender(r: D) {
@@ -415,7 +414,19 @@ function sinVender(r: D) {
 function facturas(): Hijo[] {
   const fs = facturables();
   const cab = (x: D, ...h: Hijo[]) => el('div', 'card-h', el('h2', '', x.t.nombre), ...h, el('span', 'der num', x.total == null ? '' : eur(x.total)));
-  const ver = (x: D) => boton('Ver la cuenta', () => documento(`Cuenta de ${x.t.nombre}`, [el('p', '', `${x.de}. A nombre de ${x.t.razon || '(falta el nombre)'} · DNI/NIF ${x.t.nif || '(falta)'}`), ...cuenta(x), el('p', 'p-ayuda', 'Esto es la cuenta para hacer la factura, no la factura.')], !PREVIA, x.emisor));
+  const ver = (x: D) => x.emitida ? boton('Ver factura', () => verFactura(x.emitida, !PREVIA), 'btn btn-ghost', 'doc') : boton('Ver la cuenta', () => documento(`Cuenta de ${x.t.nombre}`, [el('p', '', `${x.de}. A nombre de ${x.t.razon || '(falta el nombre)'} · DNI/NIF ${x.t.nif || '(falta)'}`), ...cuenta(x), el('p', 'p-ayuda', 'Esto es la cuenta para hacer la factura, no la factura.')], cuentaPdf(x, x.t), !PREVIA, x.emisor));
+  const mandar = (x: D, f: D) => pdfFactura(f).then((pdf) => hacer('factura-email', { id: x.id, pdf }, `Factura ${f.numero} enviada a ${x.t.email}.`));
+  const misDatos = d.casa.nombre && d.casa.nif && d.casa.direccion;
+  /** Las tuyas se hacen aquí. Pide confirmar porque una factura hecha ya no se puede cambiar ni borrar. */
+  const hazla = (x: D): Node => {
+    if (!misDatos) return el('div', 'p-fila', el('span', '', 'Para hacerla aquí faltan tu nombre, tu DNI y tu dirección.'), boton('Ponerlos', () => ve('ajustes'), 'btn'));
+    const b = boton('Hacer la factura', () => b.replaceWith(el('div', 'p-fila', el('span', '', `¿Seguro? Una factura hecha no se puede cambiar ni borrar. Total: ${eur(x.total)}.`), boton('Sí, hacer la factura', async () => {
+      const r = await hacer('facturar', { id: x.id, emitir: true }, 'Factura hecha. La tienda ya la ve en su zona.');
+      const f = r && facturables().find((y) => y.id === x.id)?.emitida;
+      if (f && d.correo && x.t.email) await mandar(x, f);
+    }, 'btn', 'check'))), 'btn', 'doc');
+    return b;
+  };
   const porHacer = fs.filter((x) => !x.factura).map((x) => {
     const n = campo('Número de la factura', 'n');
     const pdf = campo('PDF de la factura (opcional)', 'pdf', '', { tipo: 'file' });
@@ -424,17 +435,18 @@ function facturas(): Hijo[] {
       x.emisor && el('p', '', 'Esta factura la hace ', el('strong', '', x.emisor.nombre), '.'),
       el('p', 'p-ayuda', 'Factura a nombre de: ', x.t.razon || pendiente('falta el nombre'), ' · DNI/NIF ', x.t.nif || pendiente('falta'), ' · ', [x.t.direccion, x.t.cp, x.t.ciudad].filter(Boolean).join(', ') || pendiente('falta la dirección')),
       x.total == null ? el('div', 'p-fila', pendiente('falta el porcentaje de esta tienda'), boton('Ponerlo', () => ve('tiendas', x.t.id))) : ver(x),
-      x.total != null && el('div', 'p-fila', n, pdf, boton('Guardar factura', async () => {
+      x.total != null && !x.emisor && hazla(x),
+      x.total != null && (x.emisor ? (h: Node) => h : (h: Node) => plegable('Ya la he hecho con otro programa', h))(el('div', 'p-fila', n, pdf, boton('Guardar factura', async () => {
         const f = $<HTMLInputElement>('input', pdf).files?.[0];
         if (f && f.size > 1_400_000) { msg('El PDF pesa demasiado: como mucho 1,4 MB.', true); return; }
         hacer('facturar', { id: x.id, numero: val(n), pdf: f ? await enBase64(f) : null }, 'Guardada. La tienda ya la ve y le llega un email.');
-      }, 'btn', 'check')));
+      }, x.emisor ? 'btn' : 'btn btn-ghost', 'check'))));
   });
   const con = (si: boolean) => fs.filter((x) => x.factura && !!x.cobrado === si).map((x) => el('article', 'card',
     cab(x, chapa(si ? 'Cobrada' : 'Por cobrar', si ? 'ok' : 'warn')), el('p', '', `Factura ${x.factura} · ${dia(x.facturado)}${x.vence && !si ? ` · vence el ${dia(x.vence)}` : ''}`),
-    el('div', 'p-fila', boton(si ? 'No está cobrada' : 'Ya me la han pagado', () => hacer('cobrado', { id: x.id }, 'Guardado.'), si ? 'btn btn-ghost' : 'btn'), ver(x))));
+    el('div', 'p-fila', boton(si ? 'No está cobrada' : 'Ya me la han pagado', () => hacer('cobrado', { id: x.id }, 'Guardado.'), si ? 'btn btn-ghost' : 'btn'), ver(x), x.emitida && d.correo && x.t.email && boton('Enviar por email', () => mandar(x, x.emitida), 'btn btn-ghost', 'mail'))));
   const cobradas = con(true);
-  return [h1('Facturas'), el('p', '', 'Aquí tienes la cuenta hecha. La factura legal la haces en tu programa de facturación o en la gestoría; luego apuntas aquí el número y subes el PDF.'),
+  return [h1('Facturas'), el('p', '', 'La cuenta ya está hecha. Las facturas de GOCHIO las haces aquí con un botón. Las de la otra empresa las hace ella con su programa: tú apuntas el número y subes el PDF.'),
     ...dudas().map(sinVender),
     h2('Por hacer'), ...(porHacer.length ? porHacer : [nada('Nada por facturar.')]),
     h2('Por cobrar'), ...(con(false).length ? con(false) : [nada('Nada por cobrar.')]),
@@ -460,15 +472,24 @@ function ajustes(): Hijo[] {
   const zs = ZONAS.map((z) => ({ z, c: [precioCampo('1 gafa (€)', `${z.id}1`, d.envios[z.id][0]), precioCampo('2 o más (€)', `${z.id}2`, d.envios[z.id][1])] }));
   const privados = (d.stock as D[]).filter((s) => s.privado).map((s) => ({ s, nodo: casilla(s.nombre, `otra-${s.code}`, d.otra.codes.includes(s.code)) }));
   const o = { nombre: campo('Nombre de la empresa', 'otra-nombre', d.otra.nombre), nif: campo('NIF', 'otra-nif', d.otra.nif), direccion: campo('Dirección completa', 'otra-dir', d.otra.direccion) };
+  const c = { nombre: campo('Nombre y apellidos', 'casa-nombre', d.casa.nombre), nif: campo('DNI o NIF', 'casa-nif', d.casa.nif), direccion: campo('Dirección completa', 'casa-dir', d.casa.direccion), iban: campo('IBAN para que te paguen (opcional)', 'casa-iban', d.casa.iban) };
+  let logo: string | undefined;
+  const logoC = campo('Logo de la empresa (JPG o PNG)', 'otra-logo', '', { tipo: 'file', ayuda: d.otra.logo ? 'Ya hay uno puesto. Elige otro para cambiarlo.' : 'Sale arriba en sus albaranes.' });
+  const logoI = $<HTMLInputElement>('input', logoC);
+  logoI.accept = 'image/*';
+  logoI.addEventListener('change', async () => { const f = logoI.files?.[0]; if (f) try { logo = await fotoPequeña(f); } catch { logoI.value = ''; msg('Ese logo no vale. Prueba con otro en JPG o PNG.', true); } });
   return [h1('Ajustes'),
+    h2('Tus datos en albaranes y facturas'),
+    el('div', 'card', el('p', '', 'Como en tu DNI. Salen en los documentos que mandas a las tiendas, no en la web.'), el('div', 'p-form', c.nombre, c.nif, c.direccion, c.iban),
+      boton('Guardar mis datos', () => hacer('casa', { nombre: val(c.nombre), nif: val(c.nif), direccion: val(c.direccion), iban: val(c.iban) }, 'Guardado.'), 'btn', 'check')),
     h2('Precio del envío en la web'),
     el('div', 'card', el('p', '', 'Lo que paga el cliente, con IVA. La web sabe la zona por el código postal.'), ...zs.map(({ z, c }) => el('div', '', el('strong', '', z.nombre), el('div', 'p-dos', ...c))),
       el('p', 'p-ayuda', 'Canarias, Ceuta y Melilla no llevan IVA y tienen aduana. Que tu gestoría revise esos precios antes de vender allí.'),
       boton('Guardar precios de envío', () => hacer('envios', Object.fromEntries(zs.map(({ z, c }) => [z.id, c.map((x) => centimos(val(x)))])), 'Precios de envío guardados.'), 'btn', 'check')),
     privados.length > 0 && h2('Otra empresa que factura'),
     privados.length > 0 && el('div', 'card', el('p', '', 'Si los albaranes y facturas de algunos productos los hace otra empresa, pon sus datos y marca cuáles son. Todo lo demás va a tu nombre.'),
-      el('div', 'p-form', o.nombre, o.nif, o.direccion), ...privados.map((x) => x.nodo),
-      boton('Guardar empresa', () => hacer('otra', { nombre: val(o.nombre), nif: val(o.nif), direccion: val(o.direccion), codes: privados.filter((x) => $<HTMLInputElement>('input', x.nodo).checked).map((x) => x.s.code) }, 'Guardado. Sus albaranes y cuentas salen a nombre de esa empresa.'), 'btn', 'check')),
+      el('div', 'p-form', o.nombre, o.nif, o.direccion, logoC), d.otra.logo && Object.assign(document.createElement('img'), { src: d.otra.logo, alt: `Logo de ${d.otra.nombre}`, className: 'p-logo' }), ...privados.map((x) => x.nodo),
+      boton('Guardar empresa', () => hacer('otra', { nombre: val(o.nombre), nif: val(o.nif), direccion: val(o.direccion), logo, codes: privados.filter((x) => $<HTMLInputElement>('input', x.nodo).checked).map((x) => x.s.code) }, 'Guardado. Sus albaranes y cuentas salen a nombre de esa empresa.'), 'btn', 'check')),
     h2('Venta en la web'),
     el('div', 'card', el('div', 'card-h', el('h2', '', d.abierta ? 'Venta abierta' : 'Venta cerrada'), d.abierta && d.prueba && chapa('En pruebas')),
       el('p', '', d.abierta ? (d.prueba ? 'Se puede comprar en modo de prueba. No se cobra nada.' : 'La gente puede comprar y pagar de verdad.') : 'La web se ve, pero en vez de comprar sale «Avísame».'),
