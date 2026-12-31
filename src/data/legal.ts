@@ -29,7 +29,11 @@ export const venta = {
  */
 export const fabricante = {
   datos: (titular.nombre && titular.direccion && titular.email ? `${titular.nombre} (GOCHIO), ${titular.direccion}, ${titular.email}` : null) as string | null,
-  advertencias: null as string | null,
+  /**
+   * Declaración UE de conformidad y documentación técnica a nombre del titular (arts. 8.2, 12 y 15 del Reglamento UE 2016/425).
+   * La de la fábrica sirve de apoyo, pero no la sustituye. Poner `true` solo cuando exista y cubra estos modelos.
+   */
+  declaracion: false,
 };
 
 /** Se enseñan en la web. Tienen que coincidir con los activados en el panel de Stripe. */
@@ -46,7 +50,8 @@ export const faltaTitular = faltan(titular, {
 });
 export const faltaVenta = [
   ...faltan(venta, { zona: 'zona de envío', preparacion: 'plazo de preparación', entrega: 'plazo de entrega', costeDevolucion: 'quién paga la devolución' }),
-  ...faltan(fabricante, { datos: 'datos del fabricante', advertencias: 'advertencias del fabricante' }),
+  ...faltan(fabricante, { datos: 'datos del fabricante' }),
+  ...(fabricante.declaracion ? [] : ['declaración de conformidad a nombre de GOCHIO']),
 ];
 
 /** Con los datos del titular completos, la web se puede indexar en buscadores. */

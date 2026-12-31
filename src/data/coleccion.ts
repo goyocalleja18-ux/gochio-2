@@ -6,7 +6,7 @@
 // (campo `color`). Las direcciones de las fichas usan el código GC (/gafas/gc-004/), así que
 // renombrar una variante es cambiar una palabra aquí.
 
-import { ficha } from './ficha';
+import { NOCHE, ficha } from './ficha';
 
 export type FamilyId = 'air' | 'alba' | 'zenit';
 
@@ -76,6 +76,7 @@ export const families: Family[] = [
       'Con calor se oscurece menos.',
       'En el coche o tras un cristal casi no cambia (el cristal frena el ultravioleta).',
       'Para un día entero de sol fuerte en el agua, mejor ZENIT.',
+      NOCHE,
     ],
     tint: '#B9CEDD',
     onTint: '#15171A',
@@ -102,6 +103,7 @@ export const families: Family[] = [
       'No es la mejor para MTB técnico: cuesta más leer el barro y la roca mojada.',
       'En la nieve también apaga el brillo de las placas de hielo.',
       'A algunas personas la polarización les resulta rara al principio: mejor probarla en tienda.',
+      NOCHE,
     ],
     tint: '#1E2A36',
     onTint: '#EEF1F4',
