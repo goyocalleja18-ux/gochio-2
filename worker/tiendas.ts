@@ -237,9 +237,10 @@ async function invitar(env: Env, t: Tienda, origen: string, motivo: 'alta' | 'ol
   if (!t.email) throw new Aviso(400, 'Pon antes el email de la tienda en su ficha.');
   const llave = codigo(32);
   const enlace = `${origen}/profesionales?llave=${llave}`;
+  const nueva = motivo === 'alta' || !t.clave;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO invitaciones (tienda, llave, caduca) VALUES (?1, ?2, ?3) ON CONFLICT (tienda) DO UPDATE SET llave = ?2, caduca = ?3').bind(t.id, await sha(llave), ahora() + 7 * DIA),
-    apuntar(env, { clave: `acceso:${t.id}:${codigo(8)}`, para: t.email, asunto: motivo === 'alta' ? 'Tu acceso de tienda GOCHIO' : 'Pon una contraseña nueva en GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\n${motivo === 'alta' ? 'Ya tienes tu zona de tienda en GOCHIO.' : 'Has pedido cambiar tu contraseña.'} Entra aquí y pon la contraseña que quieras:\n${enlace}\n\nEl enlace sirve durante 7 días. Después entrarás siempre con este email y tu contraseña.${motivo === 'olvido' ? '\n\nSi no lo has pedido tú, no hagas nada.' : ''}` }),
+    apuntar(env, { clave: `acceso:${t.id}:${codigo(8)}`, para: t.email, asunto: nueva ? 'Tu acceso de tienda GOCHIO' : 'Pon una contraseña nueva en GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\n${nueva ? 'Ya tienes tu zona de tienda en GOCHIO.' : 'Has pedido cambiar tu contraseña.'} Entra y pon la contraseña que quieras.\n\n[${nueva ? 'Crear mi contraseña' : 'Cambiar mi contraseña'}] ${enlace}\n\nEl enlace sirve durante 7 días. Después entrarás siempre con este email y tu contraseña.${motivo === 'olvido' ? '\n\nSi no lo has pedido tú, no hagas nada.' : ''}` }),
   ]);
   await enviarPendientes(env);
   return enlace;
@@ -473,7 +474,7 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     await limitar(env, req, 'entrar-tienda', 15, 900);
     await limitar(env, req, 'entrar-email', 10, 900, texto(c.email, 254).toLowerCase());
     const t = await porEmail(env, c.email);
-    if (!t?.clave || !esClave(c.clave) || !igual(t.clave, await resumenClave(env, t.id, c.clave))) throw new Aviso(401, 'El email o la contraseña no son correctos.');
+    if (!t?.clave || !esClave(c.clave) || !igual(t.clave, await resumenClave(env, t.id, c.clave))) throw new Aviso(401, 'El email o la contraseña no son correctos. Si es la primera vez que entras, pulsa «Crear mi contraseña».');
     return abrirSesion(env, t);
   }
   if (ruta === 'olvidada') {
@@ -550,10 +551,20 @@ export async function pdfTienda(env: Env, req: Request, ref: string) {
   return verPdf(env, ref, t.id);
 }
 
-/** Recordatorio de la revisión: un email el día que toca y nada más hasta la siguiente. */
+/** Recordatorio de la revisión: un email el día que toca, otro a los 3 días si no la ha hecho, y nada más hasta la siguiente. */
+const INSISTE = 3 * DIA;
 export async function recordar(env: Env, origen: string) {
   const s = ahora();
-  const avisos = (await resumen(env, await catalogo(env))).filter((t) => t.activa && t.email && t.conClave && t.revisar && t.revisar <= s && !t.revisiones.some((r) => r.estado === 'dudas'));
-  for (const t of avisos)
-    await apuntar(env, { clave: `revisa:${t.id}:${t.revisar}`, para: t.email, asunto: 'Toca revisar tus gafas GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\nHan pasado 15 días. Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto:\n${origen}/profesionales` }).run();
+  const avisos = (await resumen(env, await catalogo(env))).filter((t) => t.activa && t.email && t.revisar && t.revisar <= s && !t.revisiones.some((r) => r.estado === 'dudas'));
+  for (const t of avisos) {
+    const segundo = s >= t.revisar! + INSISTE;
+    const clave = `revisa:${t.id}:${t.revisar}`;
+    // Si el primero salió tarde (emails sin conectar), el segundo espera también sus 3 días.
+    const primero = await env.DB.prepare('SELECT enviado FROM correos WHERE clave = ?').bind(clave).first<{ enviado: number | null }>();
+    if (primero && !(segundo && primero.enviado && s >= primero.enviado + INSISTE)) continue;
+    await apuntar(env, {
+      clave: primero ? `${clave}:2` : clave, para: t.email, asunto: primero ? 'Te falta revisar tus gafas GOCHIO' : 'Toca revisar tus gafas GOCHIO',
+      texto: `Hola, ${t.contacto || t.nombre}:\n\n${primero ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${t.conClave ? '' : `\n\n¿Es la primera vez que entras? Pulsa «Crear mi contraseña» y usa este email: ${t.email}`}`,
+    }).run();
+  }
 }

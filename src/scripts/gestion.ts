@@ -67,10 +67,13 @@ const facturables = () => [
   ...t.flatMap((x) => x.revisiones.filter((r: D) => r.estado === 'ok' && r.uds).map((r: D) => ({ ...r, t: x, de: `Vendidas hasta el ${dia(r.creado)}` })) as D[]),
 ].sort((a, b) => b.creado - a.creado) as D[];
 const dudas = () => t.flatMap((x) => x.revisiones.filter((r: D) => r.estado === 'dudas').map((r: D) => ({ ...r, t: x })) as D[]);
+/** Le toca revisar y no lo ha hecho. Si está esperando a que tú decidas, no cuenta. */
+const tarde = (x: D) => x.activa && x.revisar && x.revisar * 1000 <= Date.now() && !x.revisiones.some((r: D) => r.estado === 'dudas');
 const pendientes = () => [
   { va: 'web', n: d.pedidos.filter((p: D) => p.estado === 'pagado').length, x: 'Pedidos web por enviar' },
   { va: 'ptienda', n: porEnviarT().length, x: 'Pedidos de tiendas por enviar' },
   { va: 'facturas', n: dudas().length, x: 'Tiendas con gafas que faltan y no se han vendido: decide tú' },
+  { va: 'tiendas', n: t.filter(tarde).length, x: 'Tiendas que no han hecho su revisión' },
   { va: 'facturas', n: facturables().filter((x) => !x.factura).length, x: 'Facturas de tiendas por hacer' },
   { va: 'mensajes', n: d.desistimientos.filter((x: D) => !x.hecho).length, x: 'Clientes que quieren devolver' },
   { va: 'mensajes', n: d.mensajes.filter((x: D) => !x.hecho).length, x: 'Mensajes sin contestar' },
