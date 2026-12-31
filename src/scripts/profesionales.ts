@@ -58,8 +58,8 @@ function pintar() {
     if (id === 'pedidos' && caminos) b.append(el('span', 'pp-count num', String(caminos)));
     return b;
   }));
-  const V: Record<string, () => Hijo[]> = { stock, revisar, pedir, pedidos, facturas, cuenta: miCuenta };
-  $('[data-zona]').replaceChildren(...V[vista]().filter((x): x is HTMLElement => !!x));
+  const V: Record<string, () => Hijo[]> = { stock, revisar, pedir, pedidos, facturas, cuenta: miCuenta, clave: ponerClave };
+  $('[data-zona]').replaceChildren(...[!t.conClave && vista !== 'clave' && sinClave(), ...V[vista]()].filter((x): x is HTMLElement => !!x));
 }
 
 const llegadas = () => (d.tienda.pedidos as D[]).filter((p) => p.estado === 'enviado').map((p) => el('div', 'card toca',
@@ -222,6 +222,33 @@ function bajar(ref: string) {
   a.href = `/api/tiendas/factura?ref=${ref}`;
   return a;
 }
+/** Entró con el enlace y todavía no tiene contraseña. */
+const sinClave = () => el('div', 'card toca', el('div', 'card-h', el('h2', '', 'Te falta poner tu contraseña')), el('p', '', 'Sin ella solo puedes entrar en este navegador. Se tarda un minuto.'), boton('Crear mi contraseña', () => ve('clave'), 'btn', 'lock'));
+function ponerClave(): Hijo[] {
+  const t = d.tienda as D;
+  const c = campo('Tu contraseña (10 caracteres o más)', 'clave', '', { tipo: 'password' });
+  const i = $<HTMLInputElement>('input', c);
+  i.autocomplete = 'new-password';
+  const u = Object.assign(document.createElement('input'), { type: 'email', autocomplete: 'username', value: t.email, hidden: true });
+  const f = el('form', 'p-form') as HTMLFormElement;
+  const b = el('button', 'btn', 'Guardar contraseña') as HTMLButtonElement;
+  b.type = 'submit';
+  f.noValidate = true;
+  f.append(u, c, b);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (b.disabled) return;
+    if (i.value.length < 10) return msg('Tiene que tener 10 caracteres o más. Una frase corta sirve.', true);
+    b.disabled = true;
+    try {
+      const r = await enviar('tiendas/mi-clave', { clave: await derivar(t.email, i.value) });
+      if (!r.ok) return msg(r.data.error, true);
+      i.value = '';
+      if (await cargar()) msg('Guardada. La próxima vez entra con tu email y tu contraseña.');
+    } catch { msg('Algo ha fallado en este navegador. Prueba otra vez.', true); } finally { b.disabled = false; }
+  });
+  return [h1('Tu contraseña'), el('p', '', 'Entrarás siempre con ella y con ', el('strong', '', t.email), '.'), el('div', 'card', f)];
+}
 function miCuenta(): Hijo[] {
   const t = d.tienda as D;
   const b = boton('Cambiar mi contraseña', async () => { b.disabled = true; const r = await enviar('tiendas/olvidada', { email: t.email }); b.disabled = false; msg(r.ok ? `Te hemos mandado un enlace a ${t.email}.` : r.data.error, !r.ok); }, 'btn btn-ghost', 'lock');
@@ -230,7 +257,7 @@ function miCuenta(): Hijo[] {
       el('p', '', t.tipo === 'deposito' ? 'Es una tanda de prueba: cada 15 días cuentas las que te quedan y pagas solo lo vendido. Los siguientes pedidos los compras, y te quedas más por cada gafa.' : 'Compras las gafas al hacer el pedido y te llega la factura.'),
       t.tipo === 'compra' && conDep() && el('p', '', 'Las que tienes en depósito las pagas solo cuando las vendes.')),
     h2('Lo que ganas con cada gafa'), el('div', 'card', el('p', 'p-ayuda', `Lo que cobras al cliente, lo que te quedas y lo que pagas a GOCHIO. Todo con IVA${t.recargo ? ' y recargo de equivalencia' : ''}.`), tabla(['Modelo', 'Cobras', 'Te quedas', 'Pagas'], d.productos.flatMap((p: D) => (t.modos[p.code] === 'compra' || t.descuento == null ? [['compra', t.preciosCompra]] : [['deposito', t.preciosDep], ...(t.tipo === 'deposito' ? [['compra', t.preciosCompra]] : [])]).map(([m, ps]) => ({ ...p, base: ps[p.code], nombre: t.tipo === 'deposito' || d.productos.some((y: D) => t.modos[y.code] === 'deposito') ? `${p.nombre} (${m === 'compra' ? 'compra' : 'depósito'})` : p.nombre }))).map((p: D) => { const base = p.base; if (base == null) return [p.nombre, eur(p.pvp), pendiente('por confirmar'), pendiente('por confirmar')]; const paga = base + Math.round(base * 0.21) + (t.recargo ? Math.round(base * 0.052) : 0); return [p.nombre, eur(p.pvp), eur(p.pvp - paga), eur(paga)]; }), 'precios')),
-    h2('Tus datos'), el('div', 'card', el('dl', 'p-datos', ...([['Nombre o razón social', t.razon], ['DNI o NIF', t.nif], ['Dirección', [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')], ['Contacto', t.contacto], ['Teléfono', t.telefono], ['Email para entrar', t.email]] as [string, string][]).map(([a, x]) => el('div', '', el('dt', '', a), el('dd', '', x || '—')))), el('p', 'p-ayuda', '¿Algo no está bien? Escríbenos y lo cambiamos.')), b];
+    h2('Tus datos'), el('div', 'card', el('dl', 'p-datos', ...([['Nombre o razón social', t.razon], ['DNI o NIF', t.nif], ['Dirección', [t.direccion, t.cp, t.ciudad].filter(Boolean).join(', ')], ['Contacto', t.contacto], ['Teléfono', t.telefono], ['Email para entrar', t.email]] as [string, string][]).map(([a, x]) => el('div', '', el('dt', '', a), el('dd', '', x || '—')))), el('p', 'p-ayuda', '¿Algo no está bien? Escríbenos y lo cambiamos.')), t.conClave && b];
 }
 
 // ---------- Entrar ----------
@@ -260,10 +287,8 @@ conBoton('[data-olvidada]', async () => {
   lmsg(r.ok ? `Si ${i.value} es de una tienda GOCHIO, te llega un enlace en un minuto.${PREVIA ? ' (En esta vista previa no sale ningún email de verdad.)' : ''}` : r.data.error, !r.ok);
 });
 document.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.addEventListener('click', () => {
-  // Las dos piden lo mismo: así la pantalla no dice a nadie qué emails tienen cuenta.
-  const nueva = b.dataset.a === 'nueva';
-  if (b.dataset.a !== 'entrar') { $('[data-o-titulo]').textContent = nueva ? 'Crear mi contraseña' : 'Contraseña nueva'; $<HTMLInputElement>('#o-email').value = email.value; }
-  forma(nueva ? 'olvidada' : b.dataset.a!);
+  if (b.dataset.a === 'olvidada') $<HTMLInputElement>('#o-email').value = email.value;
+  forma(b.dataset.a!);
 }));
 $('[data-mostrar]').addEventListener('change', (e) => { $<HTMLInputElement>('#n-pass').type = (e.target as HTMLInputElement).checked ? 'text' : 'password'; });
 $('[data-salir]').addEventListener('click', async () => { await enviar('tiendas/salir', {}); d = {}; $('[data-zona]').replaceChildren(); msg(''); dentro(false); forma('entrar'); scrollTo({ top: 0 }); });
@@ -276,6 +301,16 @@ async function invitacion(llave: string) {
   $('[data-inv-email]').textContent = r.data.email;
   $<HTMLInputElement>('[data-inv-user]').value = r.data.email;
   forma('poner');
+  const luego = $<HTMLButtonElement>('[data-luego]');
+  luego.hidden = r.data.conClave;
+  luego.addEventListener('click', async () => {
+    luego.disabled = true;
+    const x = await enviar('tiendas/entrar-enlace', { llave });
+    luego.disabled = false;
+    if (!x.ok) return lmsg(x.data.error, true);
+    lmsg('');
+    await cargar();
+  });
   conBoton('[data-poner]', async () => {
     const n = $<HTMLInputElement>('#n-pass');
     if (n.value.length < 10) return lmsg('Tiene que tener 10 caracteres o más. Una frase corta sirve.', true);

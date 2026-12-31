@@ -282,6 +282,10 @@ export async function todo() {
     await cron();
     assert.ok(correos.some((c) => c.reply_to === 'club@prueba.test'));
   });
+  await prueba('email de prueba: dice la verdad, salga o no', async () => {
+    const r = await g('correo-prueba', {});
+    assert.deepEqual([r.s, correos.at(-1).subject], [200, 'Los emails de GOCHIO funcionan']);
+  });
   await prueba('repaso automático: suelta reservas olvidadas y borra datos viejos', async () => {
     const r = await post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 2 }] });
     assert.equal(await quedan('gc-003'), 0);
@@ -345,6 +349,26 @@ export async function todo() {
     assert.match(correos.findLast((x) => [x.to].flat().includes('dos@prueba.test')).html, /Crear mi contraseña<\/a>/);
     const dos = await s('poner-clave', { llave: llaveDe(await g('acceso', { tienda: t2 })), clave: derivar('dos@prueba.test', 'clave de dos') }, null);
     llave2 = dos.h.get('set-cookie').split(';')[0];
+  });
+  await prueba('entrar con el enlace y poner la contraseña después', async () => {
+    const t0 = (await g('tienda-guardar', { nombre: 'Luego', tipo: 'deposito', email: 'luego@prueba.test' })).d.id;
+    const viejo = llaveDe(await g('acceso', { tienda: t0 }));
+    const l = llaveDe(await g('acceso', { tienda: t0 }));
+    ip++;
+    assert.equal((await s('entrar-enlace', { llave: viejo }, null)).s, 404); // al sacar otro, el anterior no vale
+    assert.equal((await s('invitacion', { llave: l }, null)).d.conClave, false); // mirarlo no lo gasta
+    const c = (await s('entrar-enlace', { llave: l }, null)).h.get('set-cookie').split(';')[0];
+    assert.equal((await s('entrar-enlace', { llave: l }, null)).s, 404); // un solo uso
+    assert.equal((await get('tiendas/datos', { cookie: c })).d.tienda.conClave, false);
+    assert.equal((await s('mi-clave', { clave: derivar('luego@prueba.test', 'mi clave nueva') }, null)).s, 401);
+    const c2 = (await s('mi-clave', { clave: derivar('luego@prueba.test', 'mi clave nueva') }, c)).h.get('set-cookie').split(';')[0];
+    assert.equal((await get('tiendas/datos', { cookie: c })).s, 401); // la sesión del enlace se cierra
+    assert.equal((await get('tiendas/datos', { cookie: c2 })).d.tienda.conClave, true);
+    assert.equal((await s('mi-clave', { clave: '0'.repeat(64) }, c2)).s, 409); // cambiarla exige el email
+    assert.equal((await s('entrar', { email: 'luego@prueba.test', clave: derivar('luego@prueba.test', 'mi clave nueva') }, null)).s, 200);
+    // Con contraseña puesta, un enlace ya no sirve para saltársela.
+    assert.equal((await s('entrar-enlace', { llave: llaveDe(await g('acceso', { tienda: t0 })) }, null)).s, 409);
+    await g('tienda-guardar', { id: t0, nombre: 'Luego', tipo: 'deposito', email: 'luego@prueba.test', activa: false });
   });
   await prueba('cambiar la contraseña cierra las sesiones abiertas, y adivinarla se frena', async () => {
     const vieja = llave;

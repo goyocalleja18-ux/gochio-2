@@ -240,6 +240,8 @@ async function invitar(env: Env, t: Tienda, origen: string, motivo: 'alta' | 'ol
   const nueva = motivo === 'alta' || !t.clave;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO invitaciones (tienda, llave, caduca) VALUES (?1, ?2, ?3) ON CONFLICT (tienda) DO UPDATE SET llave = ?2, caduca = ?3').bind(t.id, await sha(llave), ahora() + 7 * DIA),
+    // Solo sirve el último enlace: los que no llegaron a salir ya no salen.
+    env.DB.prepare('DELETE FROM correos WHERE enviado IS NULL AND substr(clave, 1, ?1) = ?2').bind(`acceso:${t.id}:`.length, `acceso:${t.id}:`),
     apuntar(env, { clave: `acceso:${t.id}:${codigo(8)}`, para: t.email, asunto: nueva ? 'Tu acceso de tienda GOCHIO' : 'Pon una contraseña nueva en GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\n${nueva ? 'Ya tienes tu zona de tienda en GOCHIO.' : 'Has pedido cambiar tu contraseña.'} Entra y pon la contraseña que quieras.\n\n[${nueva ? 'Crear mi contraseña' : 'Cambiar mi contraseña'}] ${enlace}\n\nEl enlace sirve durante 7 días. Después entrarás siempre con este email y tu contraseña.${motivo === 'olvido' ? '\n\nSi no lo has pedido tú, no hagas nada.' : ''}` }),
   ]);
   await enviarPendientes(env);
@@ -258,7 +260,7 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
   if (ruta === 'tienda-guardar') extra.id = await guardarTienda(env, cat, c);
   else if (ruta === 'acceso') {
     extra.enlace = await invitar(env, await leerTienda(env, c.tienda), origen, 'alta');
-    extra.enviado = correoListo(env);
+    extra.enviado = correoListo(env) && !(await env.DB.prepare('SELECT 1 FROM correos WHERE enviado IS NULL AND substr(clave, 1, ?1) = ?2').bind(`acceso:${String(c.tienda)}:`.length, `acceso:${String(c.tienda)}:`).first());
   } else if (ruta === 'tienda-pedido') {
     const t = await leerTienda(env, c.tienda);
     const qs = cantidades(cat, c.lineas);
@@ -474,26 +476,31 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     await limitar(env, req, 'entrar-tienda', 15, 900);
     await limitar(env, req, 'entrar-email', 10, 900, texto(c.email, 254).toLowerCase());
     const t = await porEmail(env, c.email);
-    if (!t?.clave || !esClave(c.clave) || !igual(t.clave, await resumenClave(env, t.id, c.clave))) throw new Aviso(401, 'El email o la contraseña no son correctos. Si es la primera vez que entras, pulsa «Crear mi contraseña».');
+    if (!t?.clave || !esClave(c.clave) || !igual(t.clave, await resumenClave(env, t.id, c.clave))) throw new Aviso(401, 'El email o la contraseña no son correctos.');
     return abrirSesion(env, t);
   }
   if (ruta === 'olvidada') {
     await limitar(env, req, 'olvidada', 4, 900);
+    // Igual para cualquier email: no se promete un enlace que no puede salir.
+    if (!correoListo(env)) throw new Aviso(503, 'Ahora mismo no podemos mandarte el enlace por email. Pídeselo a GOCHIO y te lo manda por otro lado.');
     const t = await porEmail(env, c.email);
     if (t) await invitar(env, t, origen, 'olvido');
     return json({ ok: true }); // no decimos si el email existe
   }
-  if (ruta === 'invitacion' || ruta === 'poner-clave') {
+  if (ruta === 'invitacion' || ruta === 'poner-clave' || ruta === 'entrar-enlace') {
     await limitar(env, req, 'invitacion', 20, 900);
     const resumenLlave = await sha(String(c.llave ?? ''));
     const t = await env.DB.prepare('SELECT t.* FROM invitaciones i JOIN tiendas t ON t.id = i.tienda WHERE i.llave = ? AND i.caduca > ? AND t.activa = 1').bind(resumenLlave, ahora()).first<Tienda>();
     if (!t) throw new Aviso(404, 'Este enlace ya no sirve. Pide otro en «He olvidado mi contraseña».');
-    if (ruta === 'invitacion') return json({ nombre: t.nombre, email: t.email });
-    if (!esClave(c.clave)) throw new Aviso(400, 'La contraseña no ha llegado bien. Prueba otra vez.');
-    const clave = await resumenClave(env, t.id, c.clave);
+    if (ruta === 'invitacion') return json({ nombre: t.nombre, email: t.email, conClave: !!t.clave });
+    // La primera vez puede entrar con el enlace y poner la contraseña después.
+    const luego = ruta === 'entrar-enlace';
+    if (luego && t.clave) throw new Aviso(409, 'Tu tienda ya tiene contraseña. Pon una nueva para entrar.');
+    if (!luego && !esClave(c.clave)) throw new Aviso(400, 'La contraseña no ha llegado bien. Prueba otra vez.');
+    const clave = luego ? null : await resumenClave(env, t.id, c.clave as string);
     const r = await env.DB.prepare('DELETE FROM invitaciones WHERE llave = ?').bind(resumenLlave).run();
     if (!r.meta.changes) throw new Aviso(404, 'Este enlace ya se ha usado.');
-    await env.DB.prepare('UPDATE tiendas SET clave = ? WHERE id = ?').bind(clave, t.id).run();
+    if (!luego) await env.DB.prepare('UPDATE tiendas SET clave = ? WHERE id = ?').bind(clave, t.id).run();
     return abrirSesion(env, { id: t.id, clave });
   }
   const t = await quien(env, req);
@@ -503,6 +510,15 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     await apuntar(env, { clave, para: env.CORREO_AVISOS, responder: t.email, asunto, texto: `${cuerpo}\n\nMíralo en tu gestión: ${origen}/gestion` }).run();
     await enviarPendientes(env);
   };
+  if (ruta === 'mi-clave') {
+    // Solo la primera. Para cambiarla hace falta el enlace que llega a su email.
+    if (!esClave(c.clave)) throw new Aviso(400, 'La contraseña no ha llegado bien. Prueba otra vez.');
+    const clave = await resumenClave(env, t.id, c.clave);
+    const r = await env.DB.prepare('UPDATE tiendas SET clave = ? WHERE id = ? AND clave IS NULL').bind(clave, t.id).run();
+    if (!r.meta.changes) throw new Aviso(409, 'Ya tienes contraseña. Para cambiarla, ve a «Mi cuenta».');
+    await env.DB.prepare('DELETE FROM invitaciones WHERE tienda = ?').bind(t.id).run();
+    return abrirSesion(env, { id: t.id, clave });
+  }
   const extra: Record<string, unknown> = {};
   const cat = await catalogo(env);
   if (ruta === 'salir') return json({ ok: true }, 200, { 'set-cookie': galleta('', 0) });
@@ -564,7 +580,7 @@ export async function recordar(env: Env, origen: string) {
     if (primero && !(segundo && primero.enviado && s >= primero.enviado + INSISTE)) continue;
     await apuntar(env, {
       clave: primero ? `${clave}:2` : clave, para: t.email, asunto: primero ? 'Te falta revisar tus gafas GOCHIO' : 'Toca revisar tus gafas GOCHIO',
-      texto: `Hola, ${t.contacto || t.nombre}:\n\n${primero ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${t.conClave ? '' : `\n\n¿Es la primera vez que entras? Pulsa «Crear mi contraseña» y usa este email: ${t.email}`}`,
+      texto: `Hola, ${t.contacto || t.nombre}:\n\n${primero ? 'Todavía no nos consta tu revisión de estos 15 días.' : 'Han pasado 15 días.'} Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto.\n\n[Contar mis gafas] ${origen}/profesionales?ir=revisar${t.conClave ? '' : `\n\n¿Todavía no has puesto tu contraseña? Pulsa «He olvidado mi contraseña» y te mandamos un enlace a este email.`}`,
     }).run();
   }
 }
