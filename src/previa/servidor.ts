@@ -109,7 +109,7 @@ export async function atender(ruta: string, init?: { method: string; body: strin
   const r = await llamar(env, ruta, init && JSON.parse(init.body), tiendaActual());
   if (r.ok && ruta === '/api/tiendas/salir') entrarComo(null);
   // El navegador no deja leer la cookie de la respuesta: se apunta aquí quién ha entrado.
-  if (r.ok && (ruta === '/api/tiendas/entrar' || ruta === '/api/tiendas/poner-clave')) entrarComo((await r.clone().json()).id);
+  if (r.ok && (ruta === '/api/tiendas/entrar' || ruta === '/api/tiendas/poner-clave' || ruta === '/api/tiendas/entrar-enlace' || ruta === '/api/tiendas/mi-clave')) entrarComo((await r.clone().json()).id);
   if (init) guardar(db);
   return r;
 }

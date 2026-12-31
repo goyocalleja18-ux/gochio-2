@@ -487,17 +487,20 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     if (t) await invitar(env, t, origen, 'olvido');
     return json({ ok: true }); // no decimos si el email existe
   }
-  if (ruta === 'invitacion' || ruta === 'poner-clave') {
+  if (ruta === 'invitacion' || ruta === 'poner-clave' || ruta === 'entrar-enlace') {
     await limitar(env, req, 'invitacion', 20, 900);
     const resumenLlave = await sha(String(c.llave ?? ''));
     const t = await env.DB.prepare('SELECT t.* FROM invitaciones i JOIN tiendas t ON t.id = i.tienda WHERE i.llave = ? AND i.caduca > ? AND t.activa = 1').bind(resumenLlave, ahora()).first<Tienda>();
     if (!t) throw new Aviso(404, 'Este enlace ya no sirve. Pide otro en «He olvidado mi contraseña».');
-    if (ruta === 'invitacion') return json({ nombre: t.nombre, email: t.email });
-    if (!esClave(c.clave)) throw new Aviso(400, 'La contraseña no ha llegado bien. Prueba otra vez.');
-    const clave = await resumenClave(env, t.id, c.clave);
+    if (ruta === 'invitacion') return json({ nombre: t.nombre, email: t.email, conClave: !!t.clave });
+    // La primera vez puede entrar con el enlace y poner la contraseña después.
+    const luego = ruta === 'entrar-enlace';
+    if (luego && t.clave) throw new Aviso(409, 'Tu tienda ya tiene contraseña. Pon una nueva para entrar.');
+    if (!luego && !esClave(c.clave)) throw new Aviso(400, 'La contraseña no ha llegado bien. Prueba otra vez.');
+    const clave = luego ? null : await resumenClave(env, t.id, c.clave as string);
     const r = await env.DB.prepare('DELETE FROM invitaciones WHERE llave = ?').bind(resumenLlave).run();
     if (!r.meta.changes) throw new Aviso(404, 'Este enlace ya se ha usado.');
-    await env.DB.prepare('UPDATE tiendas SET clave = ? WHERE id = ?').bind(clave, t.id).run();
+    if (!luego) await env.DB.prepare('UPDATE tiendas SET clave = ? WHERE id = ?').bind(clave, t.id).run();
     return abrirSesion(env, { id: t.id, clave });
   }
   const t = await quien(env, req);
@@ -507,6 +510,15 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
     await apuntar(env, { clave, para: env.CORREO_AVISOS, responder: t.email, asunto, texto: `${cuerpo}\n\nMíralo en tu gestión: ${origen}/gestion` }).run();
     await enviarPendientes(env);
   };
+  if (ruta === 'mi-clave') {
+    // Solo la primera. Para cambiarla hace falta el enlace que llega a su email.
+    if (!esClave(c.clave)) throw new Aviso(400, 'La contraseña no ha llegado bien. Prueba otra vez.');
+    const clave = await resumenClave(env, t.id, c.clave);
+    const r = await env.DB.prepare('UPDATE tiendas SET clave = ? WHERE id = ? AND clave IS NULL').bind(clave, t.id).run();
+    if (!r.meta.changes) throw new Aviso(409, 'Ya tienes contraseña. Para cambiarla, ve a «Mi cuenta».');
+    await env.DB.prepare('DELETE FROM invitaciones WHERE tienda = ?').bind(t.id).run();
+    return abrirSesion(env, { id: t.id, clave });
+  }
   const extra: Record<string, unknown> = {};
   const cat = await catalogo(env);
   if (ruta === 'salir') return json({ ok: true }, 200, { 'set-cookie': galleta('', 0) });

@@ -50,6 +50,7 @@ const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
             <div class="field"><label for="n-pass">Tu contraseña (10 caracteres o más)</label><input class="input" id="n-pass" type="password" autocomplete="new-password" minlength="10" required /></div>
             <label class="check"><input type="checkbox" data-mostrar /><span>Ver lo que escribo</span></label>
             <button class="btn" type="submit"><Icon name="check" /> Guardar y entrar</button>
+            <button class="p-volver" type="button" data-luego hidden>Ahora no: entrar y ponerla después</button>
           </form>
         </div>
         <p class="form-msg" role="status" data-login-msg></p>

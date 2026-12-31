@@ -344,21 +344,22 @@ function datosTienda(x: D | null) {
 }
 let enlace: { id: string; url: string; salio: boolean } | null = null;
 function acceso(x: D): Node {
-  const crear = boton(x.conClave ? 'Mandarle un enlace para cambiarla' : 'Enviarle su acceso', async () => {
+  const crear = boton(x.conClave ? 'Mandarle un enlace para cambiarla' : d.correo ? 'Enviarle su acceso' : 'Sacar su enlace de acceso', async () => {
     const r = await hacer('acceso', { tienda: x.id }, '');
     if (r) { enlace = { id: x.id, url: r.enlace, salio: r.enviado }; pintar(); }
-  }, x.conClave ? 'btn btn-ghost' : 'btn', 'mail') as HTMLButtonElement;
+  }, x.conClave ? 'btn btn-ghost' : 'btn', d.correo ? 'mail' : 'lock') as HTMLButtonElement;
   crear.disabled = !x.email;
   const e = enlace?.id === x.id ? enlace : null;
   const caja = campo('Enlace', 'enlace', e?.url);
   $<HTMLInputElement>('input', caja).readOnly = true;
   return el('div', 'card', el('div', 'card-h', el('h2', '', 'Su acceso'), chapa(x.conClave ? 'Ya tiene contraseña' : 'Todavía no ha entrado', x.conClave ? 'ok' : 'warn')),
-    el('p', '', x.email ? `Le llega un enlace a ${x.email}, pone la contraseña que quiera y ya entra siempre con ella.` : 'Pon antes su email en los datos de la tienda.'),
+    el('p', '', x.email ? x.conClave ? `Entra con ${x.email} y su contraseña.` : `Con el enlace entra directamente, y pone su contraseña en ese momento o más tarde.${d.correo ? ` Le llega a ${x.email} y también lo puedes copiar.` : ''}` : 'Pon antes su email en los datos de la tienda.'),
     !e && crear,
     e && el('p', '', PREVIA ? 'En la web publicada le llega por email. También puedes copiarlo y mandárselo por WhatsApp:' : e.salio ? 'Enviado por email. Si lo prefieres, cópialo y mándaselo por WhatsApp:' : d.correo ? 'El email no ha podido salir. Copia el enlace y mándaselo tú:' : 'Los emails todavía no están conectados. Copia el enlace y mándaselo tú, por ejemplo por WhatsApp:'),
     !PREVIA && x.activa && el('div', 'p-fila', boton('Ver lo que ve la tienda', async () => { const r = await enviar('gestion/ver-como', { tienda: x.id }); if (r.ok) ir('/profesionales'); else msg(r.data.error, true); }, 'btn btn-ghost', 'user')),
     !PREVIA && x.activa && el('p', 'p-ayuda', 'Entras en su zona durante una hora. Ojo: lo que apuntes o pidas allí cuenta de verdad.'),
-    e && caja, e && el('div', 'p-fila', boton('Copiar enlace', () => copiar(e.url), 'btn'), PREVIA && boton('Abrirlo como la tienda', () => ir(e.url.replace(/^https:\/\/[^/]+/, '')))));
+    e && caja, e && el('p', 'p-ayuda', 'Sirve una vez y caduca en 7 días. Mándaselo solo a la tienda: quien lo abra entra. Si sacas otro, este deja de valer.'),
+    e && el('div', 'p-fila', 'share' in navigator && boton('Compartir', () => { navigator.share({ text: `Hola, ${x.contacto || x.nombre}: esta es tu zona de tienda GOCHIO. Entra aquí, el enlace es solo para ti:\n${e.url}` }).catch(() => { /* lo ha cerrado */ }); }, 'btn', 'arrow'), boton('Copiar enlace', () => copiar(e.url), 'share' in navigator ? 'btn btn-ghost' : 'btn'), PREVIA && boton('Abrirlo como la tienda', () => ir(e.url.replace(/^https:\/\/[^/]+/, '')))));
 }
 function unaTienda(): Hijo[] {
   const x = t.find((y) => y.id === ficha);
