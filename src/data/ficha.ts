@@ -22,7 +22,7 @@ const COMUNES = ['No mires directamente al sol ni a luces artificiales intensas.
 export const NOCHE = 'No son aptas para conducir de noche ni con poca luz.';
 const CAJA = ['Las gafas', 'Funda dura', 'Funda blanda', 'Paño de microfibra', 'Hoja de instrucciones con tu código de acceso', 'Caja de cartón'];
 export const porLinea: Record<FamilyId, { montura: string; lente: string; advertencias: string[]; caja: string[] }> = {
-  air: { montura: MONTURA, lente: 'Policarbonato (PC)', advertencias: ['No son unas gafas de sol: no protegen del sol.', ...COMUNES], caja: ['Las gafas', 'Funda blanda', 'Tarjeta de información', 'Caja transparente de PVC'] },
+  air: { montura: MONTURA, lente: 'Policarbonato (PC)', advertencias: ['No son unas gafas de sol: no protegen del sol.', ...COMUNES], caja: ['Las gafas', 'Funda blanda', 'Tarjeta de información con tu código de acceso', 'Caja transparente de PVC'] },
   // Sin decir cuánto tardan: no hay ensayo del tiempo de cambio.
   alba: { montura: MONTURA, lente: 'Policarbonato (PC)', advertencias: [NOCHE, 'No se aclaran al instante: al entrar en un túnel o en un interior siguen oscuras un tiempo.', ...COMUNES], caja: CAJA },
   zenit: { montura: MONTURA, lente: 'TAC', advertencias: [NOCHE, ...COMUNES], caja: CAJA },
