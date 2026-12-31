@@ -1,0 +1,205 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { mediosDePago, venta, dato } from '../data/legal';
+---
+<Base privada title="Tu cesta" description="Tu cesta de GOCHIO.">
+  <section class="section-tight co">
+    <div class="wrap co-grid">
+      <div>
+        <h1 class="display co-h">Tu cesta</h1>
+        <div class="co-empty" data-co-empty hidden>
+          <p class="lead">Todavía no has añadido ninguna gafa.</p>
+          <a class="btn" href="/elige">Elige tu lente <Icon name="arrow" /></a>
+        </div>
+        <p class="co-aviso" data-co-aviso role="status" hidden></p>
+        <ul class="co-lines" data-co-lines></ul>
+
+        <form class="co-form" data-co-form novalidate hidden>
+          <h2 class="title">Datos de envío</h2>
+          <p class="note muted">El teléfono es solo para la entrega.</p>
+          <div class="fields">
+            <div class="field"><label for="co-email">Email</label><input class="input" id="co-email" name="email" type="email" autocomplete="email" required /></div>
+            <div class="field half"><label for="co-name">Nombre</label><input class="input" id="co-name" name="name" autocomplete="given-name" required /></div>
+            <div class="field half"><label for="co-last">Apellidos</label><input class="input" id="co-last" name="last" autocomplete="family-name" required /></div>
+            <div class="field"><label for="co-addr">Dirección</label><input class="input" id="co-addr" name="address" autocomplete="street-address" required /></div>
+            <div class="field third"><label for="co-zip">Código postal</label><input class="input" id="co-zip" name="zip" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{5}" required /></div>
+            <div class="field third"><label for="co-city">Población</label><input class="input" id="co-city" name="city" autocomplete="address-level2" required /></div>
+            <div class="field third"><label for="co-phone">Teléfono</label><input class="input" id="co-phone" name="phone" type="tel" autocomplete="tel" required /></div>
+          </div>
+          <h2 class="title">Pago</h2>
+          <div class="pay-box">
+            <Icon name="lock" />
+            <p>Pagas en la página segura de Stripe. GOCHIO no ve ni guarda los datos de tu tarjeta. <strong>{mediosDePago.join(' · ')}</strong></p>
+          </div>
+          <p class="note muted">Preparación: <span class:list={{ pending: !venta.preparacion }}>{dato(venta.preparacion, 'plazo')}</span>. Entrega: <span class:list={{ pending: !venta.entrega }}>{dato(venta.entrega, 'plazo')}</span>. Tienes 14 días para devolverlas y el envío de vuelta lo pagas tú: <a href="/desistimiento">cómo hacerlo</a>.</p>
+          <label class="check"><input type="checkbox" name="terms" required /> <span>He leído y acepto las <a href="/legal/condiciones" target="_blank" rel="noopener">condiciones de venta</a> y la <a href="/legal/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
+          <button class="btn co-pay" type="submit"><Icon name="lock" /> <span>Ir al pago · <span data-co-total-btn></span></span></button>
+          <p class="form-msg" role="status" data-co-msg></p>
+        </form>
+      </div>
+
+      <aside class="co-sum" data-co-sum hidden aria-labelledby="sum-h">
+        <h2 id="sum-h" class="title">Resumen</h2>
+        <dl>
+          <div><dt>Subtotal</dt><dd class="num" data-co-sub></dd></div>
+          <div><dt>Envío <small class="muted" data-co-zona></small></dt><dd class="num" data-co-envio></dd></div>
+          <div class="tot"><dt>Total <small class="muted" data-co-nota>IVA incluido</small></dt><dd class="num" data-co-total></dd></div>
+          <div class="vat"><dt>De los que IVA (21 %)</dt><dd class="num" data-co-vat></dd></div>
+        </dl>
+        <ul class="sum-perks">
+          <li><Icon name="truck" /> Precio del envío según tu dirección</li>
+          <li><Icon name="return" /> 14 días para devolverlas</li>
+          <li><Icon name="shield" /> 3 años de garantía legal</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { read, renderLines, total, count, eur, item, ponerPrecios } from '../scripts/cart';
+  import { ZONAS, costeEnvio, enviosBase, minimo, zonaDe } from '../data/envio';
+  import { enviar, estadoTienda, ir, parametros } from '../scripts/api';
+  const list = document.querySelector<HTMLElement>('[data-co-lines]')!;
+  const empty = document.querySelector<HTMLElement>('[data-co-empty]')!;
+  const form = document.querySelector<HTMLFormElement>('[data-co-form]')!;
+  const sum = document.querySelector<HTMLElement>('[data-co-sum]')!;
+  const msg = document.querySelector<HTMLElement>('[data-co-msg]')!;
+  const cp = form.querySelector<HTMLInputElement>('#co-zip')!;
+  let envios = enviosBase;
+  let cobro = 0; // en céntimos: lo que el cliente está viendo, y lo único que se le puede cobrar
+  const paint = () => {
+    const lines = read();
+    const has = lines.length > 0;
+    renderLines(list, lines);
+    empty.hidden = has;
+    form.hidden = !has;
+    sum.hidden = !has;
+    // El envío sale del código postal: hasta que no está, no se da un total como definitivo.
+    const zona = zonaDe(cp.value.trim());
+    const gafas = Math.round(total(lines) * 100);
+    const envio = zona ? costeEnvio(envios, zona, count(lines)) : null;
+    cobro = gafas + (envio ?? 0);
+    const t = cobro / 100;
+    document.querySelector('[data-co-envio]')!.textContent = envio === null ? `desde ${eur(minimo(envios) / 100)}` : eur(envio / 100);
+    document.querySelector('[data-co-zona]')!.textContent = zona ? ZONAS.find((z) => z.id === zona)!.nombre : 'Pon tu código postal';
+    document.querySelector('[data-co-nota]')!.textContent = zona ? 'IVA incluido' : 'IVA incluido, sin envío';
+    document.querySelector('[data-co-sub]')!.textContent = eur(gafas / 100);
+    document.querySelector('[data-co-total]')!.textContent = eur(t);
+    document.querySelector('[data-co-total-btn]')!.textContent = zona ? eur(t) : `${eur(t)} + envío`;
+    document.querySelector('[data-co-vat]')!.textContent = eur(Math.round((t - t / 1.21) * 100) / 100);
+  };
+  const aviso = document.querySelector<HTMLElement>('[data-co-aviso]')!;
+  const pagar = form.querySelector<HTMLButtonElement>('.co-pay')!;
+  const avisar = (t: string) => { aviso.textContent = t; aviso.hidden = !t; };
+  const fallo = (t: string) => { msg.dataset.state = 'error'; msg.textContent = t; };
+  let abierta = false;
+  let stock: Record<string, number> = {};
+  const revisar = () => {
+    const faltan = read().filter((l) => (stock[l.slug] ?? 0) < l.qty);
+    pagar.disabled = !abierta || faltan.length > 0;
+    if (!abierta) return;
+    avisar(faltan.length ? `No quedan suficientes ${faltan.map((l) => item(l.slug)?.name).join(' ni ')}. Cambia la cantidad o quítalas para seguir.` : prueba ? 'Tienda en pruebas: no se cobra ni se envía nada.' : '');
+  };
+  let prueba = false;
+  window.addEventListener('cart:change', () => { paint(); revisar(); });
+  paint();
+  if (parametros().get('pago') === 'cancelado') {
+    msg.textContent = 'No has terminado el pago y no se te ha cobrado nada. Tu cesta sigue aquí.';
+  }
+  // Los datos de envío se recuerdan mientras la pestaña esté abierta, por si vuelve del pago.
+  const GUARDA = 'gochio-envio';
+  try {
+    const d = JSON.parse(sessionStorage.getItem(GUARDA) || '{}');
+    form.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])').forEach((i) => { if (d[i.name]) i.value = d[i.name]; });
+  } catch { /* sin almacenamiento */ }
+  cp.addEventListener('input', paint);
+  paint();
+
+  const cargar = () => estadoTienda().then((e) => {
+    abierta = e.tienda === 'abierta';
+    prueba = e.prueba;
+    stock = e.stock;
+    if (e.envios) envios = e.envios;
+    if (e.precios) ponerPrecios(e.precios); else paint();
+    if (!abierta) avisar('La venta online todavía no está abierta. Guardamos tu cesta en este navegador.');
+    revisar();
+  });
+  pagar.disabled = true;
+  cargar();
+
+  let enviando = false;
+  form.addEventListener('input', (e) => {
+    const i = e.target as HTMLInputElement;
+    if (i.getAttribute('aria-invalid') === 'true' && i.checkValidity()) i.setAttribute('aria-invalid', 'false');
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (enviando || pagar.disabled) return;
+    let bad: HTMLInputElement | null = null;
+    form.querySelectorAll('input').forEach((i) => {
+      const ok = i.checkValidity();
+      i.setAttribute('aria-invalid', String(!ok));
+      if (!ok && !bad) bad = i;
+    });
+    if (bad) {
+      fallo((bad as HTMLInputElement).type === 'checkbox' ? 'Falta aceptar las condiciones de venta.' : 'Revisa los campos marcados.');
+      (bad as HTMLInputElement).focus();
+      return;
+    }
+    const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    let anterior: string | null = null;
+    try { sessionStorage.setItem(GUARDA, JSON.stringify(d)); anterior = sessionStorage.getItem('gochio-pago'); } catch { /* sin almacenamiento */ }
+    enviando = true;
+    pagar.disabled = true;
+    msg.dataset.state = '';
+    msg.textContent = 'Abriendo el pago seguro…';
+    const r = await enviar('pedido', { ...d, terms: true, lineas: read(), total: cobro, anterior });
+    if (r.ok && r.data.url) {
+      try { if (r.data.sesion) sessionStorage.setItem('gochio-pago', r.data.sesion); } catch { /* sin almacenamiento */ }
+      ir(r.data.url);
+      return;
+    }
+    enviando = false;
+    pagar.disabled = false;
+    fallo(r.data.error);
+    const campo = r.data.campo && form.querySelector<HTMLInputElement>(`[name="${r.data.campo}"]`);
+    if (campo) { campo.setAttribute('aria-invalid', 'true'); campo.focus(); }
+    if (r.data.agotadas || r.data.cerrada || r.data.precio) cargar();
+  });
+  // Si vuelve con el botón «atrás», la página puede venir congelada: se reactiva.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { enviando = false; msg.textContent = ''; paint(); cargar(); } });
+</script>
+
+<style>
+  .co { padding-top: clamp(1.5rem, 1rem + 2vw, 3rem); }
+  .co-grid { display: grid; gap: 2.5rem; }
+  .co-grid > * { min-width: 0; }
+  @media (min-width: 960px) { .co-grid { grid-template-columns: 1.5fr 1fr; align-items: start; } .co-sum { position: sticky; top: 5.5rem; } }
+  .co-h { font-size: var(--step-4); margin-bottom: 1.5rem; }
+  .co-empty { display: grid; gap: 1rem; justify-items: start; }
+  .co-empty[hidden], .co-form[hidden], .co-sum[hidden] { display: none; }
+  .co-lines { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+  .co-form { margin-top: 2.5rem; display: grid; gap: 1.2rem; }
+  .co-form .title { margin-top: 1rem; }
+  .fields { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+  .field { grid-column: span 6; }
+  @media (min-width: 640px) { .half { grid-column: span 3; } .third { grid-column: span 2; } }
+  .pay-box { display: flex; gap: .8rem; align-items: center; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--white); }
+  .pay-box p { margin: 0; }
+  .pay-box :global(svg) { width: 1.3rem; height: 1.3rem; flex: none; }
+  .note { font-size: .9rem; margin: 0; }
+  .co-aviso { padding: .9rem 1.1rem; border: 1px solid var(--ink); border-radius: var(--radius); background: var(--white); margin: 0 0 1.5rem; }
+  .co-pay { min-height: 3.4rem; width: 100%; }
+  .co-pay :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .co-sum { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .co-sum dl { margin: 1rem 0 0; }
+  .co-sum dl div { display: flex; justify-content: space-between; padding-block: .6rem; border-top: 1px solid var(--line); }
+  .co-sum dd { margin: 0; }
+  .co-sum .tot { font-weight: 700; font-size: var(--step-1); }
+  .co-sum .vat { color: var(--ink-2); font-size: .88rem; border-top: 0; padding-top: 0; }
+  .sum-perks { list-style: none; display: grid; gap: .6rem; margin-top: 1.2rem; font-size: .9rem; }
+  .sum-perks li { display: flex; gap: .6rem; align-items: center; }
+  .sum-perks :global(svg) { width: 1.15rem; height: 1.15rem; }
+</style>

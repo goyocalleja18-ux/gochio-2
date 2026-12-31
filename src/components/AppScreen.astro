@@ -1,0 +1,80 @@
+---
+// Pantalla de la app GOCHIO (prototipo) con los nombres de la gama puestos encima en texto real.
+// Las capturas de src/assets/app/sin-texto/ no llevan ningún nombre de línea ni de variante:
+// los nombres salen de src/data/coleccion.ts, así que un cambio de nombre se ve aquí solo.
+import { getImage } from 'astro:assets';
+import { families, productByCode } from '../data/coleccion';
+import gafasImg from '../assets/app/sin-texto/gafas.jpg';
+import hoyImg from '../assets/app/sin-texto/hoy-mar.jpg';
+import lenteImg from '../assets/app/sin-texto/lente-mar.jpg';
+import planImg from '../assets/app/sin-texto/plan.jpg';
+
+export type ScreenId = 'gafas' | 'hoy' | 'lente' | 'plan';
+interface Props {
+  screen: ScreenId;
+  sizes?: string;
+  loading?: 'lazy' | 'eager';
+  class?: string;
+  [attr: string]: unknown;
+}
+const { screen, sizes = '(min-width: 900px) 300px, 62vw', loading = 'lazy', class: cls, ...rest } = Astro.props;
+
+// La gafa que sale en las capturas: montura negra y lente azul (GC-006).
+const shown = productByCode('gc-006');
+const line = families.find((f) => f.id === shown.family)!;
+const air = families.find((f) => f.id === 'air')!;
+
+const data = {
+  gafas: { img: gafasImg, alt: `Pantalla «Tus gafas» de la app con unas ${shown.name}` },
+  hoy: { img: hoyImg, alt: `Pantalla «Hoy» de la app: el sol sobre el mar y la recomendación ${shown.name}` },
+  lente: { img: lenteImg, alt: 'Pantalla de la app que compara el mar sin gafas y con lente polarizada' },
+  plan: { img: planImg, alt: `Pantalla «Planificar una salida» de la app, que recomienda ${air.name}` },
+}[screen];
+const small = await getImage({ src: data.img, width: 640, format: 'webp' });
+const big = await getImage({ src: data.img, width: 900, format: 'webp' });
+---
+<div class:list={['as', `as-${screen}`, cls]} {...rest}>
+  <img src={small.src} srcset={`${small.src} 640w, ${big.src} 900w`} sizes={sizes} alt={data.alt} width="900" height="1955" loading={loading} decoding="async" />
+  <div class="as-layer" aria-hidden="true">
+    {screen === 'gafas' && (
+      <>
+        <span class="as-wm">{line.name}</span>
+        <span class="as-name as-name-g"><b>{line.name}</b> <i>{shown.color}</i></span>
+        {families.map((f, i) => <span class={`as-luz as-luz-${i}`}>{f.name}</span>)}
+      </>
+    )}
+    {screen === 'hoy' && <span class="as-name as-name-h">{shown.name}</span>}
+    {screen === 'lente' && families.map((f, i) => <span class={`as-btn as-btn-${i}`}>{f.name}</span>)}
+    {screen === 'plan' && <span class="as-plan">Lleva {air.name}</span>}
+  </div>
+</div>
+
+<style>
+  /* Coordenadas sobre la captura original de 900 × 1955 px: 1cqw = 9 px. */
+  .as { position: relative; container-type: inline-size; aspect-ratio: 900 / 1955; overflow: hidden; background: #000; }
+  .as img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .as-layer { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); font-stretch: 100%; line-height: 1; white-space: nowrap; }
+  .as-layer > span { position: absolute; }
+  .as-wm {
+    left: 50%; top: 18.4%; transform: translateX(-50%);
+    font-size: 26cqw; font-weight: 500; letter-spacing: -0.01em;
+    color: transparent; -webkit-text-stroke: 0.28cqw #2f3237; mix-blend-mode: lighten;
+  }
+  .as-name { font-weight: 700; letter-spacing: -0.045em; }
+  .as-name-g { left: 5cqw; top: 52.4%; font-size: 11.6cqw; }
+  .as-name-g b { color: #f6f7f8; font-weight: inherit; }
+  .as-name-g i { color: #8c8f94; font-style: normal; }
+  .as-luz { top: 79.2%; font-size: 3.6cqw; font-weight: 650; color: #f6f7f8; }
+  .as-luz-0 { left: 5cqw; }
+  .as-luz-1 { left: 35.9cqw; top: 79.7%; }
+  .as-luz-2 { left: 66.8cqw; }
+  .as-name-h {
+    left: 5cqw; top: 54.6%; font-size: 13.6cqw;
+    background: linear-gradient(90deg, #f6f8fa 10%, #a9d8ff 95%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .as-btn { top: 88.75%; font-size: 3.3cqw; font-weight: 650; color: #fff; transform: translateX(-50%); }
+  .as-btn-0 { left: 19.4cqw; }
+  .as-btn-1 { left: 50cqw; }
+  .as-btn-2 { left: 80.6cqw; color: #111316; }
+  .as-plan { left: 28.3cqw; top: 76.9%; font-size: 5.2cqw; font-weight: 700; letter-spacing: -0.03em; color: #f6f7f8; }
+</style>

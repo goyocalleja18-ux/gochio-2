@@ -1,0 +1,6 @@
+---
+// Precio de una línea. Sale con el de coleccion.ts y se pone al día con el de la gestión (src/scripts/tienda.ts).
+import { euro, familyById, type FamilyId } from '../data/coleccion';
+const { linea } = Astro.props as { linea: FamilyId };
+---
+<span data-pvp={linea}>{euro(familyById(linea).price)}</span>

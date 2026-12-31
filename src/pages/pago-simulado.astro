@@ -1,0 +1,29 @@
+---
+// SOLO VISTA PREVIA: ocupa el sitio de la página de pago de Stripe.
+import Base from '../layouts/Base.astro';
+import { mediosDePago } from '../data/legal';
+---
+<Base privada title="Pago de ejemplo">
+  <section class="section-tight"><div class="wrap ps">
+    <h1 class="display">Aquí se paga.</h1>
+    <p class="lead">En la web publicada, esta página es la de Stripe, con tu logo y estos métodos: {mediosDePago.join(', ')}.</p>
+    <p class="ps-t">Total: <strong class="num" data-t></strong></p>
+    <div class="cluster"><button class="btn" type="button" data-si>Simular que paga</button><button class="btn btn-ghost" type="button" data-no>Simular que se arrepiente</button></div>
+    <p class="muted">Esto es una simulación. No se piden datos de tarjeta ni se cobra nada.</p>
+  </div></section>
+</Base>
+<script>
+  import { ir, parametros } from '../scripts/api';
+  import { eur } from '../scripts/ui';
+  if (import.meta.env.PUBLIC_VISTA_PREVIA === '1') {
+    const s = parametros().get('s') ?? '';
+    import('../previa/servidor').then(async (m) => {
+      const x = await m.sesionDePago(s);
+      if (!x) return ir('/carrito');
+      document.querySelector('[data-t]')!.textContent = eur(x.total);
+      document.querySelector('[data-si]')!.addEventListener('click', async () => { await m.pagarDeMentira(s); ir(`/pedido/gracias?s=${s}`); });
+      document.querySelector('[data-no]')!.addEventListener('click', () => ir('/carrito?pago=cancelado'));
+    });
+  }
+</script>
+<style>.ps { display: grid; gap: 1.25rem; justify-items: start; max-width: 46rem; } .ps-t { font-size: var(--step-2); margin: 0; }</style>

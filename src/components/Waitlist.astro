@@ -1,0 +1,39 @@
+---
+interface Props { id?: string; compact?: boolean; model?: string; dark?: boolean; modelos?: string[] }
+const { id = 'wl', compact = false, model, dark = false, modelos } = Astro.props;
+---
+<form class:list={['wl', { 'wl-compact': compact }]} data-form data-done="Hecho. Te escribiremos solo cuando haya algo que contar." action="#" method="post">
+  <input type="hidden" name="_tipo" value="novedades" />
+  <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true" />
+  <div class="wl-row">
+    <div class="field wl-email">
+      <label for={`${id}-email`} class:list={[{ 'sr-only': compact }]}>Tu email</label>
+      <input id={`${id}-email`} class="input" type="email" name="email" required autocomplete="email" placeholder="tu@email.com" />
+    </div>
+    {modelos && (
+      <div class="field">
+        <label for={`${id}-modelo`}>¿Cuál quieres?</label>
+        <select id={`${id}-modelo`} class="input" name="modelo">
+          <option value="">Todavía no lo sé</option>
+          {modelos.map((m) => <option>{m}</option>)}
+        </select>
+      </div>
+    )}
+    {compact && model && <input type="hidden" name="modelo" value={model} />}
+    <button class="btn" type="submit">{model ? 'Avísame' : 'Apuntarme'}</button>
+  </div>
+  <label class="check">
+    <input type="checkbox" name="consentimiento" value="si" required />
+    <span>{model ? `Avisadme por email cuando se puedan comprar las ${model} y con novedades de GOCHIO.` : 'Avisadme por email cuando se puedan comprar las GOCHIO y con novedades de la marca.'} Puedo darme de baja en cada email. He leído la <a href="/legal/privacidad">política de privacidad</a>.</span>
+  </label>
+  <p class="form-msg" data-msg role="status" aria-live="polite"></p>
+</form>
+<style>
+  .wl { display: grid; gap: .9rem; max-width: 40rem; }
+  .wl-row { display: grid; gap: .75rem; align-items: end; }
+  @media (min-width: 640px) {
+    .wl-row { grid-template-columns: 1fr auto; }
+    .wl:not(.wl-compact) .wl-row { grid-template-columns: 1.2fr 1fr auto; }
+  }
+  .wl .btn { min-height: 3rem; }
+</style>

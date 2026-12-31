@@ -1,0 +1,91 @@
+---
+// Zona privada de cada tienda. Entra con su email y la contraseña que ella misma pone.
+import '../../styles/panel.css';
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import Fotos from '../../components/Fotos.astro';
+const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
+---
+<Base privada title="Acceso para tiendas" description="Zona privada para tiendas GOCHIO: stock, pedidos y facturas.">
+  <Fotos />
+  <section class="section-tight login-sec" data-fuera>
+    <div class="wrap login-grid">
+      <div>
+        <div class="hourmark"><span class="t num">B2B</span><span class="l">Tiendas GOCHIO</span></div>
+        <h1 class="display login-h lines"><span><span style="--i:0">Tu tienda,</span></span><span><span style="--i:1">sin llamadas.</span></span></h1>
+        <p class="lead" data-reveal style="--i:1">Cada tienda tiene su cuenta. Desde aquí haces los pedidos, ves tus gafas y tienes tus albaranes y facturas cuando quieras.</p>
+        <ul class="login-feats" data-reveal style="--i:2">
+          <li><Icon name="bag" /> <span><strong>Pide en dos toques.</strong> Elige modelos y cantidades y confirma. Sin escribirnos.</span></li>
+          <li><Icon name="box" /> <span><strong>Tu stock, al día.</strong> Lo que te hemos enviado y lo que has vendido.</span></li>
+          <li><Icon name="doc" /> <span><strong>Albaranes y facturas.</strong> Todos tus documentos, en un sitio.</span></li>
+        </ul>
+      </div>
+      <div class="login-card">
+        <div data-ver="entrar">
+          <h2 class="title">Entrar</h2>
+          <form class="login-form" data-entrar novalidate>
+            <div class="field"><label for="l-email">Email de la tienda</label><input class="input" id="l-email" type="email" autocomplete="username" required /></div>
+            <div class="field"><label for="l-pass">Contraseña</label><input class="input" id="l-pass" type="password" autocomplete="current-password" required /></div>
+            <button class="btn" type="submit"><Icon name="lock" /> Entrar</button>
+            <button class="p-volver" type="button" data-a="olvidada">He olvidado mi contraseña</button>
+          </form>
+          {previa && <div class="demo-note"><p><strong>Vista previa.</strong> Mira cómo lo ve cada tipo de tienda:</p><div class="demo-b" data-ejemplos></div></div>}
+          <p class="login-alt muted">¿Aún no vendes GOCHIO? <a href="/distribuidores">Hazte distribuidor</a></p>
+        </div>
+        <div data-ver="olvidada" hidden>
+          <h2 class="title">Contraseña nueva</h2>
+          <p class="login-p">Escribe el email de tu tienda y te mandamos un enlace para poner otra.</p>
+          <form class="login-form" data-olvidada novalidate>
+            <div class="field"><label for="o-email">Email de la tienda</label><input class="input" id="o-email" type="email" autocomplete="username" required /></div>
+            <button class="btn" type="submit">Enviarme el enlace</button>
+            <button class="p-volver" type="button" data-a="entrar">Volver a entrar</button>
+          </form>
+        </div>
+        <div data-ver="poner" hidden>
+          <h2 class="title">Hola, <span data-inv-nombre></span></h2>
+          <p class="login-p">Pon la contraseña que quieras. A partir de ahora entrarás con ella y con <strong data-inv-email></strong>.</p>
+          <form class="login-form" data-poner novalidate>
+            <input type="email" autocomplete="username" data-inv-user hidden />
+            <div class="field"><label for="n-pass">Tu contraseña (10 caracteres o más)</label><input class="input" id="n-pass" type="password" autocomplete="new-password" minlength="10" required /></div>
+            <label class="check"><input type="checkbox" data-mostrar /><span>Ver lo que escribo</span></label>
+            <button class="btn" type="submit"><Icon name="check" /> Guardar y entrar</button>
+          </form>
+        </div>
+        <p class="form-msg" role="status" data-login-msg></p>
+      </div>
+    </div>
+  </section>
+  <div class="pp" data-dentro hidden>
+    <aside class="pp-side">
+      <div class="pp-shop"><p class="pp-shop-n" data-nombre></p><p class="pp-shop-t" data-tipo></p></div>
+      <nav class="pp-nav" aria-label="Tu tienda" data-nav></nav>
+      <div class="pp-side-foot"><button type="button" data-salir>Salir</button></div>
+    </aside>
+    <div class="pp-main" tabindex="-1" data-main><div class="pp-view" data-zona></div></div>
+    <div class="pp-msg" role="status" data-msg></div>
+  </div>
+</Base>
+<script>
+  import '../../scripts/profesionales';
+</script>
+<style>
+  .login-sec { padding-block: clamp(2rem, 1rem + 4vw, 5rem) var(--section); }
+  .login-grid { display: grid; gap: 3rem; align-items: center; }
+  .login-grid > * { min-width: 0; }
+  @media (min-width: 960px) { .login-grid { grid-template-columns: 1.1fr 1fr; } }
+  .login-h { font-size: clamp(2.3rem, 1.4rem + 4.6vw, 7rem); margin-bottom: 1.5rem; }
+  .login-feats { list-style: none; display: grid; gap: 1rem; margin-top: 2rem; }
+  .login-feats li { display: flex; gap: .8rem; align-items: flex-start; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .login-feats :global(svg) { width: 1.3rem; height: 1.3rem; flex: none; margin-top: .15rem; }
+  .login-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1.5rem, 1rem + 2vw, 2.5rem); box-shadow: 0 30px 60px -30px rgba(21,23,26,.25); }
+  .login-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  .login-form .btn :global(svg) { width: 1.1rem; height: 1.1rem; }
+  .demo-note { margin-top: 1rem; padding: 1rem; border-radius: var(--radius); background: var(--paper-2); font-size: .9rem; }
+  .demo-note p { margin: 0; }
+  .login-alt { margin: 1.25rem 0 0; font-size: .9rem; }
+  [data-fuera][hidden], .login-card [hidden] { display: none; }
+  .login-p { margin: .6rem 0 0; }
+  .demo-b { display: grid; gap: .5rem; margin-top: .75rem; }
+  .login-card > .form-msg { margin-top: .75rem; }
+  @media (max-width: 959px) { .login-card { order: -1; } .login-grid { gap: 2.5rem; } }
+</style>

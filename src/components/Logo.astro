@@ -1,0 +1,17 @@
+---
+import crown from '../assets/logo/crown.svg?raw';
+import word from '../assets/logo/wordmark.svg?raw';
+interface Props { variant?: 'full' | 'crown' | 'word'; class?: string; label?: boolean }
+const { variant = 'full', class: cls = '', label = true } = Astro.props;
+const strip = (s: string) => s.replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
+---
+<span class:list={['logo', `logo-${variant}`, cls]} role={label ? 'img' : undefined} aria-label={label ? 'GOCHIO' : undefined}>
+  {variant !== 'word' && <span class="logo-crown" set:html={strip(crown)} />}
+  {variant !== 'crown' && <span class="logo-word" set:html={strip(word)} />}
+</span>
+<style>
+  .logo { display: inline-flex; align-items: center; gap: .55em; color: currentColor; line-height: 0; }
+  .logo :global(svg) { height: 100%; width: auto; }
+  .logo-crown { height: 1.05em; display: block; }
+  .logo-word { height: .82em; display: block; }
+</style>

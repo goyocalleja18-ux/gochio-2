@@ -1,0 +1,43 @@
+---
+// Página privada para llevar la tienda. Sin la contraseña el servidor no entrega ningún dato.
+import '../styles/global.css';
+import '../styles/panel.css';
+import BarraPrevia from '../components/BarraPrevia.astro';
+import Fotos from '../components/Fotos.astro';
+const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Gestión · GOCHIO</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    {previa && <BarraPrevia aqui="gestion" />}
+    <Fotos />
+    <form class="p-login" data-login hidden>
+      <h1 class="title">Gestión de GOCHIO</h1>
+      <div class="field"><label for="g-c">Contraseña</label><input class="input" id="g-c" type="password" autocomplete="current-password" required /></div>
+      <button class="btn" type="submit">Entrar</button>
+      <p class="form-msg" role="alert" data-login-msg></p>
+    </form>
+    <div class="pp pp-sola" data-panel hidden>
+      <aside class="pp-side">
+        <div class="pp-shop"><p class="pp-shop-n">Gestión de GOCHIO</p></div>
+        <nav class="pp-nav" aria-label="Secciones" data-nav></nav>
+        <div class="pp-side-foot">
+          {previa && <button type="button" data-reiniciar>Volver a los datos de ejemplo</button>}
+          <button type="button" data-salir hidden={previa}>Salir</button>
+        </div>
+      </aside>
+      <main class="pp-main"><div class="pp-view" data-vista></div></main>
+      <div class="pp-msg" role="status" data-msg></div>
+    </div>
+  </body>
+</html>
+<script>
+  import '../scripts/gestion';
+</script>

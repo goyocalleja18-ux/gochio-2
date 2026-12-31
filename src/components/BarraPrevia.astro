@@ -1,0 +1,33 @@
+---
+// Solo en la vista previa: cambia entre las tres partes de la web.
+const { aqui } = Astro.props as { aqui: 'web' | 'gestion' | 'tiendas' };
+const partes = [
+  { id: 'web', href: '/', t: 'La web' },
+  { id: 'gestion', href: '/gestion', t: 'Tu gestión' },
+  { id: 'tiendas', href: '/profesionales', t: 'Lo que ve una tienda' },
+];
+---
+<nav class="bp" aria-label="Partes de la vista previa">
+  <ul>{partes.map((p) => <li><a href={p.href} aria-current={p.id === aqui ? 'page' : undefined}>{p.t}</a></li>)}</ul>
+  <p>Vista previa privada. Datos de ejemplo, sin cobros ni emails reales.</p>
+</nav>
+<script is:inline>
+  // Si el navegador no deja guardar datos en este enlace, se guardan en la propia pestaña para que la prueba siga entre páginas.
+  (function () {
+    try { localStorage.setItem('_p', '1'); localStorage.removeItem('_p'); sessionStorage.length; return; } catch (e) { /* sigue */ }
+    var m = {};
+    try { m = JSON.parse(window.name) || {}; } catch (e) { /* vacío */ }
+    var g = function () { window.name = JSON.stringify(m); };
+    var s = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); g(); }, removeItem: function (k) { delete m[k]; g(); } };
+    ['localStorage', 'sessionStorage'].forEach(function (n) { try { Object.defineProperty(window, n, { value: s, configurable: true }); } catch (e) { /* nada */ } });
+  })();
+</script>
+<style>
+  .bp { background: var(--ink); color: var(--paper); font-size: .82rem; display: flex; flex-wrap: wrap; gap: .2rem 1.5rem; align-items: center; justify-content: space-between; padding: .35rem var(--gutter); }
+  .bp ul { list-style: none; display: flex; gap: .3rem; margin: 0; padding: 0; }
+  .bp a { display: block; padding: .5rem .8rem; color: inherit; text-decoration: none; font-weight: 600; border-radius: 99px; white-space: nowrap; }
+  .bp a[aria-current] { background: var(--paper); color: var(--ink); }
+  .bp p { margin: 0; opacity: .8; }
+  @media (max-width: 700px) { .bp p { font-size: .75rem; padding-bottom: .3rem; } .bp a { padding-inline: .65rem; } }
+  @media print { .bp { display: none; } }
+</style>
