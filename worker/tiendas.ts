@@ -151,7 +151,9 @@ function salir(env: Env, id: string, seguimiento: string, recibido = false) {
     .bind(recibido ? 'recibido' : 'enviado', t, recibido ? t : null, seguimiento, anoDe(t), id)];
 }
 
-/** Revisión de 15 días: compara lo que debería haber con lo que hay y cierra el periodo para facturar. */
+const MOTIVOS = ['rota', 'perdida', 'devuelta', 'nose'];
+/** Revisión de 15 días: la tienda cuenta lo que le queda y lo que falta se da por vendido.
+ *  Lo que diga en `aparte` ({ código: { n, motivo } }) no cuenta como venta hasta que lo decida GOCHIO. */
 async function revisar(env: Env, cat: Catalogo, t: Tienda, c: Record<string, unknown>, por: Quien) {
   if (t.tipo !== 'deposito') throw new Aviso(409, 'Esta tienda compra las gafas: no tiene revisión.');
   if (await env.DB.prepare(`SELECT 1 FROM pedidos_tienda WHERE tienda = ? AND estado = 'enviado' AND tipo = 'deposito'`).bind(t.id).first()) throw new Aviso(409, 'Hay un envío en camino. Confirma antes si ha llegado.');
@@ -160,17 +162,25 @@ async function revisar(env: Env, cat: Catalogo, t: Tienda, c: Record<string, unk
   const hay = cantidades(cat, c.hay, true);
   if (!Object.keys(debe).length && !(await env.DB.prepare('SELECT 1 FROM ventas WHERE tienda = ? AND revision IS NULL').bind(t.id).first())) throw new Aviso(409, 'No hay gafas en depósito que revisar.');
   for (const p of cat) if ((debe[p.code] ?? 0) !== (visto[p.code] ?? 0)) throw new Aviso(409, 'El stock ha cambiado mientras revisabas. Míralo otra vez.', { recargar: true });
+  // Una página abierta de antes no sabe que lo que falta se factura: que la recargue.
+  if (!c.aparte || typeof c.aparte !== 'object') throw new Aviso(409, 'Hemos mejorado la revisión. Recarga la página y cuenta otra vez.');
+  const aparte = c.aparte as Record<string, { n?: unknown; motivo?: unknown } | undefined>;
   const vendidas: Cants = {};
   const dudas: Cants = {};
+  const motivos: Record<string, string> = {};
   const { results: sin } = await env.DB.prepare(`SELECT code, SUM(qty) AS q FROM ventas WHERE tienda = ? AND revision IS NULL AND clase = 'venta' GROUP BY code`).bind(t.id).all<{ code: string; q: number }>();
   for (const [k, d] of Object.entries(debe)) {
     if (hay[k] === undefined) throw new Aviso(400, `Falta contar ${articulo(cat, k).name}. Si no queda ninguna, pon 0.`);
     const falta = d - hay[k];
     if (falta > 0) {
-      const motivo = (c.motivos as Record<string, unknown> | undefined)?.[k];
-      if (motivo === 'vendidas') vendidas[k] = falta;
-      else if (motivo === 'nose') dudas[k] = falta;
-      else throw new Aviso(400, `Di qué ha pasado con ${falta} ${articulo(cat, k).name}.`);
+      const n = aparte[k]?.n ?? 0;
+      if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > falta) throw new Aviso(400, `De ${articulo(cat, k).name} faltan ${falta}: no puede haber más sin vender.`);
+      if (n) {
+        if (!MOTIVOS.includes(String(aparte[k]!.motivo))) throw new Aviso(400, `Di qué ha pasado con las ${articulo(cat, k).name} que no se han vendido.`);
+        dudas[k] = n as number;
+        motivos[k] = String(aparte[k]!.motivo);
+      }
+      if (falta > (n as number)) vendidas[k] = falta - (n as number);
     } else if (falta < 0) {
       // Hay de más: solo cuadra si se apuntó como vendida alguna que sigue en la tienda.
       if (-falta > (sin.find((s) => s.code === k)?.q ?? 0)) throw new Aviso(409, `Hay ${-falta} ${articulo(cat, k).name} de más de las que constan. Cuéntalas otra vez y, si es así, escribe a GOCHIO.`);
@@ -180,7 +190,7 @@ async function revisar(env: Env, cat: Catalogo, t: Tienda, c: Record<string, unk
   const id = `R-${codigo(8)}`;
   const s = ahora();
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO revisiones (id, tienda, creado, por, estado, detalle) VALUES (?, ?, ?, ?, ?, ?)').bind(id, t.id, s, por, Object.keys(dudas).length ? 'dudas' : 'ok', JSON.stringify({ debe, hay, dudas })),
+    env.DB.prepare('INSERT INTO revisiones (id, tienda, creado, por, estado, detalle) VALUES (?, ?, ?, ?, ?, ?)').bind(id, t.id, s, por, Object.keys(dudas).length ? 'dudas' : 'ok', JSON.stringify({ debe, hay, dudas, motivos })),
     ...Object.entries(vendidas).map(([k, q]) => env.DB.prepare('INSERT INTO ventas (id, tienda, creado, code, qty) VALUES (?, ?, ?, ?, ?)').bind(`V-${codigo(10)}`, t.id, s, k, q)),
     env.DB.prepare('UPDATE ventas SET revision = ? WHERE tienda = ? AND revision IS NULL').bind(id, t.id),
   ]).catch((e) => { throw /UNIQUE/i.test(String(e)) ? new Aviso(409, 'La revisión anterior está pendiente: GOCHIO tiene que mirar unas gafas que faltaban.') : e; });
@@ -264,8 +274,15 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
     const r = await env.DB.prepare(`SELECT * FROM revisiones WHERE id = ? AND estado = 'dudas'`).bind(String(c.id)).first<Revision>();
     if (!r) throw new Aviso(409, 'Eso ya estaba decidido.');
     const { dudas } = JSON.parse(r.detalle) as { dudas: Cants };
+    // Por modelo: se cobra, no se cobra, o ha vuelto a GOCHIO y se suma a su stock.
+    const que = (c.decide ?? {}) as Record<string, unknown>;
+    if (Object.keys(dudas).some((k) => !['cobrar', 'baja', 'stock'].includes(String(que[k])))) throw new Aviso(400, 'Elige qué haces con cada gafa.');
+    const de = await leerTienda(env, r.tienda);
     await env.DB.batch([
-      ...Object.entries(dudas).map(([k, q]) => env.DB.prepare('INSERT INTO ventas (id, tienda, creado, code, qty, clase, revision) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(`${r.id}:${k}`, r.tienda, ahora(), k, q, c.cobrar === true ? 'venta' : 'baja', r.id)),
+      ...Object.entries(dudas).flatMap(([k, q]) => [
+        env.DB.prepare('INSERT INTO ventas (id, tienda, creado, code, qty, clase, revision) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(`${r.id}:${k}`, r.tienda, ahora(), k, q, que[k] === 'cobrar' ? 'venta' : 'baja', r.id),
+        ...(que[k] === 'stock' ? mover(env, k, q, `Devueltas por ${de.nombre}`) : []),
+      ]),
       env.DB.prepare(`UPDATE revisiones SET estado = 'ok' WHERE id = ?`).bind(r.id),
     ]);
   } else if (ruta === 'facturar') await facturar(env, cat, c, avisarTienda);
@@ -414,7 +431,7 @@ export async function zonaTiendas(env: Env, req: Request, ruta: string, c: Recor
   } else if (ruta === 'revisar') {
     const dudas = await revisar(env, cat, t, c, 'tienda');
     extra.dudas = dudas;
-    await avisarJefe(`revision:${codigo(10)}`, `Revisión de ${t.nombre}`, `${t.nombre} ha hecho su revisión de 15 días.${dudas ? ' OJO: faltan gafas y no saben qué ha pasado.' : ''}`);
+    await avisarJefe(`revision:${codigo(10)}`, `Revisión de ${t.nombre}`, `${t.nombre} ha hecho su revisión de 15 días.${dudas ? ' Hay gafas que faltan y no se han vendido: decide qué haces con ellas en «Facturas».' : ''}`);
   } else if (ruta === 'pedir') {
     await limitar(env, req, 'pedir', 10, 3600);
     const qs = cantidades(paraTienda(cat, t.id), c.lineas);
@@ -447,5 +464,5 @@ export async function recordar(env: Env, origen: string) {
   const s = ahora();
   const avisos = (await resumen(env, await catalogo(env))).filter((t) => t.activa && t.email && t.conClave && t.revisar && t.revisar <= s && t.revisiones[0]?.estado !== 'dudas');
   for (const t of avisos)
-    await apuntar(env, { clave: `revisa:${t.id}:${t.revisar}`, para: t.email, asunto: 'Toca revisar tus gafas GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\nHan pasado 15 días. Cuenta las gafas GOCHIO que tienes y confírmalo. Se tarda un minuto:\n${origen}/profesionales` }).run();
+    await apuntar(env, { clave: `revisa:${t.id}:${t.revisar}`, para: t.email, asunto: 'Toca revisar tus gafas GOCHIO', texto: `Hola, ${t.contacto || t.nombre}:\n\nHan pasado 15 días. Cuenta las gafas GOCHIO que te quedan: las que falten se apuntan solas como vendidas. Se tarda un minuto:\n${origen}/profesionales` }).run();
 }
