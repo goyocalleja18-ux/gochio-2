@@ -11,7 +11,7 @@
 .pp-shop-t { font-size: .82rem; color: var(--on-dusk-2); }
 /* En el móvil, todas las secciones a la vista: nada escondido a un lado. */
 .pp-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
-.pp-nav:is([data-n='5'], [data-n='9']) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pp-nav:is([data-n='5'], [data-n='9'], [data-n='10']) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pp-nav button { position: relative; display: grid; justify-items: center; align-content: center; gap: .3rem; min-height: 3.9rem; padding: .5rem .15rem; border: 0; border-radius: var(--radius); background: var(--dusk-2); color: var(--on-dusk); font: inherit; font-size: .74rem; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; }
 .pp-nav button:hover { background: #3a3f46; }
 .pp-nav button[aria-current], .pp-nav button[aria-current]:hover { background: var(--on-dusk); color: var(--dusk); }
@@ -33,7 +33,7 @@
   .pp-sola .pp-side { top: 0; height: 100dvh; }
   .pp-shop { display: grid; }
   .pp-nav { grid-row: auto; }
-  .pp-nav, .pp-nav:is([data-n='5'], [data-n='9']) { display: flex; flex-direction: column; }
+  .pp-nav, .pp-nav:is([data-n='5'], [data-n='9'], [data-n='10']) { display: flex; flex-direction: column; }
   .pp-nav button { display: flex; justify-items: start; align-items: center; gap: .7rem; min-height: 2.9rem; padding: .6rem .8rem; background: none; color: var(--on-dusk-2); font-size: .94rem; text-align: left; }
   .pp-nav button:not([aria-current]):hover { background: var(--dusk-2); color: var(--on-dusk); }
   .pp-count { position: static; margin-left: auto; }
@@ -171,3 +171,12 @@ button.s-card:hover { border-color: var(--ink); }
 .ot-aparte { grid-column: 1 / -1; color: var(--ink-2); }
 .ot-lente { display: block; font-size: .88rem; font-weight: 600; }
 .p-logo { max-width: 9rem; max-height: 4.5rem; object-fit: contain; justify-self: start; }
+
+/* Emails */
+.gente { list-style: none; margin: 0; padding: 0; }
+.gente li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.gente p { margin: .15rem 0 0; }
+.quita { flex: none; min-height: 2.75rem; padding: 0 .25rem; border: 0; background: none; color: var(--ink-2); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.envios details { border-bottom: 1px solid var(--line); padding: .7rem 0; }
+.envios summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 2rem; }
+.aviso-b { display: grid; gap: .75rem; }

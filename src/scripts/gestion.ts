@@ -7,7 +7,7 @@ let t: D[] = [];
 let vista = 'inicio';
 let ficha: string | null = null; // tienda o modelo abierto; 'nueva' para crear una tienda
 let hechos = false; // en pedidos: por enviar / enviados
-const NAV: [string, string, string][] = [['inicio', 'Inicio', 'home'], ['web', 'Pedidos web', 'bag'], ['ptienda', 'Pedidos tienda', 'truck'], ['albaranes', 'Albaranes', 'doc'], ['stock', 'Stock y precios', 'tag'], ['tiendas', 'Tiendas', 'store'], ['facturas', 'Facturas', 'card'], ['mensajes', 'Mensajes', 'mail'], ['ajustes', 'Ajustes', 'gear']];
+const NAV: [string, string, string][] = [['inicio', 'Inicio', 'home'], ['web', 'Pedidos web', 'bag'], ['ptienda', 'Pedidos tienda', 'truck'], ['albaranes', 'Albaranes', 'doc'], ['stock', 'Stock y precios', 'tag'], ['tiendas', 'Tiendas', 'store'], ['facturas', 'Facturas', 'card'], ['mensajes', 'Mensajes', 'chat'], ['emails', 'Emails', 'mail'], ['ajustes', 'Ajustes', 'gear']];
 
 let reloj = 0;
 const msg = (x: string, mal = false) => {
@@ -77,10 +77,12 @@ const pendientes = () => [
   { va: 'facturas', n: facturables().filter((x) => !x.factura).length, x: 'Facturas de tiendas por hacer' },
   { va: 'mensajes', n: d.desistimientos.filter((x: D) => !x.hecho).length, x: 'Clientes que quieren devolver' },
   { va: 'mensajes', n: d.mensajes.filter((x: D) => !x.hecho).length, x: 'Mensajes sin contestar' },
+  // Solo cuando de verdad pueden comprar: venta abierta y gafas en el almacén.
+  { va: 'emails', n: d.abierta && deLaWeb().some((s: D) => s.unidades) ? d.lista.filter((x: D) => !x.avisado).length : 0, x: 'Personas esperando gafas: ya las puedes avisar', suave: true },
   { va: 'stock', n: d.stock.filter((s: D) => s.activo && s.unidades <= 5).length, x: 'Modelos casi agotados', suave: true },
 ];
 
-const PINTAR: Record<string, () => Hijo[]> = { inicio, web, ptienda, albaranes, stock: () => (ficha === 'nuevo' ? productoNuevo() : ficha ? modelo() : stock()), tiendas: () => (ficha ? unaTienda() : tiendas()), facturas, mensajes, ajustes };
+const PINTAR: Record<string, () => Hijo[]> = { inicio, web, ptienda, albaranes, stock: () => (ficha === 'nuevo' ? productoNuevo() : ficha ? modelo() : stock()), tiendas: () => (ficha ? unaTienda() : tiendas()), facturas, mensajes, emails, ajustes };
 function pintar() {
   const pend = pendientes().filter((p) => !p.suave);
   $('[data-nav]').dataset.n = String(NAV.length);
@@ -464,9 +466,87 @@ function mensajes(): Hijo[] {
   const mio = (x: D) => chapa(x.hecho ? 'Hecho' : 'Por contestar', x.hecho ? 'ok' : 'warn');
   return [h1('Mensajes'),
     h2('Quieren devolver'), ...lista('desistimientos', d.desistimientos, (x) => [el('div', 'card-h', el('h2', '', x.nombre), mio(x)), el('p', '', `Pedido ${x.pedido}`), el('p', 'p-ayuda', `${x.email} · ${cuando(x.creado)} · ${x.id}`), el('p', '', x.coincide ? 'El pedido y el email coinciden.' : 'Ojo: no coincide con ningún pedido pagado. Compruébalo.')]),
-    h2('Mensajes de la web'), ...lista('mensajes', d.mensajes, (x) => [el('div', 'card-h', el('h2', '', DE[x.tipo] ?? x.tipo), mio(x)), el('p', 'p-ayuda', `${x.email} · ${cuando(x.creado)}`), el('p', 'p-pre', Object.entries(JSON.parse(x.datos)).filter(([k]) => k !== 'privacidad').map(([k, v]) => `${k}: ${v}`).join('\n'))]),
-    h2(`Apuntados a novedades: ${d.novedades}`), descarga('novedades.csv', 'la lista de emails'),
-    d.correos.length > 0 && plegable('Emails que ha mandado la web', ...d.correos.map((c: D) => el('details', '', el('summary', '', c.asunto), el('p', 'p-ayuda', `Para ${c.para} · ${cuando(c.creado)} · ${c.enviado ? (PREVIA ? 'simulado, no ha salido' : 'enviado') : 'pendiente'}`), el('p', 'p-pre', c.texto))))];
+    h2('Mensajes de la web'), ...lista('mensajes', d.mensajes, (x) => [el('div', 'card-h', el('h2', '', DE[x.tipo] ?? x.tipo), mio(x)), el('p', 'p-ayuda', `${x.email} · ${cuando(x.creado)}`), el('p', 'p-pre', Object.entries(JSON.parse(x.datos)).filter(([k]) => k !== 'privacidad').map(([k, v]) => `${k}: ${v}`).join('\n'))])];
+}
+
+// ---------- Emails ----------
+let quienes = '';
+const AVISO = { asunto: 'Ya hay gafas GOCHIO', texto: 'Hola:\n\nNos pediste que te avisáramos: ya hay gafas GOCHIO.' };
+const personas = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
+function elegir(etiqueta: string, ops: [string, string][], cambia: () => void) {
+  const s = document.createElement('select');
+  s.className = 'select';
+  s.id = `s-${etiqueta.length}-${ops.length}`;
+  s.append(...ops.map(([v, x]) => new Option(x, v)));
+  s.addEventListener('change', cambia);
+  const l = el('label', '', etiqueta) as HTMLLabelElement;
+  l.htmlFor = s.id;
+  return { nodo: el('div', 'field', l, s), s };
+}
+function avisar() {
+  // El mismo envío no puede salir dos veces aunque falle la conexión y se repita.
+  const envio = crypto.randomUUID().slice(0, 18);
+  const pinta = () => {
+    const n = d.lista.filter((x: D) => (!clase.s.value || x.clase === clase.s.value) && (!modelo.s.value || !x.modelo || x.modelo.split(',').includes(modelo.s.value)) && (!soloN.checked || !x.avisado)).length;
+    const datos = () => ({ clase: clase.s.value, modelo: modelo.s.value, nuevos: soloN.checked, asunto: val(asunto), texto: $<HTMLTextAreaElement>('textarea', cuerpo).value });
+    const manda = boton(n ? `Avisar a ${personas(n)}` : 'No hay nadie a quien avisar', () => {
+      botones.replaceChildren(el('p', '', el('strong', '', `Les llegará un email a ${personas(n)}. No se puede deshacer.`)), el('div', 'p-fila',
+        boton('Sí, enviar', () => hacer('avisar-lista', { ...datos(), n, envio }, (x) => `Aviso en marcha para ${personas(x.avisados)}.`), 'btn', 'mail'), boton('Cancelar', pinta)));
+      $<HTMLButtonElement>('button', botones).focus();
+    }, 'btn', 'mail');
+    manda.disabled = !n || !d.correo;
+    const prueba = boton('Mandarme antes una prueba', async () => {
+      // Sin repintar: no se pierde lo que haya escrito.
+      prueba.disabled = true;
+      const x = await enviar('gestion/avisar-lista', { ...datos(), prueba: true });
+      prueba.disabled = !d.correo;
+      msg(x.ok ? `Enviado a ${x.data.para}.` : x.data.error, !x.ok);
+    });
+    prueba.disabled = !d.correo;
+    const dias = Math.ceil(n / d.listaAlDia);
+    botones.replaceChildren(...[dias > 1 && el('p', 'p-ayuda', `Salen ${d.listaAlDia} al día como mucho, para que siempre queden emails para pedidos y para los códigos de la app. Tardaría ${dias} días.`), el('div', 'p-fila', manda, prueba)].filter((x): x is HTMLElement => !!x));
+  };
+  const clase = elegir('A quién', [['', 'A todos'], ['particular', 'Solo particulares'], ['tienda', 'Solo tiendas']], () => pinta());
+  const modelo = elegir('Qué gafas han llegado', [['', 'Todas'], ...deLaWeb().map((s: D): [string, string] => [s.code, s.nombre])], () => pinta());
+  const solo = casilla('Solo a quien todavía no has avisado', 'nuevos', true);
+  const soloN = $<HTMLInputElement>('input', solo);
+  soloN.addEventListener('change', () => pinta());
+  const asunto = campo('Asunto', 'asunto', AVISO.asunto);
+  const cuerpo = campo('Mensaje', 'texto', AVISO.texto, { lineas: true, ayuda: 'Debajo sale solo un botón para ver las gafas, o para hablar de vender en su tienda, y el enlace para darse de baja.' });
+  const botones = el('div', 'aviso-b');
+  pinta();
+  return el('div', 'card', !d.abierta && el('p', 'p-ayuda', 'Ojo: la venta de la web está cerrada. Si avisas ahora a los particulares, no podrán comprar.'), clase.nodo, modelo.nodo, solo, asunto, cuerpo, botones);
+}
+/** Dos toques: no se puede deshacer. */
+function quita(email: string) {
+  const b = boton('Quitar', () => {
+    if (b.dataset.seguro) { hacer('lista-quitar', { email }, 'Quitado de la lista.'); return; }
+    b.dataset.seguro = '1';
+    b.textContent = '¿Seguro? Quitar';
+  }, 'quita');
+  return b;
+}
+function emails(): Hijo[] {
+  const ls = (d.lista as D[]).filter((x) => !quienes || x.clase === quienes);
+  const cuantos = (c: string) => (d.lista as D[]).filter((x) => !c || x.clase === c).length;
+  const estado = (c: D) => (c.enviado ? chapa(PREVIA ? 'Simulado' : 'Enviado', 'ok') : c.error ? chapa('Ha fallado, se reintenta', 'warn') : chapa('En cola', 'info'));
+  return [h1('Emails'),
+    h2('Apuntados a la lista'),
+    el('p', '', 'Se apuntan en gochio.com/lista y desde cada gafa.'),
+    el('div', 'pest', ...[['', 'Todos'], ['particular', 'Particulares'], ['tienda', 'Tiendas']].map(([c, x]) => { const b = boton(`${x} (${cuantos(c)})`, () => { quienes = c; pintar(); }, ''); b.setAttribute('aria-pressed', String(quienes === c)); return b; })),
+    ls.length ? el('ul', 'gente', ...ls.map((x) => el('li', '', el('div', '', el('strong', '', x.nombre ? `${x.nombre}${x.ciudad ? `, ${x.ciudad}` : ''}` : x.email), el('p', 'p-ayuda', [x.nombre && x.email, x.quiere && `Quiere ${x.quiere}`, `Desde el ${dia(x.creado)}`, x.avisado && `Avisado el ${dia(x.avisado)}`].filter(Boolean).join(' · '))),
+      quita(x.email)))) : nada('Todavía no hay nadie.'),
+    d.lista.length > 0 && descarga('lista.csv', 'la lista'),
+    h2('Avisar de que ya hay gafas'), avisar(),
+    h2('Emails enviados'),
+    d.correos.length ? el('div', 'envios', ...d.correos.map((c: D) => el('details', '', el('summary', '', el('span', '', c.asunto), estado(c)), el('p', 'p-ayuda', `Para ${c.para} · ${cuando(c.enviado || c.creado)}`), c.error && !c.enviado && el('p', 'p-ayuda', `Lo que responde Resend: ${c.error}`), el('p', 'p-pre', c.texto || 'Lleva un enlace de acceso, por eso no se enseña.')))) : nada('Todavía no ha salido ninguno.'),
+    el('p', 'p-ayuda', 'Se guardan 30 días. «Enviado» quiere decir que ha salido, no que lo hayan leído.'),
+    h2('Conexión'),
+    el('div', 'card', el('div', 'card-h', el('h2', '', d.correo ? 'Conectados' : 'Sin conectar'), d.correosPendientes > 0 && chapa(`${d.correosPendientes} sin salir`, 'warn')),
+      el('p', '', !d.correo ? 'Falta la clave de Resend en Cloudflare. Hasta entonces no sale ningún email: a las tiendas mándales tú el enlace desde su ficha.' : d.correosPendientes ? `Se vuelven a intentar cada 10 minutos.${d.listaPendientes ? ` ${d.listaPendientes} son de la lista y salen poco a poco.` : ''}` : 'Todo ha salido.'),
+      d.correo && d.correoError && el('p', 'p-ayuda', `Lo que responde Resend: ${d.correoError}`),
+      d.correo && el('div', 'p-fila', boton('Mandarme un email de prueba', () => hacer('correo-prueba', {}, (r) => `Enviado a ${r.para}. Mira también en «Spam».`), 'btn', 'mail'),
+        boton('Ver el recordatorio de las tiendas', () => hacer('correo-prueba', { tipo: 'revision' }, (r) => `Enviado a ${r.para}.`))))];
 }
 
 // ---------- Ajustes ----------
@@ -498,12 +578,7 @@ function ajustes(): Hijo[] {
     el('div', 'card', el('div', 'card-h', el('h2', '', d.abierta ? 'Venta abierta' : 'Venta cerrada'), d.abierta && d.prueba && chapa('En pruebas')),
       el('p', '', d.abierta ? (d.prueba ? 'Se puede comprar en modo de prueba. No se cobra nada.' : 'La gente puede comprar y pagar de verdad.') : 'La web se ve, pero en vez de comprar sale «Avísame».'),
       d.falta.length > 0 && el('ul', '', ...d.falta.map((f: string) => el('li', '', `Falta: ${f}`))), b),
-    d.faltaFicha.length > 0 && el('div', 'card', el('div', 'card-h', el('h2', '', 'Datos que la web no enseña todavía')), el('p', '', 'Están escondidos hasta que los confirmes. Pásamelos por el chat y los pongo.'), el('ul', '', ...d.faltaFicha.map((f: string) => el('li', '', `· ${f[0].toUpperCase()}${f.slice(1)}`)))),
-    h2('Emails'),
-    el('div', 'card', el('div', 'card-h', el('h2', '', d.correo ? 'Conectados' : 'Sin conectar'), d.correosPendientes > 0 && chapa(`${d.correosPendientes} sin salir`, 'warn')),
-      el('p', '', !d.correo ? 'Falta la clave de Resend en Cloudflare. Hasta entonces no sale ningún email: a las tiendas mándales tú el enlace desde su ficha.' : d.correosPendientes ? 'Se vuelven a intentar cada 10 minutos.' : 'Todo ha salido.'),
-      d.correo && d.correoError && el('p', 'p-ayuda', `Lo que responde Resend: ${d.correoError}`),
-      d.correo && boton('Mandarme un email de prueba', () => hacer('correo-prueba', {}, (r) => `Enviado a ${r.para}. Mira también en «Spam».`), 'btn', 'mail'))];
+    d.faltaFicha.length > 0 && el('div', 'card', el('div', 'card-h', el('h2', '', 'Datos que la web no enseña todavía')), el('p', '', 'Están escondidos hasta que los confirmes. Pásamelos por el chat y los pongo.'), el('ul', '', ...d.faltaFicha.map((f: string) => el('li', '', `· ${f[0].toUpperCase()}${f.slice(1)}`))))];
 }
 
 $('[data-login]').addEventListener('submit', async (e) => {

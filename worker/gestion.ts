@@ -2,11 +2,12 @@ import type { Env } from './entorno';
 import { Aviso, ahora, codigo, hmac, igual, json } from './entorno';
 import { ajuste, limitar } from './base';
 import { faltaFicha } from '../src/data/ficha';
-import { apuntar, correoListo, enviarPendientes } from './correo';
+import { LISTA_AL_DIA, apuntar, correoListo, enviarPendientes } from './correo';
+import { avisarLista, nombres, quitar, type Apuntado } from './lista';
 import { faltaParaVender, texto, type Linea, type Pedido } from './pedidos';
 import { esPrueba } from './stripe';
 import { ajustarStock, catalogo, guardarEnvios, guardarProducto, guardarPrecio, leerEnvios, leerPrecios, guardarOtra, guardarCasa, leerCasa, leerOtra } from './productos';
-import { tiendasGestion, verPdf } from './tiendas';
+import { textoRevision, tiendasGestion, verPdf } from './tiendas';
 
 const DIAS = 7 * 86400;
 const claveBuena = (env: Env) => (env.GESTION_CLAVE ?? '').length >= 12;
@@ -33,9 +34,9 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
     if (ruta === 'datos') return datos(env);
     if (ruta === 'tiendas') return tiendasGestion(env, ruta, {}, origen);
     if (ruta === 'factura') return verPdf(env, String(cuerpo.ref ?? ''));
-    if (ruta === 'novedades.csv') {
-      const { results } = await env.DB.prepare(`SELECT email, creado, datos FROM mensajes WHERE tipo = 'novedades' ORDER BY creado`).all<{ email: string; creado: number; datos: string }>();
-      return csv('novedades', [['email', 'fecha', 'modelo'], ...results.map((r) => [r.email, dia(r.creado), JSON.parse(r.datos).modelo ?? ''])]);
+    if (ruta === 'lista.csv') {
+      const { results } = await env.DB.prepare('SELECT * FROM lista ORDER BY creado').all<Apuntado>();
+      return csv('lista', [['email', 'fecha', 'tipo', 'tienda', 'ciudad', 'modelo', 'avisado'], ...results.map((r) => [r.email, dia(r.creado), r.clase, r.nombre, r.ciudad, nombres(r.modelo), r.avisado ? dia(r.avisado) : ''])]);
     }
     if (ruta === 'pedidos.csv') {
       const { results } = await env.DB.prepare(`SELECT p.*, (SELECT group_concat(qty || ' x ' || nombre, ' + ') FROM lineas WHERE pedido = p.id) AS gafas FROM pedidos p WHERE pagado IS NOT NULL AND prueba = 0 ORDER BY pagado`).all<Pedido & { gafas: string }>();
@@ -63,11 +64,16 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
   if (ruta === 'correo-prueba') {
     if (!correoListo(env)) throw new Aviso(409, 'Los emails todavía no están conectados: falta la clave de Resend en Cloudflare.');
     const clave = `prueba:${codigo(8)}`;
-    await apuntar(env, { clave, para: env.CORREO_AVISOS!, asunto: 'Los emails de GOCHIO funcionan', texto: 'Si lees esto, los emails de tu web ya salen bien.' }).run();
+    await apuntar(env, { clave, para: env.CORREO_AVISOS!, ...(cuerpo.tipo === 'revision' ? { ...textoRevision('nombre de la tienda', origen, false, true), asunto: '[Prueba] Toca revisar tus gafas GOCHIO' } : { asunto: 'Los emails de GOCHIO funcionan', texto: 'Si lees esto, los emails de tu web ya salen bien.' }) }).run();
     await enviarPendientes(env);
     const r = await env.DB.prepare('SELECT enviado, error FROM correos WHERE clave = ?').bind(clave).first<{ enviado: number | null; error: string | null }>();
     if (!r?.enviado) { await env.DB.prepare('DELETE FROM correos WHERE clave = ?').bind(clave).run(); throw new Aviso(409, `Resend no lo ha aceptado: ${r?.error ?? 'hay otros emails delante, prueba en 10 minutos'}`); }
     return datos(env, { para: env.CORREO_AVISOS });
+  }
+  if (ruta === 'avisar-lista') return datos(env, await avisarLista(env, cuerpo, origen));
+  if (ruta === 'lista-quitar') {
+    await quitar(env, String(cuerpo.email));
+    return datos(env);
   }
   if (ruta === 'producto') return datos(env, { code: await guardarProducto(env, cuerpo) });
   if (ruta === 'enviado') {
@@ -94,16 +100,16 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
 
 async function datos(env: Env, extra: Record<string, unknown> = {}) {
   const q = <T>(sql: string) => env.DB.prepare(sql).all<T>().then((r) => r.results);
-  const [stock, pedidos, lineas, desistimientos, mensajes, novedades, fallos, tienda, correos, movimientos, reservadas, precios, envios, cat, otra, casa] = await Promise.all([
+  const [stock, pedidos, lineas, desistimientos, mensajes, lista, fallos, tienda, correos, movimientos, reservadas, precios, envios, cat, otra, casa] = await Promise.all([
     q<{ code: string; unidades: number }>('SELECT * FROM stock'),
     q<Pedido>(`SELECT * FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200`),
     q<Linea>(`SELECT * FROM lineas WHERE pedido IN (SELECT id FROM pedidos WHERE pagado IS NOT NULL ORDER BY pagado DESC LIMIT 200)`),
     q('SELECT * FROM desistimientos ORDER BY creado DESC LIMIT 100'),
-    q(`SELECT * FROM mensajes WHERE tipo <> 'novedades' ORDER BY creado DESC LIMIT 100`),
-    env.DB.prepare(`SELECT count(DISTINCT email) AS n FROM mensajes WHERE tipo = 'novedades'`).first<{ n: number }>(),
-    env.DB.prepare('SELECT count(*) AS n, max(error) AS error FROM correos WHERE enviado IS NULL').first<{ n: number; error: string | null }>(),
+    q(`SELECT * FROM mensajes ORDER BY creado DESC LIMIT 100`),
+    q<Apuntado>('SELECT email, creado, clase, nombre, ciudad, modelo, avisado FROM lista ORDER BY creado DESC LIMIT 5000'),
+    env.DB.prepare(`SELECT count(*) AS n, max(error) AS error, COALESCE(SUM(clave LIKE 'lista:%'), 0) AS lista FROM correos WHERE enviado IS NULL`).first<{ n: number; error: string | null; lista: number }>(),
     ajuste(env, 'tienda'),
-    q(`SELECT para, asunto, texto, creado, enviado FROM correos WHERE clave NOT LIKE 'acceso:%' ORDER BY creado DESC, rowid DESC LIMIT 40`),
+    q(`SELECT para, asunto, CASE WHEN clave LIKE 'acceso:%' THEN '' ELSE texto END AS texto, creado, enviado, error FROM correos ORDER BY creado DESC, rowid DESC LIMIT 100`),
     q('SELECT creado, code, cambio, motivo FROM movimientos ORDER BY id DESC LIMIT 300'),
     // Reservado: pedido (o pagándose ahora mismo) y todavía en tu almacén.
     q<{ code: string; q: number }>(`SELECT code, SUM(qty) AS q FROM (
@@ -121,11 +127,11 @@ async function datos(env: Env, extra: Record<string, unknown> = {}) {
     prueba: esPrueba(env),
     falta, faltaFicha,
     correo: correoListo(env),
-    correosPendientes: fallos?.n ?? 0, correoError: fallos?.error ?? null,
+    correosPendientes: fallos?.n ?? 0, listaPendientes: fallos?.lista ?? 0, listaAlDia: LISTA_AL_DIA, correoError: fallos?.error ?? null,
     precios, envios, otra, casa, movimientos,
     stock: cat.map(({ name, ...p }) => ({ ...p, nombre: name, reservadas: reservadas.find((r) => r.code === p.code)?.q ?? 0, unidades: stock.find((s) => s.code === p.code)?.unidades ?? 0 })),
     pedidos: pedidos.map((p) => ({ ...p, lineas: lineas.filter((l) => l.pedido === p.id) })),
-    desistimientos, mensajes, correos, novedades: novedades?.n ?? 0, ...extra,
+    desistimientos, mensajes, correos, lista: lista.map((x) => ({ ...x, quiere: nombres(x.modelo) })), ...extra,
   });
 }
 

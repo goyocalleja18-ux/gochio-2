@@ -21,6 +21,8 @@ npm run publicar       # publica en Cloudflare (pedir permiso antes)
 - `worker/formularios.ts`: contacto, distribuidores, empresas, novedades y desistimiento con acuse.
 - `worker/gestion.ts` y `/gestion`: pedidos web y pedidos de tienda por separado, stock y precios, tiendas, mensajes y ajustes (envío, abrir y cerrar la venta).
 - `worker/tiendas.ts` y `/profesionales`: cada tienda entra con su email y su contraseña, que crea con un enlace de invitación de un solo uso (`src/scripts/clave.ts`). Hay dos tipos: en depósito (stock, ventas, revisión cada 15 días) y de compra directa (pedidos y facturas). El albarán se hace solo al enviar. Las facturas de GOCHIO se emiten desde la gestión (serie `GO-año-número`, correlativa y con los datos congelados en `facturas_emitidas`; no se pueden cambiar ni borrar, y una rectificativa hay que hacerla fuera). Las de la otra empresa las hace ella y aquí se apunta su número. Los PDF (`src/scripts/pdf.ts`) se hacen en el navegador. Los sistemas de facturación tienen que cumplir el Reglamento (RD 1007/2023) antes del 6/10/2028: esto todavía no lo cumple.
+- `worker/lista.ts` y `/lista`: particulares y tiendas que quieren que les avisemos. El aviso lo lanza GOCHIO desde la gestión («Emails»), con enlace de baja en cada email. Salen 60 al día como mucho (`LISTA_AL_DIA`): el plan gratis de Resend da 100 y los comparten la web y la app.
+- `worker/correo.ts`: diseño común de los emails. La cabecera se dibuja con `node scripts/cabecera-correo.mjs`.
 - La base de datos se crea sola. Una tarea cada 10 minutos suelta reservas olvidadas y reintenta emails.
 
 ## Ajustes en Cloudflare (Settings → Variables and Secrets)

@@ -268,11 +268,54 @@ export async function todo() {
     const n = correos.length;
     assert.equal((await post('formulario', { _tipo: 'contacto', _gotcha: 'x', email: 'r@prueba.test', privacidad: 'si' })).s, 200);
     assert.equal(correos.length, n);
-    for (let i = 0; i < 2; i++) assert.equal((await post('formulario', { _tipo: 'novedades', email: 'leo@prueba.test', modelo: '=AIR Black', consentimiento: 'si' })).s, 200);
-    const d = (await get('gestion/datos', { cookie: galleta })).d;
-    assert.deepEqual([d.novedades, d.mensajes.length], [1, 1]);
-    const csv = (await get('gestion/novedades.csv', { cookie: galleta })).d;
-    assert.ok(csv.includes(`"'=AIR Black"`));
+    assert.equal((await get('gestion/datos', { cookie: galleta })).d.mensajes.length, 1);
+  });
+  await prueba('lista: particulares y tiendas, sin duplicar, con bienvenida y baja', async () => {
+    const alta = (o) => post('formulario', { _tipo: 'novedades', consentimiento: 'si', ...o });
+    const gente = async () => (await get('gestion/datos', { cookie: galleta })).d.lista;
+    const para = (e) => correos.filter((c) => [c.to].flat().includes(e));
+    for (const modelo of ['AIR Black', 'ZENIT Ocean', 'AIR Black']) assert.equal((await alta({ email: 'eva@prueba.test', modelo })).s, 200);
+    assert.equal((await alta({ email: 'surf@prueba.test', clase: 'tienda' })).s, 400);
+    assert.equal((await alta({ email: 'surf@prueba.test', clase: 'tienda', tienda: '=SURF()', ciudad: 'Tarifa', modelo: 'inventado' })).s, 200);
+    assert.equal((await post('formulario', { _tipo: 'novedades', email: 'no@prueba.test' })).s, 400);
+    const l = await gente();
+    assert.deepEqual(l.map((x) => [x.email, x.clase, x.modelo]).sort(), [['eva@prueba.test', 'particular', 'GC-001,GC-006'], ['surf@prueba.test', 'tienda', '']]);
+    assert.ok(!('llave' in l[0]));
+    assert.equal(para('eva@prueba.test').length, 1);
+    assert.ok(correos.some((c) => c.subject === 'Una tienda se ha apuntado: =SURF()' && c.reply_to === 'surf@prueba.test'));
+    assert.ok((await get('gestion/lista.csv', { cookie: galleta })).d.includes(`"'=SURF()"`));
+    assert.notEqual((await get('gestion/lista.csv')).s, 200);
+
+    // Aviso: solo a quien toca, una vez, y con el número que se ha visto.
+    const aviso = { clase: '', modelo: 'GC-002', nuevos: true, asunto: 'Ya hay <b>AIR</b>', texto: 'Hola:\n\nYa hay.', envio: 'envio-uno' };
+    assert.equal((await g('avisar-lista', { ...aviso, n: 2 })).s, 409);
+    assert.equal((await g('avisar-lista', { ...aviso, prueba: true })).d.para, 'jefe@prueba.test');
+    assert.equal((await gente()).filter((x) => x.avisado).length, 0);
+    assert.equal((await g('avisar-lista', { ...aviso, n: 1 })).d.avisados, 1);
+    assert.equal(para('eva@prueba.test').length, 1);
+    const c = para('surf@prueba.test').at(-1);
+    assert.ok(c.html.includes('Ya hay &lt;b&gt;AIR') && c.html.includes('/distribuidores"') && c.reply_to === 'jefe@prueba.test');
+    assert.equal((await g('avisar-lista', { ...aviso, n: 1 })).s, 409);
+    assert.equal((await g('avisar-lista', { ...aviso, modelo: '', envio: 'envio-dos', n: 1 })).s, 200);
+    assert.match(para('eva@prueba.test').at(-1).html, /\/elige"/);
+
+    // Tope diario: la lista espera a mañana, lo demás sigue saliendo.
+    const bd = base();
+    bd.exec(`WITH RECURSIVE x(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM x WHERE i < 60) INSERT INTO correos (clave, para, asunto, texto, creado, enviado) SELECT 'lista:tope:' || i, 'x', 'x', 'x', unixepoch(), unixepoch() FROM x`);
+    await alta({ email: 'tope@prueba.test' });
+    assert.equal(para('tope@prueba.test').length, 0);
+    assert.equal((await g('correo-prueba', {})).s, 200);
+    bd.exec(`DELETE FROM correos WHERE clave LIKE 'lista:tope:%'`);
+    await cron();
+    assert.equal(para('tope@prueba.test').length, 1);
+    await g('lista-quitar', { email: 'tope@prueba.test' });
+
+    // Baja desde el email y desde el botón del programa de correo.
+    const k = /baja\?k=([0-9a-f]{32})/.exec(c.text)[1];
+    assert.match(c.headers['List-Unsubscribe'], new RegExp(k));
+    assert.equal((await fetch(`${WEB}/api/baja?k=${k}`, { method: 'POST', body: 'List-Unsubscribe=One-Click' })).status, 200);
+    assert.deepEqual((await gente()).map((x) => x.email), ['eva@prueba.test']);
+    assert.equal((await g('lista-quitar', { email: 'eva@prueba.test' })).d.lista.length, 0);
   });
   await prueba('email caído: no se pierde, sale en el siguiente repaso', async () => {
     correoRoto = true;
@@ -285,6 +328,8 @@ export async function todo() {
   await prueba('email de prueba: dice la verdad, salga o no', async () => {
     const r = await g('correo-prueba', {});
     assert.deepEqual([r.s, correos.at(-1).subject], [200, 'Los emails de GOCHIO funcionan']);
+    await g('correo-prueba', { tipo: 'revision' });
+    assert.deepEqual([correos.at(-1).subject, correos.at(-1).to], ['[Prueba] Toca revisar tus gafas GOCHIO', ['jefe@prueba.test']]);
   });
   await prueba('repaso automático: suelta reservas olvidadas y borra datos viejos', async () => {
     const r = await post('pedido', { ...cliente, lineas: [{ slug: 'gc-003', qty: 2 }] });
@@ -396,6 +441,8 @@ export async function todo() {
     assert.equal((await s('pedir', { lineas: { 'GC-007': 1, 'GC-003': 6 } })).s, 409);
     assert.equal((await alm())['GC-007'], 10); // no se queda a medias
     const { pedido } = (await s('pedir', { lineas: { 'GC-007': 6, 'GC-003': 5 }, nota: 'pronto' })).d;
+    assert.match(correos.find((c) => c.k === `${pedido}:recibido`).text, /6 × [\s\S]*Nota: pronto/);
+    assert.equal(correos.find((c) => c.k === `${pedido}:nuevo`).to[0], 'jefe@prueba.test');
     const a = (await get('gestion/datos', { cookie: galleta })).d.stock;
     assert.deepEqual(a.filter((x) => ['GC-003', 'GC-007'].includes(x.code)).map((x) => [x.unidades, x.reservadas >= 5]), [[4, true], [0, true]]); // en el orden del catálogo: ALBA antes que ZENIT
     assert.equal(await quedan('gc-003'), 0); // la web ya no las vende

@@ -56,7 +56,7 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
   <body>
     <a class="skip" href="#main">Saltar al contenido</a>
     {previa && <BarraPrevia aqui={path.startsWith('/profesionales') ? 'tiendas' : 'web'} />}
-    {!privada && !path.startsWith('/profesionales') && !path.startsWith('/lista-de-espera') && <a class="espera" href="/lista-de-espera">Las GOCHIO llegan pronto. <strong>Apúntate a la lista de espera</strong></a>}
+    {!privada && !path.startsWith('/profesionales') && !path.startsWith('/lista') && <a class="espera" href="/lista">Las GOCHIO llegan pronto. <strong>Apúntate a la lista</strong></a>}
     <header class:list={['hdr', { 'hdr-dark': darkTop }]} data-header>
       <div class="hdr-in wrap">
         <a class="hdr-logo" href="/" aria-label="GOCHIO, inicio"><Logo label={false} /></a>

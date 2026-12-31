@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+---
+<Base title="Darme de baja" privada>
+  <PageHead mark="Lista" label="Darme de baja" title={['¿Te vas', 'de la lista?']} lead="Si te das de baja, borramos tu email y no te escribimos más. Los emails de tus pedidos te siguen llegando." />
+  <section class="section-tight" aria-label="Darme de baja">
+    <div class="wrap">
+      <button class="btn" type="button" data-baja>Darme de baja</button>
+      <p class="form-msg" data-msg role="status" aria-live="polite"></p>
+    </div>
+  </section>
+</Base>
+<script>
+  // Hace falta pulsar: algunos programas de correo abren solos los enlaces.
+  import { enviar, parametros } from '../../scripts/api';
+  const b = document.querySelector<HTMLButtonElement>('[data-baja]')!;
+  const m = document.querySelector<HTMLElement>('[data-msg]')!;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    const r = await enviar(`baja?k=${encodeURIComponent(parametros().get('k') ?? '')}`, {});
+    m.dataset.state = r.ok ? 'ok' : 'error';
+    m.textContent = r.ok ? 'Hecho. Ya no estás en la lista.' : r.data.error;
+    b.hidden = r.ok;
+    b.disabled = false;
+  });
+</script>
