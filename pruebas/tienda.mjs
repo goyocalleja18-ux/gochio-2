@@ -500,6 +500,32 @@ export async function todo() {
     const x = (await get('tiendas/datos', { cookie: como })).d;
     assert.ok(!x.productos.some((y) => y.code === code) && hay(x.tienda, code) === 1 && x.fotos[code] === foto);
   });
+  await prueba('otra empresa factura algunos productos: gafas de antes, albarán y cuentas sin mezclar', async () => {
+    const nueva = async (nombre) => (await g('producto', { nombre, pvp: 5000, cantidad: 9 })).d.code;
+    const [a, b] = [await nueva('Vieja A'), await nueva('Vieja B')];
+    assert.equal((await g('otra', { nombre: 'Otra SL', codes: [a] })).s, 400); // faltan datos
+    const o = (await g('otra', { nombre: 'Otra SL', nif: 'B00000000', direccion: 'Calle 1', codes: [a, b, 'GC-003'] })).d.otra;
+    assert.deepEqual(o.codes, [a, b]); // lo de la web siempre es de GOCHIO
+    const t4 = (await g('tienda-guardar', { nombre: 'Cuatro', tipo: 'deposito', descuento: '25', email: 'cuatro@prueba.test' })).d.id;
+    const antes = correos.length;
+    const x = de(await g('tienda-pedido', { tienda: t4, lineas: { [a]: 2, [b]: 1 }, previo: true, nota: 'Albarán viejo' }), t4);
+    assert.deepEqual([hay(x, a), hay(x, b), x.pedidos[0].albaran, x.pedidos[0].estado, (await alm())[a], correos.length], [2, 1, null, 'recibido', 9, antes]);
+    await pon('GC-003', 5);
+    const y = de(await g('tienda-pedido', { tienda: t4, lineas: { [a]: 1, 'GC-003': 2 }, entregado: true }), t4);
+    const alb = y.pedidos.filter((p) => p.albaran);
+    assert.deepEqual([alb.length, new Set(alb.map((p) => p.albaran)).size, alb.map((p) => p.emisor?.nombre ?? '').sort()], [2, 2, ['', 'Otra SL']]);
+    const p = alb.find((q) => q.emisor);
+    await g('albaran-email', { id: p.id });
+    const c = correos.findLast((m) => [m.to].flat().includes('cuatro@prueba.test')).text;
+    assert.ok(c.includes('De: Otra SL · NIF B00000000') && c.includes('siguen siendo de Otra SL'));
+    // Una revisión con gafas de las dos y dudas en las dos: dos cuentas, cada una con lo suyo.
+    const debe = { 'GC-003': 2, [a]: 3, [b]: 1 };
+    const r = de(await g('tienda-revisar', { tienda: t4, debe, hay: { 'GC-003': 0, [a]: 1, [b]: 0 }, aparte: { 'GC-003': { n: 1, motivo: 'rota' }, [a]: { n: 1, motivo: 'nose' } } }), t4);
+    const rs = r.revisiones;
+    assert.deepEqual(rs.map((q) => [q.emisor?.nombre ?? '', q.uds, q.estado]).sort(), [['', 1, 'dudas'], ['Otra SL', 2, 'dudas']]);
+    assert.deepEqual(rs.find((q) => q.emisor).lineas.map((l) => [l.code, l.qty]), [[a, 1], [b, 1]]);
+    assert.equal(r.vendidas.uds, 0);
+  });
   await prueba('cambiar el email o dar de baja la tienda le cierra la puerta', async () => {
     await g('tienda-guardar', { id: t2, nombre: 'Dos', tipo: 'compra', descuento: '20', email: 'otro@prueba.test' });
     assert.equal((await get('tiendas/datos', { cookie: llave2 })).s, 401);
