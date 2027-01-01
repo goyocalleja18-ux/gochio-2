@@ -55,7 +55,7 @@ function toRel(fromFile, abs) {
 for (const f of files) {
   if (!/\.(html|css)$/.test(f)) continue;
   let s = readFileSync(f, 'utf8');
-  s = s.replace(/(href|src|action)="(\/[^"/][^"]*|\/)"/g, (_, a, u) => `${a}="${toRel(f, u)}"`);
+  s = s.replace(/(href|src|action|data-v-[a-z0-9]+)="(\/[^"/][^"]*|\/)"/g, (_, a, u) => `${a}="${toRel(f, u)}"`);
   s = s.replace(/srcset="([^"]+)"/g, (_, list) => `srcset="${list.replace(/(^|,\s*)(\/[^\s,]+)/g, (m, pre, u) => pre + toRel(f, u))}"`);
   s = s.replace(/"(thumb|url)":"(\/[^"]*)"/g, (_, k, u) => `"${k}":"${toRel(f, u)}"`);
   s = s.replace(/url\((['"]?)(\/[^)'"]+)\1\)/g, (_, q, u) => `url(${q}${toRel(f, u)}${q})`);
