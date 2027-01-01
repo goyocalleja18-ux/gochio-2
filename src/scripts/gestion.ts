@@ -557,6 +557,9 @@ function ajustes(): Hijo[] {
   const privados = (d.stock as D[]).filter((s) => s.privado).map((s) => ({ s, nodo: casilla(s.nombre, `otra-${s.code}`, d.otra.codes.includes(s.code)) }));
   const o = { nombre: campo('Nombre de la empresa', 'otra-nombre', d.otra.nombre), nif: campo('NIF', 'otra-nif', d.otra.nif), direccion: campo('Dirección completa', 'otra-dir', d.otra.direccion) };
   const c = { nombre: campo('Nombre y apellidos', 'casa-nombre', d.casa.nombre), nif: campo('DNI o NIF', 'casa-nif', d.casa.nif), direccion: campo('Dirección completa', 'casa-dir', d.casa.direccion), iban: campo('IBAN para que te paguen (opcional)', 'casa-iban', d.casa.iban) };
+  const misDatos = d.casa.nombre && d.casa.nif && d.casa.direccion;
+  const abrir = boton(d.publica ? 'Quitar mis datos y cerrar a Google' : 'Publicar mis datos y abrir a Google', () => hacer('publicar', { si: !d.publica }, d.publica ? 'Tus datos ya no salen. La web puede tardar un minuto en cambiar.' : 'Publicado. La web puede tardar un minuto en cambiar.'), d.publica ? 'btn btn-ghost' : 'btn') as HTMLButtonElement;
+  abrir.disabled = !d.publica && !misDatos;
   let logo: string | undefined;
   const logoC = campo('Logo de la empresa (JPG o PNG)', 'otra-logo', '', { tipo: 'file', ayuda: d.otra.logo ? 'Ya hay uno puesto. Elige otro para cambiarlo.' : 'Sale arriba en sus albaranes.' });
   const logoI = $<HTMLInputElement>('input', logoC);
@@ -564,8 +567,14 @@ function ajustes(): Hijo[] {
   logoI.addEventListener('change', async () => { const f = logoI.files?.[0]; if (f) try { logo = await fotoPequeña(f); } catch { logoI.value = ''; msg('Ese logo no vale. Prueba con otro en JPG o PNG.', true); } });
   return [h1('Ajustes'),
     h2('Tus datos en albaranes y facturas'),
-    el('div', 'card', el('p', '', 'Como en tu DNI. Salen en los documentos que mandas a las tiendas, no en la web.'), el('div', 'p-form', c.nombre, c.nif, c.direccion, c.iban),
+    el('div', 'card', el('p', '', d.publica ? 'Como en tu DNI. Salen en los documentos que mandas a las tiendas y en los textos legales de la web.' : 'Como en tu DNI. Salen en los documentos que mandas a las tiendas. En la web no, hasta que los publiques aquí debajo.'), el('div', 'p-form', c.nombre, c.nif, c.direccion, c.iban),
       boton('Guardar mis datos', () => hacer('casa', { nombre: val(c.nombre), nif: val(c.nif), direccion: val(c.direccion), iban: val(c.iban) }, 'Guardado.'), 'btn', 'check')),
+    h2('Salir en Google'),
+    el('div', 'card', el('div', 'card-h', el('h2', '', d.publica ? 'Web abierta a Google' : 'Web cerrada a Google')),
+      el('p', '', d.publica ? 'Tu nombre, tu DNI o NIF y tu dirección salen en el Aviso legal, las Condiciones y la Privacidad. Google puede tardar días o semanas en enseñar los cambios.'
+        : 'Al publicar, tu nombre, tu DNI o NIF y tu dirección los podrá ver cualquiera en el Aviso legal, las Condiciones y la Privacidad. El IBAN no sale. Google empezará a leer la web.'),
+      !d.publica && !misDatos && el('p', 'p-ayuda', 'Antes rellena y guarda tus datos aquí arriba.'),
+      abrir),
     h2('Precio del envío en la web'),
     el('div', 'card', el('p', '', 'Lo que paga el cliente, con IVA. La web sabe la zona por el código postal.'), ...zs.map(({ z, c }) => el('div', '', el('strong', '', z.nombre), el('div', 'p-dos', ...c))),
       el('p', 'p-ayuda', 'Canarias, Ceuta y Melilla no llevan IVA y tienen aduana. Que tu gestoría revise esos precios antes de vender allí.'),

@@ -55,8 +55,8 @@ export const faltaVenta = [
 ];
 
 /**
- * Salir en Google. Se abre solo cuando están los datos del titular.
- * Poner `true` únicamente si el titular decide abrirlo antes.
+ * Salir en Google. El titular lo abre desde la gestión («Ajustes») al publicar sus datos: no hace falta escribirlos aquí
+ * (worker/web.ts). Poner `true` únicamente si decide abrirlo antes.
  */
 const GOOGLE_SIN_DATOS = false;
 export const indexable = GOOGLE_SIN_DATOS || faltaTitular.length === 0;
