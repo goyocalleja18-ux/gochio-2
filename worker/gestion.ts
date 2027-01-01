@@ -1,3 +1,4 @@
+import { publicada, publicar } from './web';
 import type { Env } from './entorno';
 import { Aviso, ahora, codigo, hmac, igual, json } from './entorno';
 import { ajuste, limitar } from './base';
@@ -61,6 +62,10 @@ export async function gestion(env: Env, req: Request, ruta: string, cuerpo: Reco
     await { stock: ajustarStock, precios: guardarPrecio, envios: guardarEnvios, otra: guardarOtra, casa: guardarCasa }[ruta](env, cuerpo);
     return datos(env);
   }
+  if (ruta === 'publicar') {
+    await publicar(env, cuerpo.si === true);
+    return datos(env);
+  }
   if (ruta === 'correo-prueba') {
     if (!correoListo(env)) throw new Aviso(409, 'Los emails todavía no están conectados: falta la clave de Resend en Cloudflare.');
     const clave = `prueba:${codigo(8)}`;
@@ -122,10 +127,11 @@ async function datos(env: Env, extra: Record<string, unknown> = {}) {
     leerCasa(env),
   ]);
   const falta = faltaParaVender(env);
+  const publica = await publicada(env);
   return json({
     abierta: tienda === 'abierta' && !falta.length,
     prueba: esPrueba(env),
-    falta, faltaFicha,
+    falta, publica, faltaFicha: publica ? faltaFicha.filter((x) => !x.includes('del titular')) : faltaFicha,
     correo: correoListo(env),
     correosPendientes: fallos?.n ?? 0, listaPendientes: fallos?.lista ?? 0, listaAlDia: LISTA_AL_DIA, correoError: fallos?.error ?? null,
     precios, envios, otra, casa, movimientos,

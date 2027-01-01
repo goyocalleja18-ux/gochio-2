@@ -17,6 +17,13 @@ export const MARCA = {
   ],
 };
 
+// Las páginas privadas llevan `noindex`. No bloquearlas en robots.txt: si Google no puede leerlas, no ve el `noindex`
+// y las enseña como «No hay información disponible sobre esta página».
+export const robots = (abierta: boolean) =>
+  abierta ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${ORIGEN}/sitemap.xml\n` : '# Web en preparación: no indexar hasta tener los datos legales.\nUser-agent: *\nDisallow: /\n';
+export const mapa = (abierta: boolean) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${(abierta ? PAGINAS : []).map((p) => `<url><loc>${enlace(p)}</loc></url>`).join('\n')}\n</urlset>\n`;
+
 /** Páginas que van en el mapa para Google, de más a menos importante. Las privadas no se ponen nunca. */
 export const PAGINAS = [
   '/', ...families.map((f) => `/${f.id}`), ...products.map((p) => `/gafas/${p.slug}`),

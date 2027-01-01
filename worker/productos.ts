@@ -5,6 +5,7 @@ import { Aviso, ahora } from './entorno';
 import { ajuste } from './base';
 import { families, familyById, products, type FamilyId } from '../src/data/coleccion';
 import { titular } from '../src/data/legal';
+import { olvidar, publicada, revisar } from './web';
 import { enviosBase, ZONAS, type Envios } from '../src/data/envio';
 
 /** Por línea y en céntimos. `pvp` y `antes` con IVA; `coste` sin IVA y solo para la gestión. */
@@ -40,7 +41,10 @@ export async function guardarCasa(env: Env, c: Record<string, unknown>) {
   const t = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
   const iban = t(c.iban).replace(/\s/g, '').toUpperCase();
   if (iban && !ibanValido(iban)) throw new Aviso(400, 'Revisa el IBAN: algún número no cuadra.');
-  await guardarAjuste(env, 'casa', { nombre: t(c.nombre), nif: t(c.nif).toUpperCase(), direccion: t(c.direccion), iban }).run();
+  const casa = { nombre: t(c.nombre), nif: t(c.nif).toUpperCase(), direccion: t(c.direccion), iban };
+  if (await publicada(env)) revisar(casa); // ya se ven en la web: no dejarlos a medias
+  await guardarAjuste(env, 'casa', casa).run();
+  olvidar();
 }
 /** Dígitos de control del IBAN: detecta un número mal copiado. */
 const ibanValido = (v: string) => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) && [...(v.slice(4) + v.slice(0, 4))].reduce((r, x) => Number(`${r}${parseInt(x, 36)}`) % 97, 0) === 1;

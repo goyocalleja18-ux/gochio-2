@@ -1,4 +1,4 @@
-// Servidor de la tienda GOCHIO. Atiende solo /api/*; el resto son páginas estáticas.
+// Servidor de la tienda GOCHIO. Atiende /api/* y las páginas, que son estáticas (worker/web.ts).
 import type { Env } from './entorno';
 import { Aviso, json } from './entorno';
 import { ajuste, preparar } from './base';
@@ -6,6 +6,7 @@ import { aviso, consultar, crear, estado, mantenimiento } from './pedidos';
 import { desistir, formulario } from './formularios';
 import { baja } from './lista';
 import { gestion } from './gestion';
+import { pagina } from './web';
 import { pdfTienda, recordar, zonaTiendas } from './tiendas';
 
 async function atender(req: Request, env: Env) {
@@ -48,7 +49,7 @@ async function atender(req: Request, env: Env) {
 
 export default {
   async fetch(req, env) {
-    if (!new URL(req.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!new URL(req.url).pathname.startsWith('/api/')) return pagina(req, env);
     try {
       return await atender(req, env);
     } catch (e) {

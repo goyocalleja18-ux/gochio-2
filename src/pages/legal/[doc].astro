@@ -5,7 +5,10 @@ import Base from '../../layouts/Base.astro';
 // Textos legales. Si falta un dato del titular, la frase sale sin él: la venta no se puede abrir y la web no se indexa hasta tenerlo.
 // Todos deben revisarse con la gestoría antes de publicar: esto no es asesoramiento legal.
 import { ficha } from '../../data/ficha';
-import { mediosDePago, titular, venta, fabricante } from '../../data/legal';
+import { mediosDePago, titular as enCodigo, venta, fabricante } from '../../data/legal';
+
+/** Los textos con unos datos del titular. Se hacen dos veces: con los que hay en el código y con huecos que rellena el servidor (worker/web.ts). */
+function textos(titular: typeof enCodigo) {
 const T = titular.nombre ? `${titular.nombre}, autónomo,` : 'GOCHIO';
 const QUIEN = titular.nombre ? `${titular.nombre} (GOCHIO)` : 'GOCHIO';
 const MAIL = titular.email!;
@@ -79,21 +82,24 @@ const docs: Record<string, { title: string; sections: { h: string; p: string[] }
     ],
   },
 };
+return docs;
+}
 
 export function getStaticPaths() {
   return ['aviso-legal', 'condiciones', 'envios-y-devoluciones', 'garantia', 'privacidad', 'cookies'].map((doc) => ({ params: { doc } }));
 }
-const d = docs[Astro.params.doc as string];
+const d = textos(enCodigo)[Astro.params.doc as string];
+const huecos = textos({ ...enCodigo, nombre: '%nombre%', nif: '%nif%', direccion: '%direccion%' })[Astro.params.doc as string];
 ---
 <Base title={d.title} description={`${d.title} de GOCHIO, gafas deportivas.`}>
   <article class="section-tight legal">
     <div class="wrap">
       <p class="meta muted">Legal</p>
       <h1 class="display h2">{d.title}</h1>
-      {d.sections.map((s) => (
+      {d.sections.map((s, i) => (
         <section>
           <h2 class="title">{s.h}</h2>
-          {s.p.map((t) => <p>{t}</p>)}
+          {s.p.map((t, j) => { const h = huecos.sections[i].p[j]; return <p data-legal={h === t ? undefined : h}>{t}</p>; })}
         </section>
       ))}
     </div>

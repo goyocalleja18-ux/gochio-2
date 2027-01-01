@@ -697,6 +697,37 @@ export async function todo() {
     await g('tienda-guardar', { id: t1, nombre: 'Uno', tipo: 'deposito', email: 'uno@prueba.test', activa: false });
     assert.equal((await get('tiendas/datos', { cookie: llave })).s, 401);
   });
+  await prueba('publicar los datos del titular abre la web a Google; quitarlos la cierra', async () => {
+    const ver = (r, h = {}) => fetch(WEB + r, { headers: h }).then(async (x) => ({ s: x.status, h: x.headers, t: await x.text() }));
+    const antes = await ver('/legal/aviso-legal/');
+    assert.ok(antes.t.includes('noindex') && antes.h.get('x-frame-options') === 'DENY');
+    assert.ok((await ver('/robots.txt')).t.includes('Disallow: /\n'));
+    await g('casa', { nombre: 'Ana <b>& Co', nif: '12345678A', direccion: 'Calle 2, Terrassa', iban: 'ES91 2100 0418 4502 0005 1332' });
+    assert.ok(!(await ver('/legal/aviso-legal/')).t.includes('Calle 2')); // guardarlos no los publica
+    assert.equal((await g('publicar', { si: true })).s, 400); // letra equivocada
+    await g('casa', { nombre: 'Ana <b>& Co', nif: '12345678Z', direccion: 'Calle 2, Terrassa', iban: 'ES91 2100 0418 4502 0005 1332' });
+    assert.equal((await post('gestion/publicar', { si: true })).s, 401); // solo el titular
+    const d = (await g('publicar', { si: true })).d;
+    assert.ok(d.publica && !d.faltaFicha.some((x) => x.includes('del titular')));
+    for (const r of ['aviso-legal', 'condiciones', 'privacidad']) {
+      const x = await ver(`/legal/${r}/`, antes.h.get('etag') ? { 'if-none-match': antes.h.get('etag') } : {});
+      assert.equal(x.s, 200);
+      assert.ok(x.t.includes('Ana &lt;b&gt;&amp; Co') && x.t.includes('12345678Z') && x.t.includes('Calle 2, Terrassa'), r);
+      assert.ok(!/noindex|%nombre%|data-legal|ES91/.test(x.t), r);
+      assert.equal(x.h.get('x-frame-options'), 'DENY');
+    }
+    assert.ok((await ver('/robots.txt')).t.includes('Sitemap: https://gochio.com/sitemap.xml'));
+    const mapa = (await ver('/sitemap.xml')).t.match(/<loc>https:\/\/gochio.com(.*?)<\/loc>/g).map((x) => x.slice(23, -6));
+    assert.ok(mapa.length > 20 && !mapa.some((x) => /gestion|profesionales|carrito|pedido|baja/.test(x)));
+    for (const r of mapa) { const x = await ver(r); assert.ok(x.s === 200 && !x.t.includes('noindex'), r); }
+    for (const r of ['/gestion/', '/profesionales/', '/carrito/', '/pedido/gracias/', '/lista/baja/']) assert.ok((await ver(r)).t.includes('noindex'), r);
+    const no = await ver('/no-existe');
+    assert.ok(no.s === 404 && no.t.includes('noindex'));
+    assert.equal((await g('casa', { nombre: '', nif: '12345678Z', direccion: 'X' })).s, 400); // publicados no se dejan a medias
+    await g('publicar', { si: false });
+    const fin = await ver('/legal/aviso-legal/');
+    assert.ok(fin.t.includes('noindex') && !fin.t.includes('12345678Z'));
+  });
   await prueba('cerrar la venta', async () => {
     assert.equal((await g('tienda', { abrir: false })).d.abierta, false);
     assert.equal((await get('estado')).d.tienda, 'cerrada');

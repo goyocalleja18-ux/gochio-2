@@ -61,7 +61,8 @@ const datos = path === '/' ? MARCA : {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    {oculta ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="max-image-preview:large" />}
+    {/* data-abrir: el servidor la abre a Google cuando el titular publica sus datos en la gestión (worker/web.ts) */}
+    {oculta ? <meta name="robots" content="noindex, nofollow" data-abrir={aparte ? undefined : ''} /> : <meta name="robots" content="max-image-preview:large" />}
     {!aparte && (
       <>
         <link rel="canonical" href={canonica} />
