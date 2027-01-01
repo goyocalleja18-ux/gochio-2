@@ -99,6 +99,15 @@ export async function todo() {
     assert.match(r.h.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
     galleta = r.h.get('set-cookie').split(';')[0];
   });
+  await prueba('las direcciones de la tienda antigua llevan a la nueva', async () => {
+    const va = async (r) => { const x = await fetch(WEB + r, { redirect: 'manual' }); return [x.status, x.headers.get('location')?.replace(WEB, '')]; };
+    for (const [de, a] of [['/collections', '/#coleccion'], ['/collections/all', '/#coleccion'], ['/products/gochio-one?variant=1', /^\/(\?variant=1)?#coleccion$/], ['/password', '/'], ['/en/', '/'], ['/fr', '/'], ['/en/collections/all', '/'], ['/pages/contact', '/ayuda/'], ['/policies/privacy-policy', '/legal/privacidad/'], ['/cart', '/carrito/']]) {
+      const [s, l] = await va(de);
+      assert.equal(s, 301, de);
+      a instanceof RegExp ? assert.match(l, a) : assert.equal(l, a, de);
+    }
+    assert.equal((await va('/no-existe'))[0], 404);
+  });
   await prueba('no acepta peticiones de otras webs', async () => {
     assert.equal((await post('pedido', {}, { origin: 'https://otra.test' })).s, 403);
   });

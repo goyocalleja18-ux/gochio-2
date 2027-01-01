@@ -54,6 +54,10 @@ export const faltaVenta = [
   ...(fabricante.declaracion ? [] : ['declaración de conformidad a nombre de GOCHIO']),
 ];
 
-/** Con los datos del titular completos, la web se puede indexar en buscadores. */
-export const indexable = faltaTitular.length === 0;
+/**
+ * Salir en Google. Se abre solo cuando están los datos del titular.
+ * Poner `true` únicamente si el titular decide abrirlo antes.
+ */
+const GOOGLE_SIN_DATOS = false;
+export const indexable = GOOGLE_SIN_DATOS || faltaTitular.length === 0;
 

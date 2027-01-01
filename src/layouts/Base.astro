@@ -10,6 +10,7 @@ import { gafas } from '../data/imagenes';
 import { indexable } from '../data/legal';
 import { redes } from '../data/ficha';
 import { envioDesde } from '../data/envio';
+import { MARCA, ORIGEN, enlace } from '../data/buscadores';
 const previa = import.meta.env.PUBLIC_VISTA_PREVIA === '1';
 
 interface Props {
@@ -19,8 +20,12 @@ interface Props {
   darkTop?: boolean;
   /** Páginas que nunca van a buscadores (cesta, gestión…) */
   privada?: boolean;
+  /** Título completo en Google y en la pestaña. Sin él, «title · GOCHIO». */
+  seo?: string;
+  /** Página de arriba en el camino que enseña Google (Inicio › ALBA › ALBA Arctic Ice) */
+  padre?: [string, string];
 }
-const { title, description = 'Gafas de sol deportivas diseñadas en España. Una lente para cada luz. Online y en tiendas seleccionadas.', darkTop = false, privada = false } = Astro.props;
+const { title, description = 'GOCHIO: gafas deportivas diseñadas en España. Una lente para cada luz.', darkTop = false, privada = false, seo, padre } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const nav = [
   { href: '/elige', label: 'Elige la tuya' },
@@ -37,7 +42,17 @@ const catalog = await Promise.all(
     return { slug: p.slug, name: p.name, family: f.name, linea: f.id, lens: `${f.lensShort} · ${f.category}`, price: f.price, thumb: img.src, url: `/gafas/${p.slug}` };
   }),
 );
-const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${title} · GOCHIO`;
+const fullTitle = seo ?? `${title} · GOCHIO`;
+// Páginas sin dirección propia en buscadores ni en redes.
+const aparte = privada || previa || path === '/404';
+const oculta = !indexable || aparte;
+const canonica = enlace(path);
+// Lo que Google lee para el nombre, el logo y el camino de cada página.
+const datos = path === '/' ? MARCA : {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [['GOCHIO', '/'], ...(padre ? [padre] : []), [title, path]].map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: enlace(p) })),
+};
 ---
 <!doctype html>
 <html lang="es">
@@ -46,10 +61,29 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <!-- Hasta tener los datos legales, la web no se indexa. -->
-    {(!indexable || privada || previa) && <meta name="robots" content="noindex, nofollow" />}
+    {oculta ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="max-image-preview:large" />}
+    {!aparte && (
+      <>
+        <link rel="canonical" href={canonica} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="GOCHIO" />
+        <meta property="og:locale" content="es_ES" />
+        <meta property="og:title" content={fullTitle} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonica} />
+        <meta property="og:image" content={`${ORIGEN}/compartir.jpg`} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="GOCHIO. Una lente para cada luz." />
+        <meta name="twitter:card" content="summary_large_image" />
+        <script type="application/ld+json" is:inline set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
+      </>
+    )}
     <meta name="theme-color" content="#f3f4f5" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- PNG e ICO: Google no acepta SVG para el logo de los resultados. Se dibujan con scripts/iconos.mjs. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <script is:inline>document.documentElement.classList.add('js');</script>
   </head>

@@ -29,7 +29,10 @@ export const porLinea: Record<FamilyId, { montura: string; lente: string; advert
 };
 export const CUIDADOS = 'Límpialas con agua y un paño de microfibra, sin alcohol ni productos abrasivos. Guárdalas en un estuche o una funda, lejos del calor.';
 /** Enlaces a las redes: [nombre, dirección]. */
-export const redes: [string, string][] = [];
+export const redes: [string, string][] = [
+  ['Instagram', 'https://www.instagram.com/gochio.es/'],
+  ['TikTok', 'https://www.tiktok.com/@gochio.es'],
+];
 
 const NOMBRES: Record<keyof typeof ficha, string> = {
   peso: 'peso', uv: 'protección UV', conducir: 'si valen para conducir de día (informe de cada lente)', ce: 'marcado CE, con la declaración a nombre de GOCHIO',

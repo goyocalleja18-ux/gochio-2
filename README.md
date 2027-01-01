@@ -16,6 +16,7 @@ npm run publicar       # publica en Cloudflare (pedir permiso antes)
 - `src/data/coleccion.ts`: nombres y PVP de partida. El PVP se cambia después en `/gestion` y manda el del servidor (`worker/productos.ts`), nunca el del navegador.
 - `src/data/envio.ts`: zonas y precios de envío de partida, editables en `/gestion`. Los precios están pendientes de confirmar; Canarias, Ceuta y Melilla, pendientes de la gestoría.
 - `src/data/legal.ts`: titular, plazos, zona de envío y fabricante. `null` = pendiente. Mientras falte algo no se puede abrir la venta con claves reales, y sin los datos del titular la web lleva `noindex`.
+- `src/data/buscadores.ts`: lo que lee Google (nombre, logo, redes y páginas del mapa). Los iconos y la imagen para compartir se dibujan con `node scripts/iconos.mjs`. Las direcciones de la tienda antigua se desvían en `public/_redirects`.
 - `src/data/ficha.ts`: peso, medidas, CE, redes… Con `null` la web no enseña esa fila y la gestión la recuerda en Ajustes.
 - `worker/pedidos.ts`: cesta → reserva de stock (31 min) → Stripe Checkout → aviso de Stripe → pedido pagado y emails.
 - `worker/formularios.ts`: contacto, distribuidores, empresas, novedades y desistimiento con acuse.

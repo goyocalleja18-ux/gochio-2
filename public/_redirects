@@ -1,2 +1,27 @@
 /lista-de-espera /lista 301
 /listado /lista 301
+# Direcciones de la tienda antigua (Shopify) que siguen en Google o en enlaces guardados.
+/collections /#coleccion 301
+/collections/* /#coleccion 301
+/products /#coleccion 301
+/products/* /#coleccion 301
+/cart /carrito/ 301
+/cart/* /carrito/ 301
+/pages/contact /ayuda/ 301
+/pages/contacto /ayuda/ 301
+/pages/* / 301
+/policies/refund-policy /legal/envios-y-devoluciones/ 301
+/policies/shipping-policy /legal/envios-y-devoluciones/ 301
+/policies/privacy-policy /legal/privacidad/ 301
+/policies/terms-of-service /legal/condiciones/ 301
+/policies/contact-information /ayuda/ 301
+/policies/* /legal/aviso-legal/ 301
+/blogs/* / 301
+/account / 301
+/account/* / 301
+/search / 301
+/password / 301
+/en / 301
+/en/* / 301
+/fr / 301
+/fr/* / 301
