@@ -73,41 +73,38 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
         </nav>
         <a class="hdr-icon hdr-pro" href="/profesionales" aria-label="Acceso para tiendas" title="Acceso para tiendas"><Icon name="user" /><span class="hdr-pro-t">Acceso tiendas</span></a>
         <a class="hdr-icon hdr-bag" href="/carrito" data-cart-open data-cart-label aria-label="Cesta vacía"><Icon name="bag" /><span class="badge num" data-cart-count hidden>0</span></a>
-        <button class="hdr-menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-btn>
-          <span class="sr-only">Menú</span>
-          <Icon name="menu" class="i-open" />
-          <Icon name="close" class="i-close" />
-        </button>
-      </div>
-      <div id="menu" class="menu">
-        <div class="wrap menu-in">
-          <ul class="menu-fam">
-            {families.map((f) => (
-              <li>
-                <a href={`/${f.id}`}>
-                  <span class="display">{f.name}</span>
-                  <span class="meta">{f.lensShort} · {f.category} · <Pvp linea={f.id} /></span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <ul class="menu-links">
-            {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
-            <li><a href="/empresas">Empresas y clubes</a></li>
-            <li><a href="/ayuda">Ayuda</a></li>
-          </ul>
-          <a class="btn" href="/elige">Elige tu lente</a>
-          <a class="menu-pro" href="/profesionales"><Icon name="user" /> Acceso para tiendas</a>
-          <a class="menu-legal" href="/desistimiento">Desistir del contrato aquí</a>
-        </div>
+        <button class="hdr-menu" type="button" aria-haspopup="dialog" data-menu-btn><Icon name="menu" /><span>Menú</span></button>
       </div>
     </header>
 
-    {!privada && !path.startsWith('/profesionales') && (
-      <nav class="lineas" aria-label="Nuestras gafas">
-        {families.map((f) => <a href={`/${f.id}`} aria-current={isActive(`/${f.id}`) ? 'page' : undefined}><strong>{f.name}</strong><span>{f.lensShort}</span></a>)}
-      </nav>
-    )}
+    {/* Fuera de la cabecera: dentro, su fondo translúcido lo encogía al bajar por la página. */}
+    <dialog class="menu" id="menu" aria-label="Menú" tabindex="-1" data-menu-panel>
+      <div class="menu-head">
+        <a class="hdr-logo" href="/" aria-label="GOCHIO, inicio"><Logo label={false} /></a>
+        <button class="menu-x" type="button" data-menu-close>Cerrar <Icon name="close" /></button>
+      </div>
+      <div class="menu-in">
+        <ul class="menu-fam">
+          {families.map((f) => (
+            <li>
+              <a href={`/${f.id}`} aria-current={isActive(`/${f.id}`) ? 'page' : undefined}>
+                <span class="display">{f.name}</span>
+                <span class="meta">{f.lensShort} · {f.category} · <Pvp linea={f.id} /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <a class="btn" href="/elige">Elige tu lente</a>
+        <ul class="menu-links">
+          <li><a href="/">Inicio</a></li>
+          {nav.slice(1).map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+          <li><a href="/empresas">Empresas y clubes</a></li>
+          <li><a href="/ayuda">Ayuda</a></li>
+        </ul>
+        <a class="menu-pro" href="/profesionales"><Icon name="user" /> Acceso para tiendas</a>
+        <a class="menu-legal" href="/desistimiento">Desistir del contrato aquí</a>
+      </div>
+    </dialog>
 
     <dialog class="cart" data-cart aria-labelledby="cart-h">
       <div class="cart-in">
@@ -197,15 +194,6 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
 
 <style>
   .espera { display: block; padding: .6rem var(--gutter); background: var(--ink); color: var(--paper); font-size: .86rem; text-align: center; text-decoration: none; }
-  /* En el móvil, las tres líneas a un toque desde cualquier página. En el ordenador ya están en la cabecera. */
-  .lineas { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); background: var(--white); }
-  .lineas a { display: grid; justify-items: center; align-content: center; min-height: 3.4rem; padding: .4rem .2rem; text-decoration: none; }
-  .lineas a + a { border-left: 1px solid var(--line); }
-  .lineas strong { font-size: 1rem; font-weight: 800; font-stretch: 118%; line-height: 1.2; }
-  .lineas span { font-size: .74rem; color: var(--ink-2); }
-  .lineas a[aria-current] { background: var(--ink); color: var(--paper); }
-  .lineas a[aria-current] span { color: inherit; }
-  @media (min-width: 960px) { .lineas { display: none; } }
   .espera strong { text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
   :global(html[data-tienda='abierta']) .espera { display: none; }
   .hdr {
@@ -215,7 +203,6 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
   }
   .hdr[data-scrolled] { background: rgba(243, 244, 245, .86); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); box-shadow: 0 1px 0 rgba(21,23,26,.08); }
   .hdr-dark:not([data-scrolled]) { color: var(--on-dusk); background: var(--dusk); }
-    :global(html[data-menu]) .hdr { background: var(--paper); color: var(--ink); }
   .hdr-in { display: flex; align-items: center; gap: 1.5rem; height: 4rem; }
   .hdr-logo { font-size: 1.55rem; text-decoration: none; margin-right: auto; display: inline-flex; }
   .hdr-nav { display: none; }
@@ -258,25 +245,30 @@ const fullTitle = title === 'GOCHIO' ? 'GOCHIO · Una lente para cada luz' : `${
   .cart-total strong { font-size: var(--step-2); font-stretch: 115%; }
   .cart-go { width: 100%; }
   .cart-more { justify-self: center; background: none; border: 0; cursor: pointer; font: inherit; }
-  .hdr-menu { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.5rem; background: none; border: 0; cursor: pointer; }
-  .hdr-menu :global(.i-close) { display: none; }
-  .hdr-menu[aria-expanded='true'] :global(.i-open) { display: none; }
-  .hdr-menu[aria-expanded='true'] :global(.i-close) { display: block; }
+  .hdr-menu { display: inline-flex; align-items: center; gap: .4rem; min-width: 2.75rem; height: 2.75rem; margin-left: -.6rem; padding: 0; background: none; border: 0; color: inherit; font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; }
+  .hdr-menu :global(svg) { width: 1.5rem; height: 1.5rem; flex: none; }
+  @media (max-width: 379px) { .hdr-in { gap: .8rem; } .hdr-menu { gap: .3rem; margin-left: 0; } }
   @media (min-width: 960px) {
     .hdr-nav { display: block; }
     .hdr-menu { display: none; }
     .menu { display: none !important; }
   }
 
-  .menu {
-    display: none; position: fixed; inset: 4rem 0 0; background: var(--paper); overflow-y: auto; overscroll-behavior: contain;
-  }
-  :global(html[data-menu]) .menu { display: block; }
+  /* Deja ver un trozo de la página: se entiende que está debajo y que tocándola se vuelve. */
+  .menu { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(26rem, calc(100vw - 3rem)); max-width: none; height: 100dvh; max-height: none; border: 0; padding: 0; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; box-shadow: -20px 0 60px rgba(21,23,26,.18); }
+  .menu:focus { outline: none; }
+  .menu::backdrop { background: rgba(21,23,26,.5); }
+  .menu[open] { animation: cart-in .32s var(--ease-out); }
+  .menu[open]::backdrop { animation: fade-in .3s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .menu[open], .menu[open]::backdrop { animation: none; } }
   :global(html[data-menu]) { overflow: hidden; }
-  .menu-in { padding-block: 1.5rem 3rem; display: grid; gap: 2rem; }
-  .menu-fam { list-style: none; border-top: 1px solid var(--line); }
-  .menu-fam a { display: flex; flex-direction: column; gap: .25rem; padding: 1.1rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-  .menu-fam .display { font-size: 2.4rem; }
+  .menu-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 1rem; height: 4rem; padding-inline: 1.25rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .menu-x { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 .9rem 0 1.1rem; border: 0; border-radius: 99px; background: var(--ink); color: var(--paper); font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer; }
+  .menu-x :global(svg) { width: 1.2rem; height: 1.2rem; }
+  .menu-in { padding: .5rem 1.25rem 3rem; display: grid; gap: 1.5rem; }
+  .menu-fam { list-style: none; }
+  .menu-fam a { display: flex; flex-direction: column; gap: .25rem; padding: .9rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+  .menu-fam .display { font-size: 2.1rem; }
   .menu-fam .meta { color: var(--ink-2); }
   .menu-links { list-style: none; display: grid; gap: .25rem; }
   .menu-links a { display: block; padding: .55rem 0; font-size: 1.2rem; font-weight: 600; text-decoration: none; }

@@ -36,26 +36,34 @@ function header() {
   window.addEventListener('scroll', onScroll, { passive: true });
 
   const btn = h.querySelector<HTMLButtonElement>('[data-menu-btn]');
-  const panel = document.getElementById('menu');
+  const panel = document.querySelector<HTMLDialogElement>('[data-menu-panel]');
   if (!btn || !panel) return;
-  const close = () => {
-    btn.setAttribute('aria-expanded', 'false');
-    document.documentElement.removeAttribute('data-menu');
-  };
+  // «Atrás» en el móvil cierra el menú: al abrirlo se apunta un paso en el historial.
+  const cerrar = () => { if (panel.open) panel.close(); };
   btn.addEventListener('click', () => {
-    const open = btn.getAttribute('aria-expanded') !== 'true';
-    btn.setAttribute('aria-expanded', String(open));
-    document.documentElement.toggleAttribute('data-menu', open);
-    if (open) panel.querySelector<HTMLElement>('a')?.focus();
+    panel.showModal();
+    panel.focus(); // no en el logo, que saldría con recuadro
+    document.documentElement.setAttribute('data-menu', '');
+    history.pushState({ menu: true }, '');
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
-      close();
-      btn.focus();
-    }
+  // También salta con Escape.
+  panel.addEventListener('close', () => {
+    document.documentElement.removeAttribute('data-menu');
+    if (history.state?.menu) history.back();
   });
-  panel.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
-  window.matchMedia('(min-width: 960px)').addEventListener('change', close);
+  window.addEventListener('popstate', cerrar);
+  panel.querySelector('[data-menu-close]')!.addEventListener('click', cerrar);
+  panel.addEventListener('click', (e) => {
+    if (e.target === panel) { cerrar(); return; } // fuera del panel
+    const a = (e.target as Element).closest('a');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    // Ocupa el paso del menú: volver atrás desde la página nueva lleva aquí de una vez.
+    e.preventDefault();
+    location.replace(a.href);
+  });
+  // Al volver a esta página, el menú no se queda abierto.
+  window.addEventListener('pageshow', cerrar);
+  window.matchMedia('(min-width: 960px)').addEventListener('change', cerrar);
 }
 
 /* Formularios: validación clara y envío a nuestro servidor. */
