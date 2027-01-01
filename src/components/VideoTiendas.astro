@@ -1,0 +1,59 @@
+---
+// Vídeo para ópticas y tiendas (40 s, sin sonido, en bucle). No descarga nada hasta que se ve:
+// antes solo está la portada. Con ahorro de datos, datos móviles o movimiento reducido, espera a que lo pulsen.
+import { Image } from 'astro:assets';
+import portada from '../assets/video/gochio-tiendas-portada.jpg';
+import mp4 from '../assets/video/gochio-tiendas.mp4?url';
+import webm from '../assets/video/gochio-tiendas.webm?url';
+import movil from '../assets/video/gochio-tiendas-movil.mp4?url';
+---
+<div class="vt" data-vt data-v-mp4={mp4} data-v-webm={webm} data-v-movil={movil}>
+  <Image src={portada} alt="" widths={[640, 1000, 1400, 1920]} sizes="(min-width: 1400px) 1320px, 94vw" quality={82} loading="lazy" />
+  <video muted loop playsinline preload="none" width="1920" height="1080" aria-label="Vídeo sin sonido: cómo funciona vender GOCHIO en tu tienda. Tres lentes, tu tienda en nuestro mapa, y una zona privada con pedidos, stock, albaranes y facturas."></video>
+  <button class="vt-b" type="button" hidden data-vt-b><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="vt-play" d="M7 4.5v15l12.5-7.5z" /><path class="vt-pausa" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" /></svg><span data-vt-t>Ver vídeo</span></button>
+</div>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-vt]').forEach((caja) => {
+    const v = caja.querySelector('video')!;
+    const b = caja.querySelector<HTMLButtonElement>('[data-vt-b]')!;
+    const t = caja.querySelector<HTMLElement>('[data-vt-t]')!;
+    const red = (navigator as { connection?: { saveData?: boolean; type?: string } }).connection;
+    let quiere = !(red?.saveData || red?.type === 'cellular' || matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let seVe = false;
+    const { vMp4, vWebm, vMovil } = caja.dataset;
+    const url = matchMedia('(max-width: 700px)').matches ? vMovil! : v.canPlayType('video/webm; codecs="vp9"') === 'probably' ? vWebm! : vMp4!;
+    const pinta = () => { const va = !v.paused; caja.toggleAttribute('data-va', va); t.textContent = va ? 'Pausar' : 'Ver vídeo'; };
+    const ajusta = () => {
+      if (quiere && seVe) {
+        if (!v.getAttribute('src')) v.src = url;
+        v.muted = true;
+        // Si el navegador no lo deja arrancar solo, queda la portada con el botón.
+        v.play().catch(pinta);
+      } else v.pause();
+    };
+    // Safari pide el vídeo por trozos. Si el servidor no los da, se baja entero.
+    v.addEventListener('error', async () => {
+      if (v.src.startsWith('blob:')) return;
+      try { const r = await fetch(url); if (!r.ok) return; v.src = URL.createObjectURL(await r.blob()); ajusta(); } catch { /* se queda la portada */ }
+    });
+    v.addEventListener('play', pinta);
+    v.addEventListener('pause', pinta);
+    b.hidden = false;
+    b.addEventListener('click', () => { quiere = v.paused; seVe = true; ajusta(); });
+    new IntersectionObserver(([e]) => { seVe = e.isIntersecting; ajusta(); }, { threshold: 0.25 }).observe(caja);
+  });
+</script>
+<style>
+  .vt { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-lg); background: #06121c; }
+  .vt > :global(img), .vt video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .vt-b { position: absolute; right: clamp(.5rem, 1.5vw, 1.25rem); bottom: clamp(.5rem, 1.5vw, 1.25rem); display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; min-width: 2.75rem; padding: 0 1rem 0 .8rem; border: 1px solid rgba(255, 255, 255, .3); border-radius: 99px; background: rgba(6, 18, 28, .82); color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+  .vt-b[hidden] { display: none; }
+  .vt-b:focus-visible { outline-color: #fff; }
+  .vt-pausa, .vt[data-va] .vt-play { display: none; }
+  .vt[data-va] .vt-pausa { display: inline; }
+  /* En marcha solo queda el icono: no tapa el vídeo. El texto sigue para lectores de pantalla. */
+  .vt[data-va] .vt-b { padding: 0; justify-content: center; opacity: .75; }
+  .vt[data-va] .vt-b:is(:hover, :focus-visible) { opacity: 1; }
+  @media (max-width: 700px) { .vt[data-va] .vt-b { right: 0; bottom: 0; border: 0; background: none; } }
+  .vt[data-va] .vt-b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
