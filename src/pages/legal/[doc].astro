@@ -85,7 +85,7 @@ export function getStaticPaths() {
 }
 const d = docs[Astro.params.doc as string];
 ---
-<Base title={d.title}>
+<Base title={d.title} description={`${d.title} de GOCHIO, gafas deportivas.`}>
   <article class="section-tight legal">
     <div class="wrap">
       <p class="meta muted">Legal</p>

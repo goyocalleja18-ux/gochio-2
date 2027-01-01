@@ -11,7 +11,7 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import Compare from '../../components/Compare.astro';
 import ShopStrip from '../../components/ShopStrip.astro';
-import { products, families, familyById, productsOf, productByCode, euro, shops, type Product } from '../../data/coleccion';
+import { products, families, familyById, productsOf, productByCode, shops, type Product } from '../../data/coleccion';
 import { gafas, midStage } from '../../data/imagenes';
 import ciclistaAjuste from '../../assets/fotos/ciclista-ajuste.jpg';
 import ciclistaApoyado from '../../assets/fotos/ciclista-apoyado.jpg';
@@ -65,7 +65,7 @@ const lensText: Record<string, string> = {
   zenit: 'Lente polarizada de categoría 3: además de oscurecer, corta el reflejo que rebota en el agua, el asfalto o la nieve. Ves con más contraste y entornas menos los ojos.',
 };
 ---
-<Base title={p.name} description={`${p.name}. ${p.story} ${f.lensShort}, ${f.category}. ${euro(f.price)} con IVA.`}>
+<Base title={p.name} seo={`GOCHIO ${p.name}: gafas deportivas, lente ${f.lensShort.toLowerCase()}`} padre={[f.name, `/${f.id}`]} description={`${p.story} Montura: ${p.frame.toLowerCase()}. Lente: ${p.lensColor.toLowerCase()}, ${f.category}.`}>
   <article class="pdp">
     <div class="wrap pdp-grid">
       <!-- Galería -->

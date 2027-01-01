@@ -5,7 +5,7 @@ import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import Compare from '../components/Compare.astro';
 import ShopStrip from '../components/ShopStrip.astro';
-import { families, productsOf, euro, type Family } from '../data/coleccion';
+import { families, productsOf, type Family } from '../data/coleccion';
 import { gafas, familyHero, midStage } from '../data/imagenes';
 
 export function getStaticPaths() {
@@ -15,7 +15,7 @@ const { f } = Astro.props as { f: Family };
 const items = productsOf(f.id);
 const dark = false;
 ---
-<Base title={`${f.name} · ${f.lensShort}`} description={`${f.name}: lente ${f.lensShort.toLowerCase()}, ${f.category}. ${f.line} ${euro(f.price)} con IVA.`} darkTop={dark}>
+<Base title={f.name} seo={`GOCHIO ${f.name}: gafas deportivas con lente ${f.lensShort.toLowerCase()}`} description={`${f.line} GOCHIO ${f.name}, lente ${f.lensShort.toLowerCase()} (${f.category}). Colores: ${items.map((p) => p.color).join(', ')}.`} darkTop={dark}>
   <section class:list={['fhero', `fhero-${f.id}`, { dusk: dark }]} aria-labelledby="fh">
     <div class="wrap">
       <div class="hourmark"><span class="t num">{f.hour}</span><span class="l">{f.hourLabel} · {f.light}</span></div>
