@@ -16,7 +16,21 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Un párrafo «[Texto] https://…» es un botón. */
 const BOTON = /^\[([^\]\n]+)\] (https?:\/\/\S+)$/;
 const plano = (t: string) => t.split(/\n{2,}/).map((p) => p.replace(BOTON, '$1:\n$2')).join('\n\n');
+/** Un párrafo con solo «3 × Modelo, lente tal (GC-001)» y «Total: 3» es una tabla de gafas. */
+const GAFAS = /^(\d+) × (.+?)(?:, (lente [^(]+?))? \(([^()]+)\)$/;
+const TOTAL = /^Total: (\d+)$/;
+const tabla = (ls: string[]) => {
+  const fila = (a: string, n: string, raya: string, t = 16) => `<tr><td style="padding:12px 0;${raya}">${a}</td><td align="right" valign="top" style="padding:12px 0 12px 16px;font-size:${t}px;font-weight:800;${raya}">${n}</td></tr>`;
+  return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;border-top:2px solid #15171a;font-size:16px;line-height:22px">${ls.map((l) => {
+    const t = TOTAL.exec(l);
+    if (t) return fila('<strong>Total</strong>', t[1], '', 20);
+    const [, n, nombre, lente, ref] = GAFAS.exec(l)!;
+    return fila(`<strong>${esc(nombre)}</strong><br><span style="font-size:13px;line-height:20px;color:#5b626b">${lente ? `${esc(lente[0].toUpperCase() + lente.slice(1))} · ` : ''}${esc(ref)}</span>`, n, 'border-bottom:1px solid #d1d6db');
+  }).join('')}</table>`;
+};
 const bloque = (p: string) => {
+  const ls = p.split('\n');
+  if (GAFAS.test(ls[0]) && ls.every((l, i) => GAFAS.test(l) || (i === ls.length - 1 && TOTAL.test(l)))) return tabla(ls);
   const b = BOTON.exec(p);
   if (b) return `<p style="margin:0 0 24px"><a href="${esc(b[2])}" style="display:inline-block;background:#15171a;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:8px">${esc(b[1])}</a></p>`;
   return `<p style="margin:0 0 16px">${esc(p).replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, '<a href="$&" style="color:#15171a">$&</a>').replace(/\n/g, '<br>')}</p>`;
