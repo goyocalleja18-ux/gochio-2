@@ -10,7 +10,7 @@ import { limitar } from './base';
 import { adjuntar, apuntar, correoListo, enviarPendientes } from './correo';
 import { esEmail, texto } from './pedidos';
 import { articulo, catalogo, leerCasa, leerOtra, mover, paraTienda, type Articulo, type Catalogo } from './productos';
-import { textoAlbaran } from '../src/data/albaran';
+import { emailAlbaran, textoAlbaran } from '../src/data/albaran';
 
 export const ESQUEMA_TIENDAS = [
   `CREATE TABLE IF NOT EXISTS tiendas (id TEXT PRIMARY KEY, creado INTEGER NOT NULL, activa INTEGER NOT NULL DEFAULT 1, tipo TEXT NOT NULL, descuento INTEGER, nombre TEXT NOT NULL,
@@ -277,13 +277,17 @@ export async function tiendasGestion(env: Env, ruta: string, c: Record<string, u
     const fila = await env.DB.prepare('SELECT tienda FROM pedidos_tienda WHERE id = ? AND n IS NOT NULL').bind(String(c.id)).first<{ tienda: string }>();
     if (!fila) throw new Aviso(409, 'Ese envío todavía no tiene albarán: se hace al marcarlo como enviado.');
     const [x] = await resumen(env, cat, fila.tienda);
-    if (!x.email) throw new Aviso(400, 'Pon antes el email de la tienda en su ficha.');
+    // La prueba es el mismo email, pero a tu buzón. La tienda no se entera.
+    const para = c.prueba === true ? env.CORREO_AVISOS! : x.email;
+    if (!para) throw new Aviso(400, 'Pon antes el email de la tienda en su ficha.');
     const p = x.pedidos.find((y) => y.id === c.id)!;
     const clave = `${p.id}:albaran:${codigo(6)}`;
     const pdf = leerPdf(c.pdf);
     if (pdf) await adjuntar(env, clave, `${p.albaran}.pdf`, pdf).run();
-    await apuntar(env, { clave, para: x.email, asunto: `Albarán ${p.albaran} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\n${textoAlbaran(p, x, await leerCasa(env))}\n\nLo tienes también en tu zona, en «Pedidos».\n\n[Entrar en mi zona] ${origen}/profesionales` }).run();
+    await apuntar(env, { clave, para, asunto: `${c.prueba === true ? '[Prueba] ' : ''}Albarán ${p.albaran} de GOCHIO`, texto: `Hola, ${x.contacto || x.nombre}:\n\n${pdf ? emailAlbaran(p) : textoAlbaran(p, x, await leerCasa(env))}\n\nTambién lo tienes en tu zona, en «Pedidos».\n\n[Entrar en mi zona] ${origen}/profesionales` }).run();
     await enviarPendientes(env);
+    extra.para = para;
+    extra.enviado = !!(await env.DB.prepare('SELECT 1 FROM correos WHERE clave = ? AND enviado IS NOT NULL').bind(clave).first());
   } else if (ruta === 'factura-email') {
     if (!correoListo(env)) throw new Aviso(409, 'Los emails todavía no están conectados. Descarga el PDF y mándaselo tú.');
     const pdf = leerPdf(c.pdf);

@@ -652,7 +652,13 @@ export async function todo() {
     const c = correos.findLast((x) => [x.to].flat().includes('seis@prueba.test'));
     assert.deepEqual([c.subject, c.attachments], [`Factura ${e.factura} de GOCHIO`, [{ filename: `Factura-${e.factura}.pdf`, content: PDF }]]);
     await g('albaran-email', { id: p1, pdf: PDF });
-    assert.equal(correos.at(-1).attachments[0].filename, `${e.albaran}.pdf`);
+    const alb = correos.at(-1);
+    assert.deepEqual([[alb.to].flat(), alb.attachments[0].filename], [['seis@prueba.test'], `${e.albaran}.pdf`]);
+    // Con el PDF, el email es corto: tabla de gafas y sin DNI. La prueba va a tu buzón y no a la tienda.
+    assert.ok(/<table width[^]*Lente polarizada · GC-00\d/.test(alb.html) && !alb.text.includes('DNI/NIF'));
+    const pr = (await g('albaran-email', { id: p1, pdf: PDF, prueba: true })).d;
+    const cp = correos.at(-1);
+    assert.deepEqual([pr.para, pr.enviado, [cp.to].flat(), cp.subject, cp.text === alb.text], ['jefe@prueba.test', true, ['jefe@prueba.test'], `[Prueba] ${alb.subject}`, true]);
     // La tienda ve su factura y el tipo de lente, pero no tu IBAN suelto.
     const como = (await g('ver-como', { tienda: t6 })).h.get('set-cookie').split(';')[0];
     const d = (await get('tiendas/datos', { cookie: como })).d;

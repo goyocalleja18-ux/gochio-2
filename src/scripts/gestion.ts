@@ -180,11 +180,14 @@ function albaranes(): Hijo[] {
   return [h1('Albaranes'), el('p', '', 'Se hacen solos cada vez que mandas o recoges gafas. La tienda también los ve en su zona, en «Pedidos».'),
     ...(ls.length ? ls.map((p) => {
       const x = p.t as D;
-      const mandar = boton(x.email ? `Enviar a ${x.email}` : 'Enviar por email', async () => hacer('albaran-email', { id: p.id, pdf: await pdfAlbaran(p, x) }, `Albarán ${p.albaran} enviado a ${x.email}.`), 'btn', 'mail') as HTMLButtonElement;
+      const envia = (prueba: boolean) => async () => hacer('albaran-email', { id: p.id, prueba, pdf: await pdfAlbaran(p, x) }, (r) => (r.enviado === false ? 'El email está en cola: sale solo en unos minutos.' : prueba ? `Prueba enviada a ${r.para ?? 'tu email'}. A la tienda no le ha llegado nada.` : `Albarán ${p.albaran} enviado a ${x.email}.`));
+      const mandar = boton(x.email ? `Enviar a ${x.email}` : 'Enviar por email', envia(false), 'btn', 'mail') as HTMLButtonElement;
+      const probar = boton('Enviarme una prueba', envia(true)) as HTMLButtonElement;
+      probar.disabled = !d.correo;
       mandar.disabled = !x.email || !d.correo;
       return el('article', 'card', el('div', 'card-h', el('h2', '', x.nombre), p.clase === 'devolucion' && chapa('Recogida'), p.recibido ? chapa('Recibido', 'ok') : chapa('En camino', 'info'), el('span', 'der num', p.albaran)),
         el('p', '', `${dia(p.enviado)} · ${resumido(p.lineas)}`),
-        el('div', 'p-fila', mandar, boton('Copiar para WhatsApp', () => copiar(albaranTexto(p, x))), boton('Ver y descargar PDF', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc')),
+        el('div', 'p-fila', mandar, probar, boton('Copiar para WhatsApp', () => copiar(albaranTexto(p, x))), boton('Ver y descargar PDF', () => albaran(p, x, !PREVIA), 'btn btn-ghost', 'doc')),
         !d.correo ? el('p', 'p-ayuda', 'El envío por email funcionará cuando conectemos los emails. Mientras, descárgalo en PDF y mándaselo tú.') : !x.email && el('p', 'p-ayuda', 'Para mandarlo por email, pon antes el de la tienda en su ficha.'));
     }) : [nada('Todavía no hay ninguno. Para hacer el primero, entra en «Tiendas», elige una y pulsa «Enviar gafas».')])];
 }
