@@ -31,3 +31,8 @@ await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#f3f
     { input: palabra, left: x + c.width + 28, top: 72 + Math.round((c.height - w.height) / 2) },
     { input: gafa, left: Math.round((1200 - g.width) / 2), top: 170 + Math.max(0, Math.round((420 - g.height) / 2)) },
   ]).jpeg({ quality: 86, mozjpeg: true }).toFile('public/compartir.jpg');
+
+// Foto para el resultado de Google: cuadrada y sin texto, para que llene la miniatura y se entienda en pequeño.
+await sharp({ create: { width: 1200, height: 1200, channels: 3, background: '#f3f4f5' } })
+  .composite([{ input: await sharp('src/assets/gafas/gc-006.png').resize({ width: 1110 }).toBuffer(), gravity: 'centre' }])
+  .jpeg({ quality: 88, mozjpeg: true }).toFile('public/gafas-gochio.jpg');

@@ -11,6 +11,11 @@ export const MARCA = {
   '@graph': [
     { '@type': 'WebSite', '@id': `${ORIGEN}/#web`, name: 'GOCHIO', alternateName: ['Gochio', 'gochio.com'], url: enlace('/'), inLanguage: 'es', publisher: { '@id': `${ORIGEN}/#marca` } },
     {
+      // La foto que proponemos a Google para la página de inicio. La última palabra la tiene Google.
+      '@type': 'WebPage', '@id': `${ORIGEN}/#inicio`, url: enlace('/'), name: 'GOCHIO', isPartOf: { '@id': `${ORIGEN}/#web` }, about: { '@id': `${ORIGEN}/#marca` },
+      primaryImageOfPage: { '@type': 'ImageObject', url: `${ORIGEN}/gafas-gochio.jpg`, contentUrl: `${ORIGEN}/gafas-gochio.jpg`, width: 1200, height: 1200, caption: 'Gafas deportivas GOCHIO con lente azul polarizada' },
+    },
+    {
       '@type': 'Organization', '@id': `${ORIGEN}/#marca`, name: 'GOCHIO', url: enlace('/'), logo: `${ORIGEN}/logo-gochio.png`,
       slogan: 'Eyes on your vibes', description: 'Marca de gafas deportivas diseñadas en España.', sameAs: redes.map(([, u]) => u),
     },
