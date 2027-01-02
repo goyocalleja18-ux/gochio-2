@@ -1,5 +1,6 @@
 ---
-// Vídeo para ópticas y tiendas (40 s, sin sonido, en bucle). No descarga nada hasta que se ve:
+// Vídeo para ópticas y tiendas (40 s, en bucle). Lleva música, pero arranca en silencio: los navegadores no dejan
+// que suene solo, así que se activa con un botón. No descarga nada hasta que se ve:
 // antes solo está la portada. Con ahorro de datos, datos móviles o movimiento reducido, espera a que lo pulsen.
 import { Image, getImage } from 'astro:assets';
 import portada from '../assets/video/gochio-tiendas-portada.jpg';
@@ -17,26 +18,32 @@ const estilo = sinFoto ? `--vt-s:${await fondo(1000)};--vt-l:${await fondo(1920)
 ---
 <div class:list={['vt', { 'vt-fondo': sinFoto }]} style={estilo} data-vt data-v-mp4={mp4} data-v-webm={webm} data-v-movil={movil}>
   {!sinFoto && <Image src={portada} alt="" widths={[640, 1000, 1400, 1920]} sizes="(min-width: 1400px) 1320px, 94vw" quality={82} loading="lazy" />}
-  <video muted loop playsinline preload="none" width="1920" height="1080" aria-label="Vídeo sin sonido: cómo funciona vender GOCHIO en tu tienda. Las tres lentes, primera tanda de 10 gafas en depósito, clientes desde nuestro mapa, zona privada con pedidos, stock, albaranes y facturas, expositor, material y formación."></video>
+  <video muted loop playsinline preload="none" width="1920" height="1080" aria-label="Vídeo con música, sin voz: cómo funciona vender GOCHIO en tu tienda. Las tres lentes, primera tanda de 10 gafas en depósito, clientes desde nuestro mapa, zona privada con pedidos, stock, albaranes y facturas, expositor, material y formación."></video>
   <button class="vt-b" type="button" hidden data-vt-b><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="vt-play" d="M7 4.5v15l12.5-7.5z" /><path class="vt-pausa" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" /></svg><span data-vt-t>Ver vídeo</span></button>
+  <button class="vt-b vt-m" type="button" data-vt-m><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="vt-calla" d="M16 9.5l5 5M21 9.5l-5 5" /><path class="vt-suena" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11" /></svg><span data-vt-mt>Activar música</span></button>
 </div>
 <script>
   document.querySelectorAll<HTMLElement>('[data-vt]').forEach((caja) => {
     const v = caja.querySelector('video')!;
     const b = caja.querySelector<HTMLButtonElement>('[data-vt-b]')!;
     const t = caja.querySelector<HTMLElement>('[data-vt-t]')!;
+    const m = caja.querySelector<HTMLButtonElement>('[data-vt-m]')!;
+    const mt = caja.querySelector<HTMLElement>('[data-vt-mt]')!;
     const red = (navigator as { connection?: { saveData?: boolean; type?: string } }).connection;
     let quiere = !(red?.saveData || red?.type === 'cellular' || matchMedia('(prefers-reduced-motion: reduce)').matches);
     let seVe = false;
+    let suena = false;
     const { vMp4, vWebm, vMovil } = caja.dataset;
     const url = matchMedia('(max-width: 700px)').matches ? vMovil! : v.canPlayType('video/webm; codecs="vp9"') === 'probably' ? vWebm! : vMp4!;
-    const pinta = () => { const va = !v.paused; caja.toggleAttribute('data-va', va); t.textContent = va ? 'Pausar' : 'Ver vídeo'; };
+    const pinta = () => { const va = !v.paused; caja.toggleAttribute('data-va', va); t.textContent = va ? 'Pausar' : 'Ver vídeo'; caja.toggleAttribute('data-suena', suena); mt.textContent = suena ? 'Quitar música' : 'Activar música'; };
     const ajusta = () => {
-      if (quiere && seVe) {
+      if (quiere && seVe && !document.hidden) {
         if (!v.getAttribute('src')) v.src = url;
-        v.muted = true;
-        // Si el navegador no lo deja arrancar solo, queda la portada con el botón.
-        v.play().catch(pinta);
+        v.muted = !suena;
+        v.play().catch((e: DOMException) => {
+          // Si no deja seguir con música, sigue en silencio. Si tampoco, queda la portada con el botón.
+          if (suena && e.name === 'NotAllowedError') { suena = false; pinta(); ajusta(); } else pinta();
+        });
       } else v.pause();
     };
     // Safari pide el vídeo por trozos. Si el servidor no los da, se baja entero.
@@ -53,6 +60,9 @@ const estilo = sinFoto ? `--vt-s:${await fondo(1000)};--vt-l:${await fondo(1920)
     }
     b.hidden = false;
     b.addEventListener('click', () => { quiere = v.paused; seVe = true; ajusta(); });
+    // Al activarla empieza desde el principio: los cortes van con la canción.
+    m.addEventListener('click', () => { suena = !suena; if (suena) v.currentTime = 0; quiere = true; pinta(); ajusta(); });
+    document.addEventListener('visibilitychange', ajusta);
     new IntersectionObserver(([e]) => { seVe = e.isIntersecting; ajusta(); }, { threshold: 0.25 }).observe(caja);
   });
 </script>
@@ -62,13 +72,19 @@ const estilo = sinFoto ? `--vt-s:${await fondo(1000)};--vt-l:${await fondo(1920)
   .vt-cerca, :global(html:not(.js)) .vt-fondo { background: #06121c var(--vt-l) center / cover; }
   @media (max-width: 700px) { .vt-cerca, :global(html:not(.js)) .vt-fondo { background-image: var(--vt-s); } }
   .vt-b { position: absolute; right: clamp(.5rem, 1.5vw, 1.25rem); bottom: clamp(.5rem, 1.5vw, 1.25rem); display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; min-width: 2.75rem; padding: 0 1rem 0 .8rem; border: 1px solid rgba(255, 255, 255, .3); border-radius: 99px; background: rgba(6, 18, 28, .82); color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
-  .vt-b[hidden] { display: none; }
+  .vt-b[hidden], .vt:not([data-va]) .vt-m { display: none; }
+  .vt .vt-m { right: calc(clamp(.5rem, 1.5vw, 1.25rem) + 3.25rem); }
   .vt-b:focus-visible { outline-color: #fff; }
   .vt-pausa, .vt[data-va] .vt-play { display: none; }
   .vt[data-va] .vt-pausa { display: inline; }
   /* En marcha solo queda el icono: no tapa el vídeo. El texto sigue para lectores de pantalla. */
-  .vt[data-va] .vt-b { padding: 0; justify-content: center; opacity: .75; }
+  .vt-suena, .vt[data-suena] .vt-calla { display: none; }
+  .vt[data-suena] .vt-suena { display: inline; }
+  .vt[data-va] .vt-b:not(.vt-m), .vt[data-suena] .vt-m { padding: 0; justify-content: center; opacity: .75; }
   .vt[data-va] .vt-b:is(:hover, :focus-visible) { opacity: 1; }
-  @media (max-width: 700px) { .vt[data-va] .vt-b { right: 0; bottom: 0; border: 0; background: none; } }
-  .vt[data-va] .vt-b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 700px) {
+    .vt[data-va] .vt-b:not(.vt-m) { right: 0; bottom: 0; border: 0; background: none; }
+    .vt .vt-m { top: .5rem; right: .5rem; bottom: auto; font-size: .8rem; }
+  }
+  .vt[data-va] .vt-b:not(.vt-m) span, .vt[data-suena] .vt-m span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
